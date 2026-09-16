@@ -1,4 +1,5 @@
 const { RoomStore } = require('../services/roomStore');
+const DBService = require('../services/dbService');
 
 function registerRoomHandlers(io, socket, state) {
   

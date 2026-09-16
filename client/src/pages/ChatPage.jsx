@@ -354,19 +354,21 @@ export default function ChatPage({
           {/* Brand Logo & Open ViAM AI */}
           <div
             onClick={onOpenHome}
-            style={{ display: 'flex', alignItems: 'center', cursor: 'pointer', flexShrink: 0 }}
+            style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', flexShrink: 0 }}
             title="Return to Home Hub"
           >
             <img
               src="/viam_logo.png"
               alt="CYPR ViAM"
               style={{
-                height: '48px',
+                height: '30px',
                 width: 'auto',
-                objectFit: 'contain',
-                filter: 'drop-shadow(0 2px 14px rgba(255,85,0,0.5))'
+                objectFit: 'contain'
               }}
             />
+            <span style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '-0.03em', color: T.isLight ? '#000000' : '#FFFFFF' }}>
+              CYPR ViAM
+            </span>
           </div>
 
           {/* SVG Navigation Icons Bar */}

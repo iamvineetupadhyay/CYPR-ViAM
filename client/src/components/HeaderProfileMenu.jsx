@@ -45,32 +45,32 @@ export default function HeaderProfileMenu({ userAccount, onOpenProfile, onOpenHi
         onClick={() => setIsOpen(!isOpen)}
         style={{
           display: 'flex', alignItems: 'center', gap: '8px',
-          background: isOpen ? (T.isLight ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.08)') : T.pillBg,
-          border: isOpen ? (T.isLight ? '1px solid rgba(0, 0, 0, 0.2)' : '1px solid rgba(255, 255, 255, 0.2)') : `1px solid ${T.pillBorder}`,
-          borderRadius: '20px', padding: '3px 10px 3px 4px', cursor: 'pointer',
-          boxShadow: isOpen ? (T.isLight ? '0 4px 16px rgba(0, 0, 0, 0.1)' : '0 4px 20px rgba(0, 0, 0, 0.5)') : 'none',
+          background: isOpen ? (T.isLight ? '#FFEFEA' : 'rgba(255, 255, 255, 0.08)') : (T.isLight ? '#FFFFFF' : T.pillBg),
+          border: '2px solid #000000',
+          borderRadius: '999px', padding: '4px 12px 4px 5px', cursor: 'pointer',
+          boxShadow: isOpen ? (T.isLight ? '0 6px 18px rgba(220, 110, 90, 0.25)' : '0 4px 20px rgba(0, 0, 0, 0.5)') : 'none',
           transition: 'all 0.15s ease', outline: 'none'
         }}
-        onMouseEnter={e => { if (!isOpen) { e.currentTarget.style.background = T.isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.08)'; } }}
-        onMouseLeave={e => { if (!isOpen) { e.currentTarget.style.background = T.pillBg; } }}
+        onMouseEnter={e => { if (!isOpen) { e.currentTarget.style.transform = 'scale(1.02)'; } }}
+        onMouseLeave={e => { if (!isOpen) { e.currentTarget.style.transform = 'scale(1)'; } }}
         title="Account & Profile Options"
       >
-        <div style={{ position: 'relative', width: '26px', height: '26px' }}>
+        <div style={{ position: 'relative', width: '28px', height: '28px' }}>
           <img
             src={user.avatar || defaultAvatar}
             alt={user.name}
             onError={e => { e.currentTarget.src = defaultAvatar; }}
-            style={{ width: '26px', height: '26px', borderRadius: '50%', objectFit: 'cover', border: `1px solid ${T.borderInput}` }}
+            style={{ width: '28px', height: '28px', borderRadius: '50%', objectFit: 'cover', border: '1.5px solid #000000' }}
           />
           <span style={{
             position: 'absolute', bottom: 0, right: 0,
-            width: 7, height: 7, borderRadius: '50%',
-            background: '#22c55e', border: `1.5px solid ${T.surface1}`
+            width: 8, height: 8, borderRadius: '50%',
+            background: '#22c55e', border: '1.5px solid #000000'
           }} />
         </div>
 
         <span style={{
-          fontSize: '12.5px', fontWeight: '600', color: T.textPrimary,
+          fontSize: '12.5px', fontWeight: '800', color: T.textPrimary,
           fontFamily: 'Plus Jakarta Sans, sans-serif', maxWidth: '90px',
           overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'
         }}>
@@ -78,8 +78,8 @@ export default function HeaderProfileMenu({ userAccount, onOpenProfile, onOpenHi
         </span>
 
         <ChevronDown
-          size={12}
-          color={T.textMuted2}
+          size={13}
+          color={T.textPrimary}
           style={{
             transform: isOpen ? 'rotate(180deg)' : 'none',
             transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
@@ -95,31 +95,33 @@ export default function HeaderProfileMenu({ userAccount, onOpenProfile, onOpenHi
           right: dropUp ? 'auto' : 0,
           bottom: dropUp ? 'calc(100% + 8px)' : 'auto',
           top: dropUp ? 'auto' : 'calc(100% + 8px)',
-          width: '240px', background: T.dropdownBg,
-          border: `1px solid ${T.dropdownBorder}`,
-          borderRadius: '14px', padding: '6px',
-          boxShadow: T.isLight ? '0 16px 36px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06)' : '0 20px 45px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.03)',
+          width: '250px', background: T.isLight ? '#FFFFFF' : T.dropdownBg,
+          border: '2px solid #000000',
+          borderRadius: '24px', padding: '10px',
+          boxShadow: T.isLight ? '0 20px 50px rgba(220, 110, 90, 0.25)' : '0 20px 45px rgba(0, 0, 0, 0.7)',
           zIndex: 9999, animation: 'fadeIn 0.15s ease-out',
           backdropFilter: 'blur(24px)'
         }}>
           {/* User Profile Brief Card Header */}
           <div style={{
-            padding: '10px 10px 10px',
-            borderBottom: `1px solid ${T.borderDivider}`,
-            marginBottom: '4px',
+            padding: '10px 12px',
+            background: '#FFEFEA',
+            border: '1.5px solid #000000',
+            borderRadius: '16px',
+            marginBottom: '8px',
             display: 'flex', alignItems: 'center', gap: '10px'
           }}>
             <img
               src={user.avatar || defaultAvatar}
               alt={user.name}
               onError={e => { e.currentTarget.src = defaultAvatar; }}
-              style={{ width: '36px', height: '36px', borderRadius: '50%', objectFit: 'cover', border: `1px solid ${T.borderInput}`, flexShrink: 0 }}
+              style={{ width: '38px', height: '38px', borderRadius: '50%', objectFit: 'cover', border: T.isLight ? '1.5px solid #000000' : `1px solid ${T.borderInput}`, flexShrink: 0 }}
             />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: '13.5px', fontWeight: '600', color: T.textPrimary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <div style={{ fontSize: '14px', fontWeight: '800', color: T.textPrimary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {user.name}
               </div>
-              <div style={{ fontSize: '11px', color: T.textMuted2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: '1px' }}>
+              <div style={{ fontSize: '11px', color: T.textMuted2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: '1px', fontWeight: '600' }}>
                 {user.email || 'Verified Account'}
               </div>
             </div>
@@ -129,9 +131,9 @@ export default function HeaderProfileMenu({ userAccount, onOpenProfile, onOpenHi
           <button
             onClick={() => { setIsOpen(false); onOpenProfile?.(); }}
             style={{
-              width: '100%', padding: '9px 10px', borderRadius: '8px',
+              width: '100%', padding: '9px 12px', borderRadius: '12px',
               background: 'transparent', border: 'none', color: T.textPrimary,
-              fontSize: '13px', fontWeight: '500', cursor: 'pointer',
+              fontSize: '13px', fontWeight: '700', cursor: 'pointer',
               display: 'flex', alignItems: 'center', justifyContent: 'space-between',
               transition: 'all 0.12s', textAlign: 'left'
             }}
@@ -139,19 +141,19 @@ export default function HeaderProfileMenu({ userAccount, onOpenProfile, onOpenHi
             onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
-              <User size={15} color={T.textMuted2} />
+              <User size={15} color={T.textPrimary} />
               <span>Profile & Settings</span>
             </div>
-            <span style={{ fontSize: '10.5px', color: T.textMuted2, background: T.chipBg, padding: '2px 6px', borderRadius: '4px', border: `1px solid ${T.chipBorder}` }}>Edit</span>
+            <span style={{ fontSize: '10.5px', color: T.textPrimary, background: T.chipBg, padding: '2px 8px', borderRadius: '999px', border: T.isLight ? '1px solid #000000' : `1px solid ${T.chipBorder}`, fontWeight: '800' }}>Edit</span>
           </button>
 
           {/* Option 2: Watch & Room History */}
           <button
             onClick={() => { setIsOpen(false); onOpenHistory?.(); }}
             style={{
-              width: '100%', padding: '9px 10px', borderRadius: '8px',
+              width: '100%', padding: '9px 12px', borderRadius: '12px',
               background: 'transparent', border: 'none', color: T.textPrimary,
-              fontSize: '13px', fontWeight: '500', cursor: 'pointer',
+              fontSize: '13px', fontWeight: '700', cursor: 'pointer',
               display: 'flex', alignItems: 'center', justifyContent: 'space-between',
               transition: 'all 0.12s', textAlign: 'left'
             }}
@@ -159,10 +161,10 @@ export default function HeaderProfileMenu({ userAccount, onOpenProfile, onOpenHi
             onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
-              <History size={15} color={T.textMuted2} />
+              <History size={15} color={T.textPrimary} />
               <span>Watch History</span>
             </div>
-            <span style={{ fontSize: '10.5px', color: T.textMuted2, background: T.chipBg, padding: '2px 6px', borderRadius: '4px', border: `1px solid ${T.chipBorder}` }}>Logs</span>
+            <span style={{ fontSize: '10.5px', color: T.textPrimary, background: T.chipBg, padding: '2px 8px', borderRadius: '999px', border: T.isLight ? '1px solid #000000' : `1px solid ${T.chipBorder}`, fontWeight: '800' }}>Logs</span>
           </button>
 
           {/* Option: Lounges & Member Manager */}
@@ -170,9 +172,9 @@ export default function HeaderProfileMenu({ userAccount, onOpenProfile, onOpenHi
             <button
               onClick={() => { setIsOpen(false); onOpenRooms(); }}
               style={{
-                width: '100%', padding: '9px 10px', borderRadius: '8px',
+                width: '100%', padding: '9px 12px', borderRadius: '12px',
                 background: 'transparent', border: 'none', color: T.textPrimary,
-                fontSize: '13px', fontWeight: '500', cursor: 'pointer',
+                fontSize: '13px', fontWeight: '700', cursor: 'pointer',
                 display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                 transition: 'all 0.12s', textAlign: 'left'
               }}
@@ -180,40 +182,40 @@ export default function HeaderProfileMenu({ userAccount, onOpenProfile, onOpenHi
               onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
-                <Users size={15} color="#ff5500" />
+                <Users size={15} color={T.textPrimary} />
                 <span>Rooms & Members</span>
               </div>
-              <span style={{ fontSize: '10.5px', color: '#ff5500', background: 'rgba(255,85,0,0.12)', padding: '2px 6px', borderRadius: '4px', border: '1px solid rgba(255,85,0,0.25)' }}>Manage</span>
+              <span style={{ fontSize: '10.5px', color: '#FFFFFF', background: '#000000', padding: '2px 8px', borderRadius: '999px', fontWeight: '800' }}>Manage</span>
             </button>
           )}
 
           {/* Option 3: Security & E2EE Info */}
           <div style={{
-            padding: '8px 10px', margin: '3px 0',
+            padding: '8px 12px', margin: '4px 0',
             background: T.chipBg,
-            borderRadius: '8px', border: `1px solid ${T.chipBorder}`,
+            borderRadius: '12px', border: T.isLight ? '1.5px solid #000000' : `1px solid ${T.chipBorder}`,
             display: 'flex', alignItems: 'center', justifyContent: 'space-between'
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '11.5px', color: T.textMuted1, fontWeight: '500' }}>
-              <ShieldCheck size={14} color="#22c55e" />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '11.5px', color: T.textPrimary, fontWeight: '700' }}>
+              <ShieldCheck size={14} color="#10b981" />
               <span>AES-256 Verified</span>
             </div>
-            <span style={{ width: '5px', height: '5px', borderRadius: '50%', background: '#22c55e', boxShadow: '0 0 6px #22c55e' }} />
+            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10b981', boxShadow: '0 0 6px #10b981' }} />
           </div>
 
-          <div style={{ height: '1px', background: T.borderDivider, margin: '4px 0' }} />
+          <div style={{ height: '1px', background: T.isLight ? 'rgba(0,0,0,0.08)' : T.borderDivider, margin: '6px 0' }} />
 
           {/* Option 4: Sign Out / Logout */}
           <button
             onClick={() => { setIsOpen(false); onLogout?.(); }}
             style={{
-              width: '100%', padding: '9px 10px', borderRadius: '8px',
+              width: '100%', padding: '9px 12px', borderRadius: '12px',
               background: 'transparent', border: 'none', color: '#ef4444',
-              fontSize: '13px', fontWeight: '500', cursor: 'pointer',
+              fontSize: '13px', fontWeight: '800', cursor: 'pointer',
               display: 'flex', alignItems: 'center', gap: '9px',
               transition: 'all 0.12s', textAlign: 'left'
             }}
-            onMouseEnter={e => { e.currentTarget.style.background = 'rgba(239, 68, 68, 0.08)'; }}
+            onMouseEnter={e => { e.currentTarget.style.background = 'rgba(239, 68, 68, 0.1)' }}
             onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
           >
             <LogOut size={15} color="#ef4444" />

@@ -58,15 +58,17 @@ export default function App() {
     isPlaying: false
   });
 
-  const [theme, setTheme] = useState(() => localStorage.getItem('cypr_theme') || 'dark');
+  const [theme, setTheme] = useState(() => localStorage.getItem('cypr_theme') || 'light');
 
   // Handle Theme switching on root element
   useEffect(() => {
     localStorage.setItem('cypr_theme', theme);
     if (theme === 'light') {
       document.body.classList.add('light-theme');
+      document.body.classList.remove('dark-theme');
     } else {
       document.body.classList.remove('light-theme');
+      document.body.classList.add('dark-theme');
     }
   }, [theme]);
 

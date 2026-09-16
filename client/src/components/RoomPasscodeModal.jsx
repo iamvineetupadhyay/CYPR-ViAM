@@ -47,7 +47,7 @@ export default function RoomPasscodeModal({
         position: 'fixed',
         inset: 0,
         zIndex: 999999,
-        background: 'rgba(5, 7, 12, 0.82)',
+        background: T.isLight ? 'rgba(0, 0, 0, 0.45)' : 'rgba(5, 7, 12, 0.82)',
         backdropFilter: 'blur(20px)',
         display: 'flex',
         alignItems: 'center',
@@ -60,13 +60,13 @@ export default function RoomPasscodeModal({
         style={{
           width: '100%',
           maxWidth: '440px',
-          background: 'linear-gradient(165deg, rgba(24, 15, 29, 0.98) 0%, rgba(14, 9, 18, 0.98) 100%)',
-          border: '1.5px solid rgba(244, 63, 94, 0.4)',
-          borderRadius: '26px',
-          padding: '32px 28px',
-          boxShadow: '0 30px 80px rgba(0, 0, 0, 0.95), 0 0 40px rgba(244, 63, 94, 0.25)',
+          background: T.surfaceModal,
+          border: T.isLight ? '2px solid #000000' : `1px solid ${T.border2}`,
+          borderRadius: '32px',
+          padding: '36px 30px',
+          boxShadow: T.isLight ? '0 28px 70px rgba(210, 110, 90, 0.25)' : '0 30px 80px rgba(0, 0, 0, 0.95)',
           position: 'relative',
-          color: '#ffffff',
+          color: T.textPrimary,
           textAlign: 'center'
         }}
       >
@@ -79,25 +79,23 @@ export default function RoomPasscodeModal({
               position: 'absolute',
               top: '18px',
               right: '18px',
-              background: 'rgba(255, 255, 255, 0.06)',
-              border: '1px solid rgba(255, 255, 255, 0.1)',
+              background: T.pillBg,
+              border: T.isLight ? '1.5px solid #000000' : `1px solid ${T.pillBorder}`,
               borderRadius: '50%',
-              width: '32px',
-              height: '32px',
+              width: '36px',
+              height: '36px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#a1a1aa',
+              color: T.textPrimary,
               cursor: 'pointer',
               transition: 'all 0.15s ease'
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.color = '#fff';
-              e.currentTarget.style.background = 'rgba(255, 255, 255, 0.12)';
+              e.currentTarget.style.transform = 'scale(1.08)';
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.color = '#a1a1aa';
-              e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)';
+              e.currentTarget.style.transform = 'scale(1)';
             }}
           >
             <X size={16} />
@@ -109,26 +107,26 @@ export default function RoomPasscodeModal({
           <div
             style={{
               position: 'absolute',
-              inset: '-10px',
+              inset: '-8px',
               borderRadius: '50%',
-              border: '2px solid rgba(244, 63, 94, 0.35)',
+              border: T.isLight ? '2px solid rgba(0, 0, 0, 0.15)' : '2px solid rgba(139, 92, 246, 0.35)',
               animation: 'pulse 2s infinite'
             }}
           />
           <div
             style={{
-              width: '66px',
-              height: '66px',
+              width: '64px',
+              height: '64px',
               borderRadius: '50%',
-              background: 'linear-gradient(135deg, rgba(244, 63, 94, 0.25) 0%, rgba(190, 18, 60, 0.1) 100%)',
-              border: '2px solid #f43f5e',
+              background: T.isLight ? '#FFA18A' : 'linear-gradient(135deg, rgba(124, 58, 237, 0.25) 0%, rgba(6, 182, 212, 0.15) 100%)',
+              border: T.isLight ? '2px solid #000000' : '2px solid #8B5CF6',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 0 30px rgba(244, 63, 94, 0.4)'
+              boxShadow: T.isLight ? '0 8px 24px rgba(220, 110, 90, 0.3)' : '0 0 30px rgba(124, 58, 237, 0.4)'
             }}
           >
-            <Lock size={30} color="#f43f5e" />
+            <Lock size={28} color={T.isLight ? '#000000' : '#06B6D4'} />
           </div>
         </div>
 
@@ -139,18 +137,17 @@ export default function RoomPasscodeModal({
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
-              padding: '4px 12px',
-              borderRadius: '20px',
-              background: 'rgba(244, 63, 94, 0.12)',
-              border: '1px solid rgba(244, 63, 94, 0.35)',
-              fontSize: '11px',
-              fontWeight: '700',
-              color: '#f43f5e',
-              marginBottom: '12px',
-              textTransform: 'lowercase'
+              padding: '4px 14px',
+              borderRadius: '999px',
+              background: T.isLight ? '#FFEFEA' : 'rgba(124, 58, 237, 0.15)',
+              border: T.isLight ? '1.5px solid #000000' : '1px solid rgba(139, 92, 246, 0.35)',
+              fontSize: '11.5px',
+              fontWeight: '800',
+              color: T.textPrimary,
+              marginBottom: '14px'
             }}
           >
-            <ShieldCheck size={13} color="#f43f5e" />
+            <ShieldCheck size={13} color={T.isLight ? '#000000' : '#06B6D4'} />
             <span>Room: {roomId}</span>
           </div>
         )}
@@ -158,41 +155,44 @@ export default function RoomPasscodeModal({
         {/* Heading & Subtitle */}
         <h3
           style={{
-            fontSize: '20px',
+            fontSize: '22px',
             fontWeight: '800',
-            color: '#ffffff',
+            color: T.textPrimary,
             margin: '0 0 8px 0',
+            fontFamily: 'Plus Jakarta Sans, sans-serif',
             letterSpacing: '-0.3px'
           }}
         >
-          Private Sanctuary Passcode
+          Protected Room Passcode
         </h3>
         <p
           style={{
             fontSize: '13px',
-            color: '#cbd5e1',
+            color: T.textMuted1,
             lineHeight: '1.5',
-            margin: '0 0 22px 0',
-            padding: '0 8px'
+            margin: '0 0 24px 0',
+            padding: '0 8px',
+            fontWeight: '500'
           }}
         >
-          This sanctuary is protected. Enter passcode to request entry.
+          This sanctuary is password protected. Enter the passcode to enter and start watching.
         </p>
 
         {/* Error Alert Banner if wrong passcode was entered */}
         {errorMessage && (
           <div
             style={{
-              background: 'rgba(239, 68, 68, 0.14)',
-              border: '1px solid rgba(239, 68, 68, 0.4)',
-              borderRadius: '12px',
+              background: 'rgba(239, 68, 68, 0.12)',
+              border: '1.5px solid rgba(239, 68, 68, 0.3)',
+              borderRadius: '16px',
               padding: '10px 14px',
               marginBottom: '18px',
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
               fontSize: '12px',
-              color: '#fca5a5',
+              color: '#ef4444',
+              fontWeight: '700',
               textAlign: 'left'
             }}
           >
@@ -202,15 +202,15 @@ export default function RoomPasscodeModal({
         )}
 
         {/* Passcode Input Form */}
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
           <div style={{ position: 'relative', width: '100%' }}>
             <div
               style={{
                 position: 'absolute',
-                left: '14px',
+                left: '16px',
                 top: '50%',
                 transform: 'translateY(-50%)',
-                color: '#ff5500',
+                color: T.textMuted2,
                 display: 'flex',
                 alignItems: 'center',
                 pointerEvents: 'none'
@@ -229,26 +229,30 @@ export default function RoomPasscodeModal({
               autoComplete="off"
               style={{
                 width: '100%',
-                height: '48px',
-                background: 'rgba(10, 10, 15, 0.85)',
-                border: errorMessage ? '1.5px solid #ef4444' : '1.5px solid rgba(255, 85, 0, 0.4)',
-                borderRadius: '14px',
-                padding: '0 44px 0 42px',
-                color: '#ffffff',
+                height: '50px',
+                background: T.inputBg,
+                border: errorMessage ? '2px solid #ef4444' : (T.isLight ? '2px solid #000000' : `1.5px solid ${T.border}`),
+                borderRadius: '999px',
+                padding: '0 46px 0 44px',
+                color: T.textPrimary,
                 fontSize: '15px',
-                fontWeight: '600',
-                letterSpacing: showPasscode ? '0.5px' : '2px',
+                fontWeight: '700',
+                letterSpacing: showPasscode ? '0.5px' : '3px',
                 outline: 'none',
-                boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.5)',
+                boxShadow: T.isLight ? 'inset 0 1px 3px rgba(0,0,0,0.05)' : 'inset 0 2px 4px rgba(0,0,0,0.5)',
                 transition: 'border-color 0.2s, box-shadow 0.2s'
               }}
               onFocus={(e) => {
-                e.currentTarget.style.borderColor = '#ff5500';
-                e.currentTarget.style.boxShadow = '0 0 16px rgba(255, 85, 0, 0.25), inset 0 2px 4px rgba(0,0,0,0.5)';
+                if (!errorMessage) {
+                  e.currentTarget.style.borderColor = T.isLight ? '#000000' : '#8B5CF6';
+                  e.currentTarget.style.boxShadow = T.isLight ? '0 0 0 3px rgba(255, 161, 138, 0.4)' : '0 0 0 3px rgba(139, 92, 246, 0.25)';
+                }
               }}
               onBlur={(e) => {
-                e.currentTarget.style.borderColor = errorMessage ? '#ef4444' : 'rgba(255, 85, 0, 0.4)';
-                e.currentTarget.style.boxShadow = 'inset 0 2px 4px rgba(0,0,0,0.5)';
+                if (!errorMessage) {
+                  e.currentTarget.style.borderColor = T.isLight ? '#000000' : T.border;
+                  e.currentTarget.style.boxShadow = 'none';
+                }
               }}
             />
 
@@ -259,12 +263,12 @@ export default function RoomPasscodeModal({
               title={showPasscode ? 'Hide Passcode' : 'Show Passcode'}
               style={{
                 position: 'absolute',
-                right: '12px',
+                right: '16px',
                 top: '50%',
                 transform: 'translateY(-50%)',
                 background: 'transparent',
                 border: 'none',
-                color: '#a1a1aa',
+                color: T.textMuted2,
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
@@ -276,24 +280,24 @@ export default function RoomPasscodeModal({
           </div>
 
           {/* Action Buttons */}
-          <div style={{ display: 'grid', gridTemplateColumns: onCancel ? '1fr 1.6fr' : '1fr', gap: '10px', marginTop: '6px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: onCancel ? '1fr 1.6fr' : '1fr', gap: '12px', marginTop: '4px' }}>
             {onCancel && (
               <button
                 type="button"
                 onClick={onCancel}
                 style={{
-                  height: '44px',
-                  borderRadius: '12px',
-                  background: 'rgba(255, 255, 255, 0.08)',
-                  border: '1px solid rgba(255, 255, 255, 0.12)',
-                  color: '#d4d4d8',
+                  height: '48px',
+                  borderRadius: '999px',
+                  background: T.pillBg,
+                  border: T.isLight ? '2px solid #000000' : '1px solid rgba(255, 255, 255, 0.12)',
+                  color: T.textPrimary,
                   fontSize: '13px',
-                  fontWeight: '700',
+                  fontWeight: '800',
                   cursor: 'pointer',
                   transition: 'background 0.15s'
                 }}
-                onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.14)')}
-                onMouseLeave={(e) => (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.08)')}
+                onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.85')}
+                onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
               >
                 Cancel
               </button>
@@ -303,29 +307,30 @@ export default function RoomPasscodeModal({
               type="submit"
               disabled={!passcode.trim()}
               style={{
-                height: '44px',
-                borderRadius: '12px',
-                background: !passcode.trim() ? '#271b29' : 'linear-gradient(135deg, #f43f5e 0%, #be123c 100%)',
-                border: 'none',
+                height: '48px',
+                borderRadius: '999px',
+                background: T.isLight ? '#000000' : 'linear-gradient(135deg, #7C3AED, #06B6D4)',
+                border: T.isLight ? '2px solid #000000' : 'none',
                 color: '#ffffff',
-                fontSize: '13px',
-                fontWeight: '700',
+                fontSize: '13.5px',
+                fontWeight: '800',
                 cursor: !passcode.trim() ? 'not-allowed' : 'pointer',
+                opacity: !passcode.trim() ? 0.5 : 1,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: '8px',
-                boxShadow: !passcode.trim() ? 'none' : '0 6px 20px rgba(244, 63, 94, 0.45)',
-                transition: 'transform 0.15s, box-shadow 0.15s'
+                boxShadow: !passcode.trim() ? 'none' : (T.isLight ? '0 8px 24px rgba(0, 0, 0, 0.25)' : '0 8px 24px rgba(124, 58, 237, 0.4)'),
+                transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
               }}
               onMouseEnter={(e) => {
-                if (passcode.trim()) e.currentTarget.style.transform = 'translateY(-1px)';
+                if (passcode.trim()) e.currentTarget.style.transform = 'translateY(-2px)';
               }}
               onMouseLeave={(e) => {
                 if (passcode.trim()) e.currentTarget.style.transform = 'translateY(0)';
               }}
             >
-              <span>Unlock Sanctuary</span>
+              <span>Unlock Room</span>
               <ArrowRight size={16} />
             </button>
           </div>

@@ -96,19 +96,19 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
     }}>
       <div style={{
         width: '100%', maxWidth: '780px', maxHeight: '90vh',
-        background: T.surfaceModal,
-        border: `1px solid ${T.border2}`,
-        borderRadius: '20px',
-        boxShadow: T.isLight ? '0 24px 60px rgba(0, 0, 0, 0.16)' : '0 24px 70px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.03)',
+        background: T.isLight ? '#FFFFFF' : T.surfaceModal,
+        border: '2px solid #000000',
+        borderRadius: '32px',
+        boxShadow: T.isLight ? '0 28px 70px rgba(220, 110, 90, 0.35)' : '0 24px 70px rgba(0, 0, 0, 0.85)',
         display: 'flex', flexDirection: 'column', overflow: 'hidden',
         position: 'relative', backdropFilter: 'blur(24px)'
       }}>
 
         {/* 1. TOP HEADER BANNER */}
         <div style={{
-          padding: '24px 28px 18px',
-          background: T.isLight ? 'rgba(0,0,0,0.02)' : 'rgba(255, 255, 255, 0.02)',
-          borderBottom: `1px solid ${T.borderDivider}`,
+          padding: '24px 30px 20px',
+          background: T.isLight ? '#FFEFEA' : 'rgba(255, 255, 255, 0.02)',
+          borderBottom: '2px solid #000000',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
@@ -118,35 +118,36 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
                 alt={userAccount?.name || 'User'}
                 style={{
                   width: '64px', height: '64px', borderRadius: '50%',
-                  objectFit: 'cover', border: `1.5px solid ${T.borderInput}`,
-                  boxShadow: T.isLight ? '0 4px 12px rgba(0,0,0,0.08)' : '0 4px 16px rgba(0,0,0,0.4)'
+                  objectFit: 'cover', border: '2px solid #000000',
+                  boxShadow: '0 4px 14px rgba(0,0,0,0.15)'
                 }}
               />
               <span style={{
                 position: 'absolute', bottom: 2, right: 2,
                 width: 14, height: 14, borderRadius: '50%',
-                background: '#22c55e', border: `2px solid ${T.surface1}`
+                background: '#22c55e', border: '2px solid #000000'
               }} />
             </div>
 
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <h2 style={{ margin: 0, fontSize: '22px', fontWeight: '700', color: T.textPrimary, fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
+                <h2 style={{ margin: 0, fontSize: '22px', fontWeight: '900', color: T.isLight ? '#000000' : T.textPrimary, fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
                   {userAccount?.name || 'CYPR Member'}
                 </h2>
                 <span style={{
-                  fontSize: '11px', fontWeight: '700', textTransform: 'uppercase',
-                  background: T.chipBg, color: T.textMuted2,
-                  border: `1px solid ${T.chipBorder}`, borderRadius: '12px',
-                  padding: '3px 10px', letterSpacing: '0.3px'
+                  fontSize: '11px', fontWeight: '800', textTransform: 'uppercase',
+                  background: '#FFA18A',
+                  color: '#000000',
+                  border: '1.5px solid #000000', borderRadius: '999px',
+                  padding: '3px 12px', letterSpacing: '0.4px'
                 }}>
                   Verified Account
                 </span>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginTop: '6px', fontSize: '12.5px', color: T.textMuted1 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginTop: '6px', fontSize: '12.5px', color: T.isLight ? '#332220' : T.textMuted1, fontWeight: '600' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <Mail size={13} color={T.textMuted2} /> {userAccount?.email || 'user@cypr.app'}
+                  <Mail size={13} color="#000000" /> {userAccount?.email || 'user@cypr.app'}
                 </span>
                 {userAccount?.gender && (
                   <span>• {userAccount.gender}</span>
@@ -161,13 +162,13 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
           <button
             onClick={onClose}
             style={{
-              background: T.pillBg, border: `1px solid ${T.pillBorder}`,
-              color: T.textMuted1, borderRadius: '50%', width: 36, height: 36,
+              background: '#FFFFFF', border: '1.5px solid #000000',
+              color: '#000000', borderRadius: '50%', width: 38, height: 38,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              cursor: 'pointer', transition: 'all 0.15s'
+              cursor: 'pointer', transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
             }}
-            onMouseEnter={e => { e.currentTarget.style.background = T.isLight ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.08)'; e.currentTarget.style.color = T.textPrimary; }}
-            onMouseLeave={e => { e.currentTarget.style.background = T.pillBg; e.currentTarget.style.color = T.textMuted1; }}
+            onMouseEnter={e => { e.currentTarget.style.transform = 'scale(1.08)'; }}
+            onMouseLeave={e => { e.currentTarget.style.transform = 'scale(1)'; }}
           >
             <X size={18} />
           </button>
@@ -176,34 +177,34 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
         {/* 2. STATS SUMMARY ROW */}
         <div style={{
           display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px',
-          padding: '16px 28px', background: T.isLight ? 'rgba(0,0,0,0.01)' : 'rgba(255,255,255,0.01)',
-          borderBottom: `1px solid ${T.borderDivider}`
+          padding: '16px 30px', background: T.isLight ? '#FFFFFF' : 'rgba(255,255,255,0.01)',
+          borderBottom: '1.5px solid #000000'
         }}>
-          <div style={{ background: T.chipBg, border: `1px solid ${T.chipBorder}`, borderRadius: '14px', padding: '12px 16px' }}>
-            <div style={{ fontSize: '11px', fontWeight: '700', color: T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Rooms Joined</div>
-            <div style={{ fontSize: '20px', fontWeight: '800', color: T.textPrimary, marginTop: '2px', fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
+          <div style={{ background: '#FFEFEA', border: '1.5px solid #000000', borderRadius: '20px', padding: '14px 16px' }}>
+            <div style={{ fontSize: '11px', fontWeight: '800', color: '#000000', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Rooms Joined</div>
+            <div style={{ fontSize: '20px', fontWeight: '900', color: '#000000', marginTop: '2px', fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
               {roomHistory.length || 1} Rooms
             </div>
           </div>
 
-          <div style={{ background: T.chipBg, border: `1px solid ${T.chipBorder}`, borderRadius: '14px', padding: '12px 16px' }}>
-            <div style={{ fontSize: '11px', fontWeight: '700', color: T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Shows Watched</div>
-            <div style={{ fontSize: '20px', fontWeight: '800', color: T.textPrimary, marginTop: '2px', fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
+          <div style={{ background: '#FFEFEA', border: '1.5px solid #000000', borderRadius: '20px', padding: '14px 16px' }}>
+            <div style={{ fontSize: '11px', fontWeight: '800', color: '#000000', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Shows Watched</div>
+            <div style={{ fontSize: '20px', fontWeight: '900', color: '#000000', marginTop: '2px', fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
               {showHistory.length || 2} Shows
             </div>
           </div>
 
-          <div style={{ background: T.chipBg, border: `1px solid ${T.chipBorder}`, borderRadius: '14px', padding: '12px 16px' }}>
-            <div style={{ fontSize: '11px', fontWeight: '700', color: T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Watch Time</div>
-            <div style={{ fontSize: '20px', fontWeight: '800', color: T.textPrimary, marginTop: '2px', fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
+          <div style={{ background: '#FFEFEA', border: '1.5px solid #000000', borderRadius: '20px', padding: '14px 16px' }}>
+            <div style={{ fontSize: '11px', fontWeight: '800', color: '#000000', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Watch Time</div>
+            <div style={{ fontSize: '20px', fontWeight: '900', color: '#000000', marginTop: '2px', fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
               14.5 Hours
             </div>
           </div>
 
-          <div style={{ background: T.chipBg, border: `1px solid ${T.chipBorder}`, borderRadius: '14px', padding: '12px 16px' }}>
-            <div style={{ fontSize: '11px', fontWeight: '700', color: T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Security & E2EE</div>
-            <div style={{ fontSize: '14.5px', fontWeight: '700', color: T.textMuted1, marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <ShieldCheck size={16} color="#22c55e" /> AES-256
+          <div style={{ background: '#FFEFEA', border: '1.5px solid #000000', borderRadius: '20px', padding: '14px 16px' }}>
+            <div style={{ fontSize: '11px', fontWeight: '800', color: '#000000', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Security & E2EE</div>
+            <div style={{ fontSize: '14px', fontWeight: '900', color: '#000000', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <ShieldCheck size={16} color="#000000" /> AES-256
             </div>
           </div>
         </div>
@@ -211,34 +212,40 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
         {/* 3. TAB NAVIGATION */}
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          padding: '12px 28px 0', borderBottom: `1px solid ${T.borderDivider}`
+          padding: '14px 30px', borderBottom: '1.5px solid #000000'
         }}>
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div style={{ display: 'flex', gap: '10px' }}>
             <button
               onClick={() => setActiveTab('rooms')}
               style={{
-                background: activeTab === 'rooms' ? (T.isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255, 255, 255, 0.08)') : 'transparent',
-                border: 'none', borderBottom: activeTab === 'rooms' ? `2.5px solid ${T.textPrimary}` : '2.5px solid transparent',
-                color: activeTab === 'rooms' ? T.textPrimary : T.textMuted2,
-                padding: '10px 18px', fontSize: '13.5px', fontWeight: '700', cursor: 'pointer',
-                display: 'flex', alignItems: 'center', gap: '8px', transition: 'all 0.15s'
+                background: activeTab === 'rooms' ? '#000000' : '#FFEFEA',
+                border: '1.5px solid #000000',
+                color: activeTab === 'rooms' ? '#FFFFFF' : '#000000',
+                borderRadius: '999px',
+                padding: '8px 18px', fontSize: '13px', fontWeight: '800', cursor: 'pointer',
+                display: 'flex', alignItems: 'center', gap: '8px',
+                boxShadow: activeTab === 'rooms' ? '0 4px 12px rgba(0, 0, 0, 0.2)' : 'none',
+                transition: 'all 0.2s ease'
               }}
             >
-              <Users size={16} />
+              <Users size={15} />
               <span>Room History ({roomHistory.length})</span>
             </button>
 
             <button
               onClick={() => setActiveTab('shows')}
               style={{
-                background: activeTab === 'shows' ? (T.isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255, 255, 255, 0.08)') : 'transparent',
-                border: 'none', borderBottom: activeTab === 'shows' ? `2.5px solid ${T.textPrimary}` : '2.5px solid transparent',
-                color: activeTab === 'shows' ? T.textPrimary : T.textMuted2,
-                padding: '10px 18px', fontSize: '13.5px', fontWeight: '700', cursor: 'pointer',
-                display: 'flex', alignItems: 'center', gap: '8px', transition: 'all 0.15s'
+                background: activeTab === 'shows' ? '#000000' : '#FFEFEA',
+                border: '1.5px solid #000000',
+                color: activeTab === 'shows' ? '#FFFFFF' : '#000000',
+                borderRadius: '999px',
+                padding: '8px 18px', fontSize: '13px', fontWeight: '800', cursor: 'pointer',
+                display: 'flex', alignItems: 'center', gap: '8px',
+                boxShadow: activeTab === 'shows' ? '0 4px 12px rgba(0, 0, 0, 0.2)' : 'none',
+                transition: 'all 0.2s ease'
               }}
             >
-              <Film size={16} />
+              <Film size={15} />
               <span>Watched Shows ({showHistory.length})</span>
             </button>
           </div>
@@ -247,8 +254,8 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
             onClick={clearHistory}
             style={{
               background: 'transparent', border: 'none', color: T.textMuted2,
-              fontSize: '11.5px', fontWeight: '700', cursor: 'pointer',
-              display: 'flex', alignItems: 'center', gap: '4px'
+              fontSize: '12px', fontWeight: '700', cursor: 'pointer',
+              display: 'flex', alignItems: 'center', gap: '4px', transition: 'color 0.15s'
             }}
             onMouseEnter={e => e.currentTarget.style.color = '#ef4444'}
             onMouseLeave={e => e.currentTarget.style.color = T.textMuted2}
@@ -260,47 +267,49 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
         </div>
 
         {/* 4. TAB CONTENT BODY */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: '20px 28px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div style={{ flex: 1, overflowY: 'auto', padding: '20px 30px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
 
           {/* TAB 1: ROOM HISTORY */}
           {activeTab === 'rooms' && (
             roomHistory.length > 0 ? (
               roomHistory.map((room, idx) => (
                 <div key={idx} style={{
-                  padding: '16px 20px', borderRadius: '18px',
-                  background: T.chipBg, border: `1px solid ${T.chipBorder}`,
+                  padding: '16px 20px', borderRadius: '24px',
+                  background: T.surface2, border: T.isLight ? '1.5px solid #000000' : `1px solid ${T.chipBorder}`,
                   display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  transition: 'all 0.15s'
+                  boxShadow: T.isLight ? '0 4px 14px rgba(210, 110, 90, 0.08)' : 'none',
+                  transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
                 }}
-                  onMouseEnter={e => e.currentTarget.style.background = T.isLight ? 'rgba(0,0,0,0.04)' : 'rgba(255,255,255,0.06)'}
-                  onMouseLeave={e => e.currentTarget.style.background = T.chipBg}
+                  onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-2px)'; }}
+                  onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                     <div style={{
                       width: 44, height: 44, borderRadius: '50%',
-                      background: T.pillBg, border: `1px solid ${T.pillBorder}`,
+                      background: T.isLight ? 'rgba(124, 58, 237, 0.12)' : T.pillBg, border: T.isLight ? '1px solid rgba(139, 92, 246, 0.25)' : `1px solid ${T.pillBorder}`,
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      color: T.textMuted1
+                      color: T.isLight ? '#7C3AED' : '#06B6D4', fontWeight: '800'
                     }}>
                       <Users size={20} />
                     </div>
 
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <span style={{ fontSize: '16px', fontWeight: '800', color: T.textPrimary, fontFamily: 'monospace' }}>
+                        <span style={{ fontSize: '15px', fontWeight: '800', color: T.textPrimary, fontFamily: 'monospace' }}>
                           ROOM: {room.roomId.toUpperCase()}
                         </span>
                         <span style={{
                           fontSize: '10.5px', fontWeight: '800',
-                          background: room.status === 'Active' ? 'rgba(16,185,129,0.2)' : (T.isLight ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.1)'),
+                          background: room.status === 'Active' ? 'rgba(16,185,129,0.15)' : (T.isLight ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.1)'),
                           color: room.status === 'Active' ? '#10b981' : T.textMuted2,
-                          padding: '2px 8px', borderRadius: '10px'
+                          border: room.status === 'Active' ? '1px solid rgba(16,185,129,0.3)' : '1px solid transparent',
+                          padding: '2px 8px', borderRadius: '999px'
                         }}>
                           {room.status || 'Active'}
                         </span>
                       </div>
 
-                      <div style={{ fontSize: '12px', color: T.textMuted1, marginTop: '3px' }}>
+                      <div style={{ fontSize: '12px', color: T.textMuted1, marginTop: '3px', fontWeight: '500' }}>
                         Partner: <strong style={{ color: T.textPrimary }}>{room.partner || 'Co-Watcher'}</strong> • Joined: {fmtDate(room.createdAt)}
                       </div>
                     </div>
@@ -310,11 +319,13 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
                     <button
                       onClick={() => copyCode(room.roomId)}
                       style={{
-                        background: T.pillBg, border: `1px solid ${T.pillBorder}`,
-                        color: T.textPrimary, padding: '8px 12px', borderRadius: '12px',
-                        fontSize: '12px', fontWeight: '700', cursor: 'pointer',
-                        display: 'flex', alignItems: 'center', gap: '6px'
+                        background: T.pillBg, border: T.isLight ? '1.5px solid #000000' : `1px solid ${T.pillBorder}`,
+                        color: T.textPrimary, padding: '8px 14px', borderRadius: '999px',
+                        fontSize: '12px', fontWeight: '800', cursor: 'pointer',
+                        display: 'flex', alignItems: 'center', gap: '6px', transition: 'transform 0.15s'
                       }}
+                      onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.04)'}
+                      onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
                       title="Copy Invite Link"
                     >
                       {copiedCode === room.roomId ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
@@ -323,15 +334,16 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
                     <button
                       onClick={() => { onClose(); onRejoinRoom?.(room.roomId); }}
                       style={{
-                        background: T.isLight ? '#1a1208' : 'rgba(255,255,255,0.12)',
-                        border: `1px solid ${T.borderInput}`,
-                        color: T.isLight ? '#fff' : '#fff',
-                        padding: '8px 16px', borderRadius: '12px', fontSize: '12px',
-                        fontWeight: '700', cursor: 'pointer', display: 'flex',
-                        alignItems: 'center', gap: '6px', transition: 'all 0.15s'
+                        background: '#000000',
+                        border: '1.5px solid #000000',
+                        color: '#ffffff',
+                        padding: '8px 18px', borderRadius: '999px', fontSize: '12px',
+                        fontWeight: '800', cursor: 'pointer', display: 'flex',
+                        alignItems: 'center', gap: '6px', boxShadow: '0 4px 14px rgba(0, 0, 0, 0.2)',
+                        transition: 'all 0.15s ease'
                       }}
-                      onMouseEnter={e => e.currentTarget.style.opacity = '0.9'}
-                      onMouseLeave={e => e.currentTarget.style.opacity = '1'}
+                      onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-1px)'; }}
+                      onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; }}
                     >
                       <span>Rejoin Room</span>
                     </button>
@@ -350,25 +362,25 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
             showHistory.length > 0 ? (
               showHistory.map((show, idx) => (
                 <div key={idx} style={{
-                  padding: '14px 18px', borderRadius: '18px',
-                  background: T.chipBg, border: `1px solid ${T.chipBorder}`,
+                  padding: '14px 18px', borderRadius: '24px',
+                  background: T.surface2, border: '1.5px solid #000000',
                   display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  gap: '16px'
+                  boxShadow: '0 4px 14px rgba(0,0,0,0.08)'
                 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: 1, minWidth: 0 }}>
-                    <img
-                      src={show.thumbnail || "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=300&q=80"}
-                      alt={show.title}
-                      style={{ width: '70px', height: '48px', borderRadius: '10px', objectFit: 'cover', border: `1px solid ${T.borderInput}` }}
-                    />
-
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: '14px', fontWeight: '800', color: T.textPrimary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {show.title}
-                      </div>
-
-                      <div style={{ fontSize: '11.5px', color: T.textMuted1, marginTop: '2px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <span style={{ color: T.textMuted2, fontWeight: '600', textTransform: 'uppercase' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                    <div style={{
+                      width: '46px', height: '46px', borderRadius: '14px',
+                      background: '#FFEFEA', border: '1.5px solid #000000',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
+                    }}>
+                      <Film size={20} color="#000000" />
+                    </div>
+                    <div>
+                      <h4 style={{ margin: 0, fontSize: '14px', fontWeight: '800', color: T.textPrimary }}>
+                        {show.title || 'Untitled Stream'}
+                      </h4>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '3px', fontSize: '11.5px', color: T.textMuted1 }}>
+                        <span style={{ textTransform: 'capitalize', color: '#000000', fontWeight: '700' }}>
                           {show.sourceType || 'Movie Stream'}
                         </span>
                         <span>• {fmtDate(show.watchedAt)}</span>
@@ -379,16 +391,16 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
                   <button
                     onClick={() => { onClose(); onPlayShow?.(show); }}
                     style={{
-                      background: T.pillBg, border: `1px solid ${T.pillBorder}`,
-                      color: T.textPrimary, padding: '8px 16px', borderRadius: '12px',
-                      fontSize: '12px', fontWeight: '700', cursor: 'pointer',
+                      background: '#000000', border: '1.5px solid #000000',
+                      color: '#ffffff', padding: '8px 18px', borderRadius: '999px',
+                      fontSize: '12px', fontWeight: '800', cursor: 'pointer',
                       display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0,
-                      transition: 'all 0.15s'
+                      boxShadow: '0 4px 14px rgba(0, 0, 0, 0.2)', transition: 'all 0.15s ease'
                     }}
-                    onMouseEnter={e => { e.currentTarget.style.background = T.isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.12)'; }}
-                    onMouseLeave={e => { e.currentTarget.style.background = T.pillBg; }}
+                    onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-1px)'; }}
+                    onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; }}
                   >
-                    <Play size={13} fill={T.textMuted1} color={T.textMuted1} />
+                    <Play size={13} fill="#ffffff" color="#ffffff" />
                     <span>Play Again</span>
                   </button>
                 </div>
@@ -404,18 +416,20 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
 
         {/* 5. FOOTER LOGOUT & ACTION BAR */}
         <div style={{
-          padding: '16px 28px', background: T.surface1,
-          borderTop: `1px solid ${T.borderDivider}`,
+          padding: '16px 30px', background: T.isLight ? '#FFEFEA' : T.surface1,
+          borderTop: '2px solid #000000',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between'
         }}>
           <button
             onClick={() => { onClose(); onLogout?.(); }}
             style={{
-              background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.3)',
-              color: '#ef4444', padding: '8px 18px', borderRadius: '14px',
+              background: '#FFFFFF', border: '1.5px solid #ef4444',
+              color: '#ef4444', padding: '8px 20px', borderRadius: '999px',
               fontSize: '12.5px', fontWeight: '800', cursor: 'pointer',
               display: 'flex', alignItems: 'center', gap: '6px', transition: 'all 0.15s'
             }}
+            onMouseEnter={e => e.currentTarget.style.background = 'rgba(239, 68, 68, 0.1)'}
+            onMouseLeave={e => e.currentTarget.style.background = '#FFFFFF'}
           >
             <LogOut size={15} />
             <span>Sign Out</span>
@@ -424,10 +438,13 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
           <button
             onClick={onClose}
             style={{
-              background: T.pillBg, border: `1px solid ${T.pillBorder}`,
-              color: T.textPrimary, padding: '8px 22px', borderRadius: '14px',
-              fontSize: '12.5px', fontWeight: '800', cursor: 'pointer'
+              background: '#000000', border: '2px solid #000000',
+              color: '#ffffff', padding: '10px 26px', borderRadius: '999px',
+              fontSize: '13px', fontWeight: '800', cursor: 'pointer',
+              boxShadow: '0 4px 14px rgba(0, 0, 0, 0.2)', transition: 'transform 0.15s'
             }}
+            onMouseEnter={e => { e.currentTarget.style.transform = 'scale(1.03)' }}
+            onMouseLeave={e => { e.currentTarget.style.transform = 'scale(1)' }}
           >
             Close Profile
           </button>

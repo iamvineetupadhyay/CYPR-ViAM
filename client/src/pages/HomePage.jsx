@@ -45,111 +45,93 @@ export default function HomePage({
   // ═══════════════════════════════════════════════════════
   const T = {
     // Page backgrounds
-    pageBg: L
-      ? 'linear-gradient(145deg, #f7f4ef 0%, #f0ebe0 50%, #ebe3d6 100%)'
-      : '#07080c',
+    pageBg: L ? '#FFEFEA' : '#07070E',
     pageRadials: L
-      ? `radial-gradient(circle at 15% 15%, rgba(255,120,0,0.05) 0%, transparent 45%),
-         radial-gradient(circle at 85% 20%, rgba(168,85,247,0.04) 0%, transparent 45%),
-         radial-gradient(circle at 50% 80%, rgba(34,197,94,0.03) 0%, transparent 50%)`
-      : `radial-gradient(circle at 15% 15%, rgba(255,85,0,0.08) 0%, transparent 45%),
-         radial-gradient(circle at 85% 20%, rgba(168,85,247,0.07) 0%, transparent 45%),
-         radial-gradient(circle at 50% 80%, rgba(34,197,94,0.05) 0%, transparent 50%),
-         radial-gradient(circle at 50% 10%, #111420 0%, #07080c 70%)`,
-    pageColor: L ? '#1a1208' : '#ffffff',
+      ? `radial-gradient(circle at 18% 28%, rgba(255, 161, 138, 0.18) 0%, transparent 45%),
+         radial-gradient(circle at 82% 22%, rgba(255, 239, 234, 0.8) 0%, transparent 45%),
+         radial-gradient(circle at 50% 85%, rgba(255, 161, 138, 0.12) 0%, transparent 50%)`
+      : `radial-gradient(1000px 500px at 50% -40px, rgba(124,58,237,0.18) 0%, rgba(6,182,212,0.08) 50%, transparent 80%),
+         radial-gradient(circle at 85% 30%, rgba(139,92,246,0.08) 0%, transparent 50%),
+         radial-gradient(circle at 15% 70%, rgba(6,182,212,0.06) 0%, transparent 50%)`,
+    pageColor: L ? '#000000' : '#F8FAFC',
 
     // Header
-    headerBg: L ? 'rgba(247, 242, 234, 0.95)' : 'rgba(10, 12, 18, 0.85)',
-    headerBorder: L ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.06)',
+    headerBg: L ? 'rgba(255, 239, 234, 0.95)' : 'rgba(10, 10, 20, 0.88)',
+    headerBorder: L ? '2px solid #000000' : '1px solid rgba(139, 92, 246, 0.22)',
 
     // Room pill / copy badge
-    pillBg: L ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.04)',
-    pillBorder: L ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.08)',
-    pillText: L ? '#5c4a36' : '#a1a1aa',
+    pillBg: L ? '#FFFFFF' : 'rgba(124, 58, 237, 0.12)',
+    pillBorder: L ? '1.5px solid #000000' : '1px solid rgba(139, 92, 246, 0.25)',
+    pillText: L ? '#000000' : '#F8FAFC',
 
     // Header nav pills
-    navPillBg: L ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.04)',
-    navPillBorder: L ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.09)',
-    navPillText: L ? '#2a1f14' : '#f4f4f5',
+    navPillBg: L ? '#FFFFFF' : 'rgba(19, 19, 38, 0.7)',
+    navPillBorder: L ? '1.5px solid #000000' : '1px solid rgba(139, 92, 246, 0.22)',
+    navPillText: L ? '#000000' : '#F8FAFC',
 
     // Hero card
-    heroBg: L
-      ? 'linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(250,246,240,0.98) 100%)'
-      : 'linear-gradient(135deg, rgba(22,25,38,0.85) 0%, rgba(13,14,22,0.95) 100%)',
-    heroBorder: L ? 'rgba(0,0,0,0.09)' : 'rgba(255,255,255,0.09)',
+    heroBg: L ? '#FFFFFF' : 'linear-gradient(135deg, rgba(20, 16, 38, 0.85) 0%, rgba(12, 13, 26, 0.95) 100%)',
+    heroBorder: L ? '2px solid #000000' : '1px solid rgba(139, 92, 246, 0.25)',
     heroShadow: L
-      ? '0 24px 64px rgba(0,0,0,0.12), inset 0 1px 0 rgba(255,255,255,0.9)'
-      : '0 24px 64px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.1)',
+      ? '0 12px 30px rgba(220, 110, 90, 0.16)'
+      : '0 20px 48px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.06)',
 
     // Hero mini status badges (E2EE, 0ms sync)
-    miniBadgeBg: L ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.04)',
-    miniBadgeBorder: L ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.08)',
-    miniBadgeText: L ? '#5c4a36' : '#a1a1aa',
+    miniBadgeBg: L ? '#FFEFEA' : 'rgba(124, 58, 237, 0.12)',
+    miniBadgeBorder: L ? '1.5px solid #000000' : '1px solid rgba(139, 92, 246, 0.25)',
+    miniBadgeText: L ? '#000000' : '#C4B5FD',
 
     // Hero title
-    heroTitle: L ? '#1a1208' : '#ffffff',
-    heroDesc: L ? '#6b5a44' : '#94a3b8',
+    heroTitle: L ? '#000000' : '#F8FAFC',
+    heroDesc: L ? '#2A2A2A' : '#94A3B8',
 
     // Avatar ring
-    avatarRing: L ? '#f0ebe0' : '#0d0e16',
+    avatarRing: L ? '#000000' : '#7C3AED',
 
     // Members text
-    membersText: L ? '#7a6a54' : '#64748b',
+    membersText: L ? '#4B5563' : '#94A3B8',
 
     // Right mini card (theater state)
-    rightCardBg: L ? 'rgba(255,255,255,0.92)' : 'rgba(15,17,26,0.9)',
-    rightCardBorder: L ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.08)',
-    rightCardShadow: L ? '0 12px 32px rgba(0,0,0,0.12)' : '0 12px 32px rgba(0,0,0,0.4)',
-    theaterLabel: L ? '#8a7060' : '#71717a',
-    theaterTitle: L ? '#1a1208' : '#f4f4f5',
+    rightCardBg: L ? '#FFFFFF' : 'rgba(17, 16, 32, 0.88)',
+    rightCardBorder: L ? '2px solid #000000' : '1px solid rgba(139, 92, 246, 0.25)',
+    rightCardShadow: L ? '0 8px 24px rgba(220, 110, 90, 0.14)' : '0 12px 30px rgba(0,0,0,0.5)',
+    theaterLabel: L ? '#000000' : '#38BDF8',
+    theaterTitle: L ? '#000000' : '#F8FAFC',
 
     // Section headers
-    sectionTitle: L ? '#1a1208' : '#f1f5f9',
-    sectionSub: L ? '#8a7060' : '#64748b',
+    sectionTitle: L ? '#000000' : '#F8FAFC',
+    sectionSub: L ? '#4B5563' : '#94A3B8',
 
     // Feature cards (cinema / chat / ai)
-    cardBgCinema: (hov) => L
-      ? hov ? 'linear-gradient(145deg, rgba(255,85,0,0.08) 0%, rgba(255,255,255,0.98) 100%)'
-             : 'linear-gradient(145deg, rgba(255,255,255,0.95) 0%, rgba(250,245,240,0.98) 100%)'
-      : hov ? 'linear-gradient(145deg, rgba(255,85,0,0.14) 0%, rgba(20,23,36,0.98) 100%)'
-             : 'linear-gradient(145deg, rgba(255,85,0,0.06) 0%, rgba(14,16,25,0.95) 100%)',
-    cardBgChat: (hov) => L
-      ? hov ? 'linear-gradient(145deg, rgba(34,197,94,0.07) 0%, rgba(255,255,255,0.98) 100%)'
-             : 'linear-gradient(145deg, rgba(255,255,255,0.95) 0%, rgba(245,252,248,0.98) 100%)'
-      : hov ? 'linear-gradient(145deg, rgba(34,197,94,0.12) 0%, rgba(20,23,36,0.98) 100%)'
-             : 'linear-gradient(145deg, rgba(34,197,94,0.05) 0%, rgba(14,16,25,0.95) 100%)',
-    cardBgAi: (hov) => L
-      ? hov ? 'linear-gradient(145deg, rgba(168,85,247,0.07) 0%, rgba(255,255,255,0.98) 100%)'
-             : 'linear-gradient(145deg, rgba(255,255,255,0.95) 0%, rgba(248,245,252,0.98) 100%)'
-      : hov ? 'linear-gradient(145deg, rgba(168,85,247,0.14) 0%, rgba(20,23,36,0.98) 100%)'
-             : 'linear-gradient(145deg, rgba(168,85,247,0.06) 0%, rgba(14,16,25,0.95) 100%)',
+    cardBgCinema: () => L ? '#FFFFFF' : 'linear-gradient(145deg, rgba(124,58,237,0.08) 0%, rgba(13,13,26,0.92) 100%)',
+    cardBgChat: () => L ? '#FFFFFF' : 'linear-gradient(145deg, rgba(6,182,212,0.08) 0%, rgba(13,13,26,0.92) 100%)',
+    cardBgAi: () => L ? '#FFFFFF' : 'linear-gradient(145deg, rgba(168,85,247,0.08) 0%, rgba(13,13,26,0.92) 100%)',
 
     cardBorderCinema: (hov) => L
-      ? hov ? '1.5px solid rgba(255,85,0,0.35)' : '1.5px solid rgba(255,85,0,0.18)'
-      : hov ? '1.5px solid rgba(255,85,0,0.6)' : '1.5px solid rgba(255,85,0,0.22)',
+      ? (hov ? '2px solid #000000' : '2px solid #000000')
+      : (hov ? '1.5px solid rgba(139,92,246,0.7)' : '1px solid rgba(139,92,246,0.25)'),
     cardBorderChat: (hov) => L
-      ? hov ? '1.5px solid rgba(34,197,94,0.35)' : '1.5px solid rgba(34,197,94,0.18)'
-      : hov ? '1.5px solid rgba(34,197,94,0.6)' : '1.5px solid rgba(34,197,94,0.22)',
+      ? (hov ? '2px solid #000000' : '2px solid #000000')
+      : (hov ? '1.5px solid rgba(6,182,212,0.7)' : '1px solid rgba(6,182,212,0.25)'),
     cardBorderAi: (hov) => L
-      ? hov ? '1.5px solid rgba(168,85,247,0.35)' : '1.5px solid rgba(168,85,247,0.18)'
-      : hov ? '1.5px solid rgba(168,85,247,0.6)' : '1.5px solid rgba(168,85,247,0.22)',
+      ? (hov ? '2px solid #000000' : '2px solid #000000')
+      : (hov ? '1.5px solid rgba(168,85,247,0.7)' : '1px solid rgba(168,85,247,0.25)'),
 
     cardShadow: (accent, hov) => L
-      ? hov ? `0 20px 48px ${accent}20, 0 4px 16px rgba(0,0,0,0.08)` : '0 4px 18px rgba(0,0,0,0.08)'
-      : hov ? `0 20px 48px ${accent}38, inset 0 1px 0 rgba(255,255,255,0.1)` : '0 12px 32px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05)',
+      ? (hov ? '0 16px 36px rgba(220, 110, 90, 0.25)' : '0 6px 20px rgba(0,0,0,0.06)')
+      : (hov ? `0 20px 48px ${accent}38, inset 0 1px 0 rgba(255,255,255,0.1)` : '0 12px 32px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05)'),
 
-    cardTitle: L ? '#1a1208' : '#ffffff',
-    cardDesc: L ? '#6b5a44' : '#94a3b8',
-    cardDivider: L ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.07)',
-    cardSubText: L ? '#8a7060' : '#64748b',
+    cardTitle: L ? '#000000' : '#F8FAFC',
+    cardDesc: L ? '#4B5563' : '#94A3B8',
+    cardDivider: L ? 'rgba(0,0,0,0.08)' : 'rgba(139,92,246,0.18)',
+    cardSubText: L ? '#4B5563' : '#94A3B8',
 
     // Station cards (smaller ones)
-    stationBg: L ? 'rgba(255,255,255,0.85)' : 'rgba(17,20,30,0.75)',
-    stationBorder: L ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.08)',
-    stationTitle: L ? '#1a1208' : '#ffffff',
-    stationDesc: L ? '#7a6a54' : '#94a3b8',
-    stationHoverBg: (color) => L
-      ? `rgba(${color},0.07)` : `rgba(${color},0.1)`,
+    stationBg: L ? '#FFFFFF' : 'rgba(17,16,32,0.85)',
+    stationBorder: L ? '1.5px solid #000000' : '1px solid rgba(139,92,246,0.22)',
+    stationTitle: L ? '#000000' : '#F8FAFC',
+    stationDesc: L ? '#4B5563' : '#94A3B8',
+    stationHoverBg: (color) => L ? '#FFEFEA' : `rgba(${color},0.15)`,
   };
 
   return (
@@ -182,53 +164,53 @@ export default function HomePage({
         transition: 'background 0.4s ease, border-color 0.35s ease'
       }}>
         {/* Logo + Room Badge */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'clamp(8px, 2vw, 18px)' }}>
-          <div onClick={() => onNavigate?.('home')} style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }} title="CYPR ViAM Home">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'clamp(10px, 2vw, 20px)' }}>
+          <div
+            onClick={() => onNavigate?.('home')}
+            style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}
+            title="CYPR ViAM Home"
+          >
             <img
               src="/viam_logo.png"
               alt="CYPR ViAM"
-              className="viam-logo-animated"
               style={{
-                height: 58,
+                height: 32,
                 width: 'auto',
-                objectFit: 'contain',
-                filter: L
-                  ? 'drop-shadow(0 2px 12px rgba(255,85,0,0.35))'
-                  : 'drop-shadow(0 2px 16px rgba(255,85,0,0.55))',
-                transition: 'transform 0.2s ease'
+                objectFit: 'contain'
               }}
-              onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.05)'}
-              onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
             />
+            <span style={{ fontSize: '20px', fontWeight: 800, letterSpacing: '-0.035em', color: L ? '#000000' : '#FFFFFF' }}>
+              CYPR ViAM
+            </span>
           </div>
 
           <div
             onClick={copyInvite}
             style={{
               display: 'flex', alignItems: 'center', gap: 8,
-              background: T.pillBg,
-              border: `1px solid ${T.pillBorder}`,
-              borderRadius: 24, padding: '4px 12px 4px 10px',
+              background: L ? '#FFFFFF' : T.pillBg,
+              border: L ? '1.5px solid #000000' : `1px solid ${T.pillBorder}`,
+              borderRadius: 48, padding: '5px 14px',
               cursor: 'pointer', fontSize: 12,
-              color: T.pillText,
-              fontWeight: 600, transition: 'all 0.2s ease',
-              backdropFilter: 'blur(8px)'
+              color: L ? '#000000' : T.pillText,
+              fontWeight: 800, transition: 'all 0.2s ease',
+              boxShadow: L ? '0 2px 8px rgba(0,0,0,0.06)' : 'none'
             }}
             title="Click to copy invite link"
             onMouseEnter={e => {
-              e.currentTarget.style.borderColor = '#ff5500';
-              e.currentTarget.style.background = L ? 'rgba(255,85,0,0.07)' : 'rgba(255,85,0,0.08)';
+              e.currentTarget.style.transform = 'translateY(-1px)';
+              e.currentTarget.style.boxShadow = L ? '0 4px 12px rgba(0,0,0,0.12)' : '0 4px 12px rgba(0,0,0,0.3)';
             }}
             onMouseLeave={e => {
-              e.currentTarget.style.borderColor = T.pillBorder;
-              e.currentTarget.style.background = T.pillBg;
+              e.currentTarget.style.transform = 'translateY(0)';
+              e.currentTarget.style.boxShadow = L ? '0 2px 8px rgba(0,0,0,0.06)' : 'none';
             }}
           >
             <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#22c55e', boxShadow: '0 0 8px #22c55e' }} />
-            <span style={{ color: '#ff661a', fontFamily: 'monospace', fontWeight: 700, letterSpacing: '0.5px' }}>
+            <span style={{ color: L ? '#000000' : '#ff661a', fontFamily: 'monospace', fontWeight: 800, letterSpacing: '0.5px' }}>
               {roomId}
             </span>
-            {copied ? <Check size={13} color="#22c55e" /> : <Copy size={13} color={L ? '#8a7060' : '#71717a'} />}
+            {copied ? <Check size={13} color="#22c55e" /> : <Copy size={13} color={L ? '#000000' : '#71717a'} />}
           </div>
         </div>
 
@@ -499,21 +481,22 @@ export default function HomePage({
             <button
               onClick={onOpenCinema}
               style={{
-                background: 'linear-gradient(135deg, #ff661a 0%, #ff5500 50%, #e04400 100%)',
-                border: 'none', color: '#fff',
-                padding: '12px 20px', borderRadius: 12,
+                background: L ? '#000000' : 'linear-gradient(135deg, #ff661a 0%, #ff5500 50%, #e04400 100%)',
+                border: L ? '2px solid #000000' : 'none',
+                color: '#fff',
+                padding: '12px 20px', borderRadius: 999,
                 fontSize: 13.5, fontWeight: 800, cursor: 'pointer',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                boxShadow: '0 8px 24px rgba(255,85,0,0.35)',
+                boxShadow: L ? '0 6px 18px rgba(0,0,0,0.18)' : '0 8px 24px rgba(255,85,0,0.35)',
                 transition: 'all 0.2s ease'
               }}
               onMouseEnter={e => {
                 e.currentTarget.style.transform = 'translateY(-2px)';
-                e.currentTarget.style.boxShadow = '0 12px 30px rgba(255,85,0,0.5)';
+                e.currentTarget.style.boxShadow = L ? '0 10px 24px rgba(0,0,0,0.25)' : '0 12px 30px rgba(255,85,0,0.5)';
               }}
               onMouseLeave={e => {
                 e.currentTarget.style.transform = '';
-                e.currentTarget.style.boxShadow = '0 8px 24px rgba(255,85,0,0.35)';
+                e.currentTarget.style.boxShadow = L ? '0 6px 18px rgba(0,0,0,0.18)' : '0 8px 24px rgba(255,85,0,0.35)';
               }}
             >
               <Play size={15} fill="#fff" />

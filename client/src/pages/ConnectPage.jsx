@@ -1,11 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Heart,
   Sparkles,
   Copy,
   Check,
   ArrowRight,
-  RefreshCw,
   Play,
   Pause,
   Video,
@@ -19,18 +18,14 @@ import {
   Tv,
   Mic,
   Volume2,
+  VolumeX,
   Star,
-  X,
   Flame,
   Radio,
   ExternalLink,
   User,
   LogOut,
-  CheckCircle2,
-  Globe,
-  Smile,
   ShieldCheck,
-  Award,
   Clock,
   Phone,
   Moon,
@@ -39,7 +34,8 @@ import {
   HelpCircle,
   TrendingUp,
   Cpu,
-  Monitor
+  Monitor,
+  Maximize2
 } from 'lucide-react';
 import AuthModal from '../components/AuthModal';
 import ProfileModal from '../components/ProfileModal';
@@ -48,16 +44,31 @@ import RoomModal from '../components/RoomModal';
 import VoiceAssistant from '../components/VoiceAssistant';
 import { getT } from '../utils/themeTokens';
 
+// POF-inspired rotating word cycler list
+const CYCLER_WORDS = ['intimate', 'synchronized', 'magical', 'seamless', 'romantic', 'fun'];
+
 export default function ConnectPage({
   onConnect,
   onOpenProfile,
   onToggleTheme,
   onGlobalVoiceAction,
-  theme = 'dark'
+  theme = 'light'
 }) {
   const L = theme === 'light';
+  const isDark = theme === 'dark' || !L;
   const T = getT(theme);
 
+  // POF Word Cycler index
+  const [wordIndex, setWordIndex] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setWordIndex((prev) => (prev + 1) % CYCLER_WORDS.length);
+    }, 2400);
+    return () => clearInterval(timer);
+  }, []);
+
+  // User account from localStorage
   const [userAccount, setUserAccount] = useState(() => {
     try {
       const saved = localStorage.getItem('cypr_user_account');
@@ -68,8 +79,11 @@ export default function ConnectPage({
   });
 
   const [name, setName] = useState(userAccount?.name || localStorage.getItem('cypr_user_name') || '');
+  const [quickRoomCode, setQuickRoomCode] = useState('');
+  const [codeCopied, setCodeCopied] = useState(false);
   const [openFaq, setOpenFaq] = useState(null);
 
+  // Invite room detection from URL query (?room=... or ?join=...)
   const [inviteRoom] = useState(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -79,7 +93,7 @@ export default function ConnectPage({
     }
   });
 
-  // Auth & Room Modal States (Auto-opens Signup if guest accessed an invite link without an account)
+  // Modals state
   const [authModalOpen, setAuthModalOpen] = useState(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -90,11 +104,50 @@ export default function ConnectPage({
       return false;
     }
   });
-  const [authTab, setAuthTab] = useState('signup'); // 'signup' | 'login'
+  const [authTab, setAuthTab] = useState('signup');
   const [roomModalOpen, setRoomModalOpen] = useState(false);
   const [roomModalMode, setRoomModalMode] = useState('create');
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
+  // Interactive Live Cinema Sandbox States
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [isMuted, setIsMuted] = useState(true);
+  const [progress, setProgress] = useState(38);
+  const [activePreset, setActivePreset] = useState(0);
+  const [burstParticles, setBurstParticles] = useState([]);
+  const videoRef = useRef(null);
+
+  const presets = [
+    {
+      title: 'Midnight Romance & Stolen Glances',
+      time: '01:24:18',
+      tag: '4K HDR Master',
+      mood: 'Electric Flame'
+    },
+    {
+      title: 'Late Night Tokyo Date & Rain',
+      time: '02:08:45',
+      tag: 'Ultra-Low 8ms Sync',
+      mood: 'Neon Violet'
+    },
+    {
+      title: 'Candlelight Whispers Lounge',
+      time: '00:54:12',
+      tag: 'Spatial Audio 3D',
+      mood: 'Ocean Cyan'
+    }
+  ];
+
+  // Video playback sync loop for simulated sandbox
+  useEffect(() => {
+    if (!isPlaying) return;
+    const interval = setInterval(() => {
+      setProgress((prev) => (prev >= 99 ? 2 : prev + 0.35));
+    }, 300);
+    return () => clearInterval(interval);
+  }, [isPlaying]);
+
+  // Modal Triggers
   const openCreateRoom = () => {
     if (!userAccount) {
       setAuthTab('signup');
@@ -115,6 +168,26 @@ export default function ConnectPage({
     setRoomModalOpen(true);
   };
 
+  const handleQuickJoin = (e) => {
+    e.preventDefault();
+    const code = quickRoomCode.trim().toLowerCase();
+    if (!code) return;
+    if (!userAccount) {
+      setAuthTab('signup');
+      setAuthModalOpen(true);
+      return;
+    }
+    const finalName = name.trim() || userAccount?.name || 'Guest User';
+    onConnect?.({
+      name: finalName,
+      roomId: code,
+      passcode: '',
+      maxCapacity: 2,
+      isPublic: false,
+      isCreateMode: false
+    });
+  };
+
   const handleAuthSuccess = (user) => {
     if (!user) return;
     setUserAccount(user);
@@ -124,7 +197,7 @@ export default function ConnectPage({
     setAuthModalOpen(false);
 
     if (inviteRoom) {
-      onConnect({
+      onConnect?.({
         name: user.name,
         roomId: inviteRoom,
         passcode: sessionStorage.getItem(`cypr_passcode_${inviteRoom}`) || '',
@@ -144,161 +217,19 @@ export default function ConnectPage({
     setUserAccount(null);
   };
 
-  const speakText = (text) => {
-    if ('speechSynthesis' in window && text) {
-      try {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.rate = 1.05;
-        utterance.pitch = 1.0;
-        window.speechSynthesis.speak(utterance);
-      } catch (e) {
-        console.warn('[Speech Synthesis Warning]', e);
-      }
-    }
-  };
-
-  // Voice command intent validator on Landing/Connect Page
-  const handleConnectPageVoiceAction = async (parsed) => {
-    if (!parsed) return null;
-
-    const savedAccount = userAccount || (() => {
-      try { return JSON.parse(localStorage.getItem('cypr_user_account')); } catch { return null; }
-    })();
-    const isLoggedIn = Boolean(savedAccount && (savedAccount.email || savedAccount.name));
-    const activeRoom = (sessionStorage.getItem('cypr_active_room') || '').trim();
-
-    if (parsed.action === 'NAVIGATE' || parsed.action === 'SEARCH_AND_PLAY') {
-      // 1. Guest user check: "agr user guest user h to Login and signup ko bole"
-      if (!isLoggedIn) {
-        const msg = "Please log in or sign up first to access this page.";
-        speakText(msg);
-        setAuthTab('signup');
-        setAuthModalOpen(true);
-        return {
-          handled: true,
-          success: false,
-          feedback: "🔒 Pehle Login ya Signup karein! (Please Log In / Sign Up)"
-        };
-      }
-
-      // If user is logged in and asks for profile: open profile drawer/page
-      if (parsed.action === 'NAVIGATE' && parsed.page === 'profile') {
-        const msg = "Opening User Profile";
-        speakText(msg);
-        if (onOpenProfile) onOpenProfile();
-        else setIsProfileOpen(true);
-        return { handled: true, success: true, feedback: `👤 ${msg}` };
-      }
-
-      // 2. User logged in, but room not created/joined: "agr user login h aur room nhi banaya to room banane ko bole"
-      if (!activeRoom) {
-        const msg = "Please create or join a room first to access this page.";
-        speakText(msg);
-        setRoomModalMode('create');
-        setRoomModalOpen(true);
-        return {
-          handled: true,
-          success: false,
-          feedback: "🚪 Kripya pehle room banayein! (Please create a room first)"
-        };
-      }
-
-      // 3. User logged in AND room created: "agr login bhi h room bhi created h to redirect kr do!!"
-      return onGlobalVoiceAction?.(parsed);
-    }
-
-    if (parsed.action === 'CREATE_ROOM') {
-      if (!isLoggedIn) {
-        const msg = "Please log in or sign up first to create a room.";
-        speakText(msg);
-        setAuthTab('signup');
-        setAuthModalOpen(true);
-        return { handled: true, success: false, feedback: "🔒 Please Log In / Sign Up first" };
-      }
-      openCreateRoom();
-      speakText("Opening room creation window.");
-      return { handled: true, success: true, feedback: '✨ Create Room' };
-    }
-
-    if (parsed.action === 'JOIN_ROOM') {
-      if (!isLoggedIn) {
-        const msg = "Please log in or sign up first to join a room.";
-        speakText(msg);
-        setAuthTab('signup');
-        setAuthModalOpen(true);
-        return { handled: true, success: false, feedback: "🔒 Please Log In / Sign Up first" };
-      }
-      openJoinRoom();
-      speakText("Opening join room window.");
-      return { handled: true, success: true, feedback: '🚪 Join Room' };
-    }
-
-    if (parsed.action === 'AUTH') {
-      setAuthTab(parsed.tab || 'signup');
-      setAuthModalOpen(true);
-      speakText(`Opening ${parsed.tab === 'login' ? 'login' : 'sign up'} window.`);
-      return { handled: true, success: true, feedback: '🔑 Opening Auth...' };
-    }
-
-    // Pass through other commands (SWITCH_THEME, AI_QUERY, etc.)
-    return onGlobalVoiceAction?.(parsed);
-  };
-
-
-  // Interactive Sandbox States
-  const [presetIndex, setPresetIndex] = useState(0);
-  const [isSimPlaying, setIsSimPlaying] = useState(true);
-  const [simProgress, setSimProgress] = useState(35);
-  const [burstParticles, setBurstParticles] = useState([]);
-
-  const presets = [
-    {
-      title: 'Midnight Romance & Stolen Glances',
-      time: '23:59',
-      tag: '4K Private Stream',
-      bgGrad: L
-        ? 'linear-gradient(135deg, rgba(244,63,94,0.18) 0%, rgba(255,255,255,0.95) 75%)'
-        : 'radial-gradient(circle at center, rgba(244,63,94,0.38) 0%, rgba(18,10,22,0.95) 80%)'
-    },
-    {
-      title: 'Late Night Tokyo Date',
-      time: '02:15',
-      tag: 'Intimate HD Call',
-      bgGrad: L
-        ? 'linear-gradient(135deg, rgba(168,85,247,0.16) 0%, rgba(255,255,255,0.95) 75%)'
-        : 'radial-gradient(circle at center, rgba(147,51,234,0.35) 0%, rgba(16,8,22,0.95) 80%)'
-    },
-    {
-      title: 'Candlelight Whispers Lounge',
-      time: '01:30',
-      tag: 'Whisper Audio Mode',
-      bgGrad: L
-        ? 'linear-gradient(135deg, rgba(225,29,72,0.16) 0%, rgba(255,255,255,0.95) 75%)'
-        : 'radial-gradient(circle at center, rgba(225,29,72,0.35) 0%, rgba(14,8,18,0.95) 80%)'
-    }
-  ];
-
-  useEffect(() => {
-    if (!isSimPlaying) return;
-    const interval = setInterval(() => {
-      setSimProgress((prev) => (prev >= 98 ? 0 : prev + 0.4));
-    }, 400);
-    return () => clearInterval(interval);
-  }, [isSimPlaying]);
-
+  // Trigger floating glass emoji physics
   const triggerEmojiBurst = (emojiStr) => {
-    const newParticles = Array.from({ length: 22 }).map((_, i) => ({
+    const newParticles = Array.from({ length: 18 }).map((_, i) => ({
       id: Date.now() + i + Math.random(),
       emoji: emojiStr,
-      left: Math.random() * 92 + 4,
-      startBottom: Math.random() * 15,
-      size: Math.floor(Math.random() * 24 + 28),
-      duration: (Math.random() * 1.5 + 2.0).toFixed(2),
-      delay: (Math.random() * 0.45).toFixed(2),
-      driftX: Math.floor(Math.random() * 140 - 70)
+      left: Math.random() * 85 + 7,
+      startBottom: Math.random() * 20 + 5,
+      size: Math.floor(Math.random() * 22 + 24),
+      duration: (Math.random() * 1.5 + 2.2).toFixed(2),
+      delay: (Math.random() * 0.3).toFixed(2),
+      driftX: Math.floor(Math.random() * 120 - 60)
     }));
-    setBurstParticles((prev) => [...prev.slice(-40), ...newParticles]);
+    setBurstParticles((prev) => [...prev.slice(-35), ...newParticles]);
   };
 
   const toggleFaq = (idx) => {
@@ -307,45 +238,43 @@ export default function ConnectPage({
 
   const faqs = [
     {
-      q: 'Is CYPR ViAM completely free to use?',
-      a: 'Yes, 100% free forever! There are no hidden subscription fees, time limits, or ad interruptions during your co-watching sessions.'
+      q: 'How does CYPR ViAM achieve instant 0ms synchronized playback?',
+      a: 'CYPR ViAM runs a dedicated microsecond WebSocket clock engine between partners. Every play, pause, seek, and buffer adjustment triggers a sub-millisecond atomic broadcast, guaranteeing you and your partner stay synchronized to the exact same audio-video frame.'
     },
     {
-      q: 'How does video and audio stay in sync between partners?',
-      a: 'CYPR ViAM utilizes microsecond WebSocket sync signals. When either partner clicks play, pause, seeks, or switches video servers, the change updates simultaneously on both screens in 0ms.'
-    },
-    {
-      q: 'How does the 2-Hour Inactivity Cleanup rule work?',
-      a: 'All chatting and room media remain permanently saved as long as members are using the room. When the last person leaves (0 members online), a 2-hour inactivity countdown starts. If someone rejoins, the timer cancels. If 2 continuous hours pass without activity, the empty room and its chats are automatically purged for total privacy.'
-    },
-    {
-      q: 'Can the Room Host kick or throw out unwanted users?',
-      a: 'Yes! Room Hosts have full administrative authority. In the dedicated Rooms page, the Host has a dedicated "Throw User" button next to each member to instantly evict them and revoke their room access.'
-    },
-    {
-      q: 'Is our video call and chat end-to-end encrypted?',
-      a: 'Absolutely. WebRTC video calls travel directly peer-to-peer between your devices, and text chat is encrypted right inside your browser using AES-GCM-256 cryptography.'
+      q: 'Is our video call and private messaging end-to-end encrypted?',
+      a: 'Yes, 100%. Video and voice calls travel directly peer-to-peer via native WebRTC pipelines with DTLS/SRTP encryption. Messages are encrypted inside your browser with AES-GCM-256 before hitting the wire. No recording, no snooping, zero surveillance.'
     },
     {
       q: 'What video sources can we co-watch together?',
-      a: 'You can stream YouTube videos, direct MP4/WebM video links, HLS streams, or use our Neural AI Resolver by simply typing `/play <movie name>` in the chat!'
+      a: 'Virtually everything! Stream direct MP4/WebM video links, HLS (.m3u8) adaptive streams, YouTube videos, or use our Neural AI Command /play <movie title> to resolve high-definition cinema sources automatically.'
+    },
+    {
+      q: 'How does the 2-Hour Inactivity Auto-Purge rule work?',
+      a: 'When both members leave a room (0 people online), a 2-hour privacy countdown initiates. If either partner rejoins within that window, the timer resets and your lounge persists. If 2 continuous hours elapse with zero activity, the room and its chats are permanently erased for total privacy.'
+    },
+    {
+      q: 'Can the Lounge Host kick or evict unwanted guests?',
+      a: 'Absolutely. The creator of the room has exclusive Host privileges. The Host can set a private entrance passcode, approve or reject knock requests at the door, and instantly throw out any unauthorized user with one click.'
+    },
+    {
+      q: 'Is CYPR ViAM completely free with no subscriptions?',
+      a: 'Yes, CYPR ViAM is built for couples and loved ones to stay connected across the miles with zero paywalls, zero ads, and unlimited watching time.'
     }
   ];
 
   return (
     <div
-      className="landing-container"
+      className={`pof-root-wrapper ${L ? 'light' : 'dark'}`}
       style={{
-        background: T.pageBg,
-        color: T.textPrimary,
+        backgroundColor: L ? '#FFEFEA' : '#0E0B0A',
+        backgroundImage: T.pageRadials,
+        color: L ? '#000000' : '#FFFFFF',
         minHeight: '100vh',
-        overflowX: 'hidden',
-        fontFamily: 'Plus Jakarta Sans, Inter, sans-serif',
-        position: 'relative',
-        transition: 'background 0.4s ease, color 0.35s ease'
+        transition: 'background-color 0.3s ease, color 0.3s ease'
       }}
     >
-      {/* Full-Screen Floating Emoji Fireworks Particles Layer */}
+      {/* ── Fullscreen Interactive Floating Emoji Particles ── */}
       {burstParticles.map((p) => (
         <span
           key={p.id}
@@ -364,1103 +293,1505 @@ export default function ConnectPage({
       ))}
 
       {/* ========================================================================= */}
-      {/* 1. TOP NAVBAR (DYNAMIC THEME COMPATIBLE + THEME TOGGLE) */}
+      {/* 1. LUXURY MIDNIGHT HEADER */}
       {/* ========================================================================= */}
-      <header
-        style={{
-          height: '70px',
-          width: '100%',
-          padding: '0 32px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          position: 'sticky',
-          top: 0,
-          zIndex: 1000,
-          background: T.headerBg,
-          backdropFilter: 'blur(20px)',
-          borderBottom: `1px solid ${T.headerBorder}`,
-          transition: 'background 0.4s ease, border-color 0.35s ease'
-        }}
-      >
-        {/* Left: Brand Logo + Security Tag */}
+      <header className="pof-header">
         <div
-          style={{ display: 'flex', alignItems: 'center', gap: '14px', cursor: 'pointer' }}
-          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          style={{
+            maxWidth: '1280px',
+            margin: '0 auto',
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '0 32px'
+          }}
         >
-          <img
-            src="/viam_logo.png"
-            alt="CYPR ViAM"
-            className="viam-logo-animated"
-            style={{ height: '58px', width: 'auto', objectFit: 'contain' }}
-          />
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '4px 10px',
-              fontSize: '11px',
-              fontWeight: '700',
-              background: T.pillBg,
-              border: `1px solid ${T.pillBorder}`,
-              borderRadius: '20px',
-              color: T.textMuted1,
-              marginLeft: '4px',
-              letterSpacing: '0.4px'
-            }}
-            title="AES-GCM-256 E2EE Cryptography Active"
+          {/* Minimalist Wordmark */}
+          <div
+            style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
           >
-            <Lock size={11} color="#22c55e" />
-            <span style={{ color: T.textPrimary }}>256-bit Encrypted</span>
-          </span>
-        </div>
-
-        {/* Center: Minimal Navigation Links */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '28px' }}>
-          {[
-            { label: 'Sandbox', href: '#sandbox' },
-            { label: 'Features', href: '#features' },
-            { label: 'Security', href: '#why-cypr' },
-            { label: 'How It Works', href: '#how-it-works' },
-            { label: 'FAQ', href: '#faq' }
-          ].map((item, idx) => (
-            <a
-              key={idx}
-              href={item.href}
+            <img
+              src="/viam_logo.png"
+              alt="CYPR ViAM"
               style={{
-                color: T.textMuted1,
-                fontSize: '13px',
-                fontWeight: '600',
-                textDecoration: 'none',
-                transition: 'color 0.15s ease'
+                height: '32px',
+                width: 'auto',
+                objectFit: 'contain'
               }}
-              onMouseEnter={(e) => (e.currentTarget.style.color = '#ff5500')}
-              onMouseLeave={(e) => (e.currentTarget.style.color = T.textMuted1)}
-            >
-              {item.label}
-            </a>
-          ))}
-        </div>
+            />
+            <span style={{ fontSize: '20px', fontWeight: 900, letterSpacing: '-0.035em', color: T.textPrimary }}>
+              CYPR ViAM
+            </span>
+          </div>
 
-        {/* Right: Actions, Voice Assistant & Theme Toggle Switch */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          {/* Theme Toggle Button */}
-          {onToggleTheme && (
+          {/* Reduced, Mature Navigation Links (Only 3 essential links) */}
+          <nav
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px'
+            }}
+            className="hidden-on-mobile"
+          >
+            <a href="#features" className="pof-nav-link">Features</a>
+            <a href="#how-it-works" className="pof-nav-link">How It Works</a>
+            <a href="#faq" className="pof-nav-link">FAQ</a>
+          </nav>
+
+          {/* Streamlined Right Actions (Minimalist Sign In + Black Pill CTA + Theme) */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+            {/* Auth / Profile State */}
+            {userAccount ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div
+                  onClick={() => setIsProfileOpen(true)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    padding: '5px 14px',
+                    borderRadius: '48px',
+                    background: '#FFFFFF',
+                    border: '2px solid #000000',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <div
+                    style={{
+                      width: '24px',
+                      height: '24px',
+                      borderRadius: '50%',
+                      background: '#000000',
+                      color: '#FFFFFF',
+                      fontSize: '11px',
+                      fontWeight: '800',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}
+                  >
+                    {userAccount.name?.charAt(0).toUpperCase() || 'U'}
+                  </div>
+                  <span style={{ fontSize: '13px', fontWeight: '800', color: '#000000' }}>
+                    {userAccount.name}
+                  </span>
+                </div>
+                <button
+                  onClick={openCreateRoom}
+                  className="pof-btn-pill-primary"
+                  style={{ padding: '9px 20px', fontSize: '13px' }}
+                >
+                  <Sparkles size={14} /> Create Lounge
+                </button>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <button
+                  onClick={() => {
+                    setAuthTab('login');
+                    setAuthModalOpen(true);
+                  }}
+                  className="pof-signin-link"
+                >
+                  Sign In
+                </button>
+                <button
+                  onClick={() => {
+                    setAuthTab('signup');
+                    setAuthModalOpen(true);
+                  }}
+                  className="pof-btn-pill-primary"
+                  style={{ padding: '9px 22px', fontSize: '13.5px' }}
+                >
+                  Start Free
+                </button>
+              </div>
+            )}
+
+            {/* Subtle Theme Toggle */}
             <button
               onClick={onToggleTheme}
-              title={L ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
               style={{
                 width: '36px',
                 height: '36px',
-                borderRadius: '10px',
-                background: T.pillBg,
-                border: `1px solid ${T.pillBorder}`,
-                color: T.textPrimary,
-                cursor: 'pointer',
+                borderRadius: '50%',
+                background: '#FFFFFF',
+                border: '2px solid #000000',
+                color: '#000000',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
+                cursor: 'pointer',
                 transition: 'all 0.2s ease'
               }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = L ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.1)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = T.pillBg;
-              }}
+              title={`Switch to ${L ? 'Dark' : 'Light'} Mode`}
             >
-              {L ? <Moon size={16} color="#6b5a44" /> : <Sun size={16} color="#ffaa00" />}
+              {L ? <Moon size={15} color="#000000" /> : <Sun size={15} color="#000000" />}
             </button>
-          )}
-
-          <VoiceAssistant onGlobalVoiceAction={handleConnectPageVoiceAction} theme={theme} showLabel={false} />
-
-          {userAccount ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <button
-                onClick={openCreateRoom}
-                style={{
-                  background: '#ff5500',
-                  border: 'none',
-                  color: '#fff',
-                  fontSize: '12px',
-                  fontWeight: '700',
-                  padding: '7px 14px',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  boxShadow: '0 0 16px rgba(255,85,0,0.35)'
-                }}
-              >
-                <Sparkles size={13} />
-                <span>Create Lounge</span>
-              </button>
-              <button
-                onClick={openJoinRoom}
-                style={{
-                  background: T.pillBg,
-                  border: `1px solid ${T.pillBorder}`,
-                  color: T.textPrimary,
-                  fontSize: '12px',
-                  fontWeight: '600',
-                  padding: '7px 12px',
-                  borderRadius: '8px',
-                  cursor: 'pointer'
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = '#ff5500';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = T.pillBorder;
-                }}
-              >
-                Join with Code
-              </button>
-              <HeaderProfileMenu
-                userAccount={userAccount}
-                onOpenProfile={onOpenProfile}
-                onOpenHistory={onOpenProfile}
-                onLogout={handleLogout}
-                theme={theme}
-              />
-            </div>
-          ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <button
-                onClick={openJoinRoom}
-                style={{
-                  background: 'transparent',
-                  border: `1px solid ${T.border2}`,
-                  color: T.textPrimary,
-                  fontSize: '12.5px',
-                  fontWeight: '600',
-                  padding: '7px 14px',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s'
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = '#ff5500';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = T.border2;
-                }}
-              >
-                Join Lounge
-              </button>
-              <button
-                onClick={() => {
-                  setAuthTab('login');
-                  setAuthModalOpen(true);
-                }}
-                style={{
-                  background: T.pillBg,
-                  border: `1px solid ${T.pillBorder}`,
-                  color: T.textPrimary,
-                  fontSize: '12.5px',
-                  fontWeight: '600',
-                  padding: '7px 14px',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  transition: 'background 0.15s'
-                }}
-                onMouseEnter={(e) => (e.currentTarget.style.background = L ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.1)')}
-                onMouseLeave={(e) => (e.currentTarget.style.background = T.pillBg)}
-              >
-                Sign In
-              </button>
-              <button
-                onClick={() => {
-                  setAuthTab('signup');
-                  setAuthModalOpen(true);
-                }}
-                style={{
-                  background: '#ff5500',
-                  border: 'none',
-                  color: '#fff',
-                  fontSize: '12.5px',
-                  fontWeight: '700',
-                  padding: '7px 16px',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  boxShadow: '0 0 16px rgba(255,85,0,0.35)',
-                  transition: 'opacity 0.15s'
-                }}
-                onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.9')}
-                onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
-              >
-                Get Started
-              </button>
-            </div>
-          )}
+          </div>
         </div>
       </header>
 
       {/* ========================================================================= */}
-      {/* 2. FULL HERO SECTION (PERFECT LIGHT & DARK BLENDING) */}
+      {/* 2. AUTHENTIC POF HERO SECTION */}
       {/* ========================================================================= */}
-      <section
-        style={{
-          position: 'relative',
-          minHeight: 'calc(100vh - 70px)',
-          display: 'flex',
-          alignItems: 'center',
-          padding: '0 64px',
-          overflow: 'hidden'
-        }}
-      >
-        {/* Full Background Video */}
-        <video
-          src="/hero_story.mp4"
-          autoPlay
-          loop
-          muted
-          playsInline
-          onError={(e) => {
-            e.currentTarget.src = '/A_widescreen_D_flat_vect.mp4';
-          }}
-          style={{
-            position: 'absolute',
-            top: 0,
-            right: 0,
-            width: '65%',
-            height: '100%',
-            objectFit: 'cover',
-            zIndex: 1,
-            opacity: L ? 0.35 : 0.45,
-            maskImage: 'linear-gradient(to right, transparent 0%, black 40%)',
-            WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 40%)'
-          }}
-        />
+      <section className="pof-hero-section">
+        {/* Ambient Floating Micro-Stickers */}
+        <div className="pof-hero-sticker pof-hero-sticker-left">
+          <span style={{ fontSize: '16px' }}>🍿</span>
+          <span>1,420 couples watching live</span>
+        </div>
+        <div className="pof-hero-sticker pof-hero-sticker-right">
+          <span style={{ fontSize: '16px' }}>⚡</span>
+          <span>0.00ms Audio-Video Lock</span>
+        </div>
 
-        {/* Dynamic Theme Gradient Vignette Layer */}
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            zIndex: 2,
-            pointerEvents: 'none',
-            background: L
-              ? 'linear-gradient(90deg, #faf8f5 0%, #faf8f5 35%, rgba(250,248,245,0.85) 65%, transparent 100%)'
-              : 'linear-gradient(90deg, #07080c 0%, #07080c 40%, rgba(7,8,12,0.7) 70%, transparent 100%)'
-          }}
-        />
-
-        {/* Left Column Content */}
-        <div style={{ position: 'relative', zIndex: 10, maxWidth: '680px', textAlign: 'left' }}>
-          {/* Top Pill Feature Tag */}
+        <div style={{ maxWidth: '880px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
+          {/* Top Pill Announcement */}
           <div
             style={{
               display: 'inline-flex',
               alignItems: 'center',
               gap: '8px',
-              padding: '6px 14px',
-              borderRadius: '20px',
-              background: L ? 'rgba(244,63,94,0.1)' : 'rgba(244,63,94,0.14)',
-              border: '1px solid rgba(244,63,94,0.3)',
-              color: '#f43f5e',
-              fontSize: '12px',
-              fontWeight: '700',
-              letterSpacing: '0.4px',
-              marginBottom: '20px'
+              padding: '6px 18px',
+              borderRadius: '48px',
+              background: L ? '#FFFFFF' : 'rgba(30, 20, 18, 0.92)',
+              border: '2px solid #000000',
+              boxShadow: '0 6px 18px rgba(220, 110, 90, 0.25)',
+              marginBottom: '26px'
             }}
           >
-            <Heart size={14} color="#f43f5e" fill="#f43f5e" />
-            <span>Intimate 0ms Frame Lock • End-to-End Encrypted</span>
+            <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#FFA18A', border: '1px solid #000000' }} />
+            <span style={{ color: L ? '#000000' : '#FFFFFF', fontWeight: 900, fontSize: '12px', letterSpacing: '0.6px' }}>
+              REINVENTING LONG-DISTANCE MOVIE NIGHTS
+            </span>
           </div>
 
-          <h1
-            style={{
-              fontSize: 'clamp(34px, 5.5vw, 62px)',
-              fontWeight: '900',
-              fontFamily: 'Outfit, Plus Jakarta Sans, sans-serif',
-              lineHeight: '1.1',
-              letterSpacing: '-1.5px',
-              marginBottom: '20px',
-              color: T.textPrimary
-            }}
-          >
-            Where Two Hearts <br />
-            Sync In 4K. <br />
-            <span
-              style={{
-                background: 'linear-gradient(135deg, #f43f5e 0%, #ff2d55 50%, #be123c 100%)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent'
-              }}
-            >
-              Private Sanctuary.
-            </span>
+          {/* SIGNATURE HEADLINE WITH POF WORD CYCLER */}
+          <h1 className="pof-hero-headline">
+            The most{' '}
+            <span className="pof-cycler-wrap">
+              <span key={wordIndex} className="pof-cycler-word">
+                {CYCLER_WORDS[wordIndex]}
+              </span>
+            </span>{' '}
+            <br />
+            way to watch together.
           </h1>
 
+          {/* Warm, Clear Subtitle */}
           <p
             style={{
-              fontSize: 'clamp(14.5px, 2vw, 16.5px)',
-              color: T.textMuted1,
-              lineHeight: '1.65',
-              marginBottom: '32px',
-              maxWidth: '540px'
+              fontSize: 'clamp(17px, 1.9vw, 21px)',
+              lineHeight: 1.6,
+              color: L ? '#332220' : '#E2D5D0',
+              margin: '0 auto 40px',
+              maxWidth: '720px',
+              fontWeight: 600
             }}
           >
-            Stream seamlessly, whisper across miles, feel every heartbeat. An intimate cinema sanctuary for couples featuring 0ms video sync, real-time face-cam, and total privacy.
+            Don't let miles get between you and your favorite person. Stream 4K cinema, anime, and YouTube in <strong style={{ color: L ? '#000000' : '#FFA18A' }}>sub-millisecond lockstep</strong> with crystal-clear face-to-face video and private spatial voice.
           </p>
 
-          {/* Action Buttons */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+          {/* Action Dock with Iconic Solid Black Pill Button */}
+          <div className="pof-action-dock">
             <button
               onClick={openCreateRoom}
-              style={{
-                background: 'linear-gradient(135deg, #f43f5e 0%, #be123c 100%)',
-                border: 'none',
-                color: '#fff',
-                fontSize: '15px',
-                fontWeight: '700',
-                padding: '14px 28px',
-                borderRadius: '12px',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                boxShadow: '0 8px 30px rgba(244,63,94,0.45)',
-                transition: 'transform 0.15s, opacity 0.15s'
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.transform = 'translateY(-2px)';
-                e.currentTarget.style.opacity = '0.95';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.transform = 'translateY(0)';
-                e.currentTarget.style.opacity = '1';
-              }}
+              className="pof-btn-pill-primary"
+              style={{ padding: '16px 36px', fontSize: '16px' }}
             >
-              <Heart size={16} fill="#fff" />
-              <span>Enter Sanctuary</span>
-              <ArrowRight size={16} />
+              <Flame size={19} /> Start Watching Free
             </button>
 
-            <button
-              onClick={openJoinRoom}
-              style={{
-                background: T.pillBg,
-                border: `1.5px solid ${T.pillBorder}`,
-                color: T.textPrimary,
-                fontSize: '15px',
-                fontWeight: '700',
-                padding: '14px 24px',
-                borderRadius: '12px',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                backdropFilter: 'blur(10px)',
-                transition: 'all 0.15s'
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = 'rgba(255,85,0,0.12)';
-                e.currentTarget.style.borderColor = '#ff5500';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = T.pillBg;
-                e.currentTarget.style.borderColor = T.pillBorder;
-              }}
-            >
-              <Users size={16} color="#ff5500" />
-              <span>Join with Code</span>
-            </button>
+            <div style={{ width: '1.5px', height: '32px', background: 'rgba(0, 0, 0, 0.2)', margin: '0 4px' }} className="hidden-on-mobile" />
 
-            <a
-              href="#sandbox"
-              style={{
-                background: T.pillBg,
-                border: `1px solid ${T.pillBorder}`,
-                color: T.textMuted1,
-                fontSize: '14px',
-                fontWeight: '600',
-                padding: '13px 20px',
-                borderRadius: '12px',
-                textDecoration: 'none',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                transition: 'all 0.15s'
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.color = T.textPrimary;
-                e.currentTarget.style.borderColor = '#ff5500';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.color = T.textMuted1;
-                e.currentTarget.style.borderColor = T.pillBorder;
-              }}
-            >
-              <span>Try Live Sandbox</span>
-              <ArrowRight size={14} />
-            </a>
+            {/* Quick Room Code Input */}
+            <form onSubmit={handleQuickJoin} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <input
+                type="text"
+                placeholder="Enter Room Code..."
+                value={quickRoomCode}
+                onChange={(e) => setQuickRoomCode(e.target.value.toUpperCase())}
+                maxLength={8}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  outline: 'none',
+                  color: L ? '#000000' : '#FFFFFF',
+                  fontSize: '15px',
+                  fontWeight: '700',
+                  width: '150px',
+                  padding: '8px 12px',
+                  letterSpacing: '0.8px'
+                }}
+              />
+              <button
+                type="submit"
+                className="pof-btn-pill-primary"
+                style={{ padding: '12px 22px', fontSize: '13px' }}
+              >
+                Join <ArrowRight size={15} />
+              </button>
+            </form>
           </div>
 
-          {/* Quick Metrics Bar */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginTop: '36px', flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: T.textMuted1, background: T.pillBg, border: `1px solid ${T.pillBorder}`, padding: '6px 12px', borderRadius: '8px' }}>
-              <Tv size={13} color="#ff5500" />
-              <span>0ms Instant Sync</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: T.textMuted1, background: T.pillBg, border: `1px solid ${T.pillBorder}`, padding: '6px 12px', borderRadius: '8px' }}>
-              <ShieldCheck size={13} color="#22c55e" />
-              <span>AES-256 Encrypted</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: T.textMuted1, background: T.pillBg, border: `1px solid ${T.pillBorder}`, padding: '6px 12px', borderRadius: '8px' }}>
-              <Clock size={13} color="#a855f7" />
-              <span>2-Hr Idle Auto-Purge</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: T.textMuted1, background: T.pillBg, border: `1px solid ${T.pillBorder}`, padding: '6px 12px', borderRadius: '8px' }}>
-              <Video size={13} color="#00f5d4" />
-              <span>HD WebRTC Video Calls</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================================= */}
-      {/* 2.5 ELEGANT HAND-DRAWN COUPLE SKETCH FEATURE BANNER */}
-      {/* ========================================================================= */}
-      <section style={{ padding: '40px 64px 80px', maxWidth: '1360px', margin: '0 auto' }}>
-        <div
-          style={{
-            background: L ? 'rgba(255,255,255,0.92)' : 'rgba(18, 14, 11, 0.85)',
-            border: `1.5px solid ${L ? 'rgba(255,85,0,0.22)' : 'rgba(255,85,0,0.35)'}`,
-            borderRadius: '32px',
-            padding: '44px 52px',
-            display: 'grid',
-            gridTemplateColumns: '1fr 1.1fr',
-            gap: '48px',
-            alignItems: 'center',
-            boxShadow: L
-              ? '0 20px 60px rgba(0,0,0,0.06), 0 0 30px rgba(255,85,0,0.08)'
-              : '0 30px 80px rgba(0,0,0,0.8), 0 0 40px rgba(255,85,0,0.15)'
-          }}
-        >
-          {/* Left: Hand-Drawn Sketch Illustration */}
+          {/* Minimalist Trust Row */}
           <div
             style={{
-              position: 'relative',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: '#ffffff',
-              borderRadius: '24px',
-              padding: '16px',
-              boxShadow: L ? '0 10px 30px rgba(0,0,0,0.08)' : '0 20px 50px rgba(0,0,0,0.8), 0 0 30px rgba(255,85,0,0.25)',
-              border: '2px solid rgba(255,85,0,0.35)'
+              gap: '20px',
+              fontSize: '14px',
+              color: L ? '#000000' : '#F5D0C5',
+              fontWeight: 700,
+              flexWrap: 'wrap',
+              marginTop: '10px'
             }}
           >
-            <img
-              src="/couple_couch_sketch_clean.png"
-              alt="Couple Co-Watching Story Sketch"
-              style={{
-                width: '100%',
-                maxHeight: '360px',
-                objectFit: 'contain',
-                borderRadius: '16px'
-              }}
-            />
-          </div>
-
-          {/* Right: Feature Content */}
-          <div>
-            <span style={{ fontSize: '12px', fontWeight: '800', color: '#ff5500', letterSpacing: '1.5px', textTransform: 'uppercase' }}>
-              CRAFTED FOR PRIVATE MOVIE DATES
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <Zap size={15} color={L ? '#000000' : '#FFA18A'} /> 0ms Playback Lock
             </span>
-            <h2 style={{ fontSize: '36px', fontWeight: '900', margin: '12px 0 16px', lineHeight: 1.2, fontFamily: 'Outfit, sans-serif', color: T.textPrimary }}>
-              Feel Like You're Sitting Next to Each Other
-            </h2>
-            <p style={{ fontSize: '15px', color: T.textMuted1, lineHeight: 1.6, marginBottom: '24px' }}>
-              Whether you're miles apart or in different cities, CYPR ViAM recreates the intimacy of a cozy couch movie date with 0ms frame-accurate playback, floating WebRTC video feeds, and synchronized love reactions.
-            </p>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(255, 85, 0, 0.12)', border: '1px solid rgba(255, 85, 0, 0.3)', padding: '8px 16px', borderRadius: '16px', fontSize: '12.5px', fontWeight: '800', color: '#ff5500' }}>
-                <Tv size={15} /> 0ms Frame Sync
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(16, 185, 129, 0.12)', border: '1px solid rgba(16, 185, 129, 0.3)', padding: '8px 16px', borderRadius: '16px', fontSize: '12.5px', fontWeight: '800', color: '#10b981' }}>
-                <ShieldCheck size={15} /> AES-256 E2EE Private
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(0, 245, 212, 0.12)', border: '1px solid rgba(0, 245, 212, 0.3)', padding: '8px 16px', borderRadius: '16px', fontSize: '12.5px', fontWeight: '800', color: '#00bfa5' }}>
-                <Sparkles size={15} /> HD Video Calls
-              </div>
-            </div>
+            <span>•</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <ShieldCheck size={15} color={L ? '#000000' : '#FFA18A'} /> 256-Bit E2EE P2P
+            </span>
+            <span>•</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <Video size={15} color={L ? '#000000' : '#FFA18A'} /> 4K WebRTC Video
+            </span>
+            <span>•</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <Clock size={15} color={L ? '#000000' : '#FFA18A'} /> 2-Hour Auto-Purge
+            </span>
+            <span>•</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <Heart size={15} color="#FFA18A" fill="#FFA18A" /> 100% Free Forever
+            </span>
           </div>
         </div>
       </section>
 
       {/* ========================================================================= */}
-      {/* 3. INTERACTIVE SANDBOX SIMULATOR (#sandbox) */}
+      {/* 3. MIDNIGHT VELVET & NEON ACCENTS BODY SECTION */}
       {/* ========================================================================= */}
-      <section id="sandbox" style={{ padding: '80px 64px', maxWidth: '1360px', margin: '0 auto' }}>
-        <div style={{ textAlign: 'center', marginBottom: '40px' }}>
-          <span style={{ fontSize: '12px', fontWeight: '800', color: '#ff5500', letterSpacing: '1.5px', textTransform: 'uppercase' }}>
-            TRY LIVE DEMO SIMULATOR
-          </span>
-          <h2 style={{ fontSize: '38px', fontWeight: '900', margin: '10px 0 14px', fontFamily: 'Outfit, sans-serif', color: T.textPrimary }}>
-            Interactive Co-Watching Lounge Sandbox
-          </h2>
-          <p style={{ fontSize: '15px', color: T.textMuted1, maxWidth: '640px', margin: '0 auto' }}>
-            Test 0ms frame sync, floating WebRTC partner video feeds, and instant love reactions live right now!
-          </p>
-        </div>
-
-        {/* Preset Selector */}
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', marginBottom: '24px', flexWrap: 'wrap' }}>
-          {presets.map((p, idx) => (
-            <button
-              key={idx}
-              onClick={() => setPresetIndex(idx)}
-              style={{
-                background: presetIndex === idx ? '#ff5500' : T.pillBg,
-                border: '1px solid ' + (presetIndex === idx ? '#ff5500' : T.pillBorder),
-                color: presetIndex === idx ? '#fff' : T.textPrimary,
-                fontSize: '13px',
-                fontWeight: '700',
-                padding: '8px 20px',
-                borderRadius: '20px',
-                cursor: 'pointer',
-                transition: 'all 0.2s'
-              }}
-            >
-              {p.title}
-            </button>
-          ))}
-        </div>
-
-        {/* Sandbox Video Stage Container */}
-        <div
-          style={{
-            width: '100%',
-            height: '480px',
-            borderRadius: '28px',
-            border: `1.5px solid ${L ? 'rgba(255,85,0,0.3)' : 'rgba(255,85,0,0.4)'}`,
-            background: presets[presetIndex].bgGrad,
-            position: 'relative',
-            overflow: 'hidden',
-            boxShadow: L ? '0 20px 60px rgba(0,0,0,0.08)' : '0 30px 80px rgba(0,0,0,0.9), 0 0 50px rgba(255,85,0,0.2)',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            padding: '24px'
-          }}
-        >
-          {/* Top Stage Bar */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', zIndex: 10 }}>
+      <main style={{ maxWidth: '1280px', margin: '0 auto', padding: '60px 24px 100px' }}>
+        {/* ========================================================================= */}
+        {/* 3A. POF STAGGERED REAL HUMANS CONNECTION GALLERY STRIP */}
+        {/* ========================================================================= */}
+        <section style={{ marginBottom: '90px' }}>
+          <div className="pof-staggered-grid">
+            {/* CARD 1: Sarah & Liam (New York ↔ London) - REAL HUMANS */}
             <div
+              className="pof-card pof-float-card-1"
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '10px',
-                background: L ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.6)',
-                padding: '6px 16px',
-                borderRadius: '20px',
-                border: `1px solid ${L ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.12)'}`,
-                backdropFilter: 'blur(10px)'
+                height: '450px',
+                position: 'relative',
+                borderRadius: '32px',
+                overflow: 'hidden'
               }}
             >
-              <span className="online-dot" />
-              <span style={{ fontSize: '13px', fontWeight: '800', color: T.textPrimary }}>{presets[presetIndex].title}</span>
-              <span style={{ fontSize: '11px', color: '#ff5500', fontFamily: 'monospace', fontWeight: '700' }}>0 ms SYNC</span>
-            </div>
-
-            <div style={{ display: 'flex', gap: '10px' }}>
-              <span
+              <img
+                src="/real_couple_1.jpg"
+                alt="Sarah & Liam co-watching on sofa"
+                className="pof-card-img"
                 style={{
-                  fontSize: '12px',
-                  background: 'rgba(16,185,129,0.15)',
-                  color: '#10b981',
-                  padding: '5px 12px',
-                  borderRadius: '14px',
-                  border: '1px solid rgba(16,185,129,0.3)',
-                  fontWeight: '700',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '5px'
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  display: 'block'
+                }}
+              />
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  background: 'linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.25) 45%, rgba(0,0,0,0.55) 100%)'
+                }}
+              />
+
+              {/* Top Tags */}
+              <div style={{ position: 'absolute', top: '18px', left: '18px', right: '18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="pof-tag-chip">
+                  <span className="live-beacon-green" style={{ width: '6px', height: '6px' }} /> In Sync (0ms)
+                </span>
+                <span className="pof-tag-chip pof-tag-chip-peach">
+                  🗽 NYC ↔ 🎡 LDN
+                </span>
+              </div>
+
+              {/* Floating Quote Bubble */}
+              <div
+                style={{
+                  position: 'absolute',
+                  top: '42%',
+                  left: '18px',
+                  right: '18px',
+                  background: L ? '#FFFFFF' : 'rgba(28, 20, 18, 0.95)',
+                  backdropFilter: 'blur(16px)',
+                  color: L ? '#000000' : '#FFFFFF',
+                  padding: '12px 16px',
+                  borderRadius: '20px',
+                  border: '2px solid #000000',
+                  boxShadow: '0 8px 24px rgba(0,0,0,0.2)',
+                  animation: 'floatSlow 4s ease-in-out infinite alternate'
                 }}
               >
-                <ShieldCheck size={13} /> AES-256 E2EE ACTIVE
-              </span>
-            </div>
-          </div>
+                <div style={{ fontSize: '11px', color: '#D95338', fontWeight: 900 }}>Sarah (London):</div>
+                <div style={{ fontSize: '13.5px', color: L ? '#000000' : '#FFFFFF', fontWeight: 700, lineHeight: 1.35 }}>"Don't cry yet! The docking scene is next 🚀"</div>
+              </div>
 
-          {/* Center Movie Visual & Floating Reaction Buttons */}
-          <div style={{ position: 'relative', zIndex: 5, textAlign: 'center', margin: '0 auto' }}>
+              {/* Bottom Card Footer */}
+              <div style={{ position: 'absolute', bottom: '20px', left: '20px', right: '20px', color: '#FFFFFF' }}>
+                <h4 style={{ margin: '0 0 4px', fontSize: '20px', fontWeight: 900, color: '#FFFFFF', letterSpacing: '-0.02em' }}>
+                  Sarah & Liam
+                </h4>
+                <div style={{ fontSize: '13px', color: '#f3f4f6', fontWeight: 600 }}>
+                  Watching <strong>Interstellar (4K HDR)</strong>
+                </div>
+                <div style={{ marginTop: '10px', display: 'flex', gap: '6px' }}>
+                  <span className="pof-tag-chip" style={{ fontSize: '10.5px' }}>3,459 miles away</span>
+                  <span className="pof-tag-chip" style={{ fontSize: '10.5px' }}>2 hr 45 min in lounge</span>
+                </div>
+              </div>
+            </div>
+
+            {/* CARD 2 (STAGGERED): INTERACTIVE LIVE CINEMA SANDBOX */}
             <div
+              className="pof-card pof-stagger-offset pof-float-card-2"
               style={{
-                width: 72,
-                height: 72,
-                borderRadius: '50%',
-                background: 'rgba(255,85,0,0.15)',
-                border: '1px solid rgba(255,85,0,0.35)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                margin: '0 auto 12px',
-                color: '#ff5500',
-                boxShadow: '0 0 25px rgba(255,85,0,0.3)'
+                minHeight: '450px',
+                padding: '22px',
+                border: '2px solid #000000',
+                borderRadius: '32px',
+                background: L ? '#FFFFFF' : 'rgba(28, 20, 18, 0.95)',
+                boxShadow: '0 12px 35px rgba(220, 110, 90, 0.18)'
               }}
             >
-              <Film size={34} />
-            </div>
-            <div style={{ fontSize: '14px', fontWeight: '700', color: T.textPrimary }}>
-              Synchronized Playback Stream Active
-            </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span className="live-beacon-green" style={{ width: '8px', height: '8px' }} />
+                  <span style={{ fontSize: '13px', fontWeight: 900, color: L ? '#000000' : '#FFFFFF' }}>
+                    LIVE SANDBOX
+                  </span>
+                </div>
+                <span className="pof-tag-chip pof-tag-chip-peach">
+                  {presets[activePreset].tag}
+                </span>
+              </div>
 
-            {/* Clickable Reactions Bar */}
-            <div style={{ display: 'flex', gap: '8px', marginTop: '16px', justifyContent: 'center' }}>
-              {['💖', '🍿', '🔥', '✨', '🥰', '🎉'].map((emoji) => (
-                <button
-                  key={emoji}
-                  onClick={() => triggerEmojiBurst(emoji)}
+              {/* Video Player Box */}
+              <div
+                style={{
+                  position: 'relative',
+                  borderRadius: '18px',
+                  overflow: 'hidden',
+                  aspectRatio: '16/9',
+                  background: '#000000',
+                  border: '2px solid #000000',
+                  boxShadow: 'inset 0 0 25px rgba(0,0,0,0.8)'
+                }}
+              >
+                <video
+                  ref={videoRef}
+                  src="/hero_story.mp4"
+                  autoPlay
+                  loop
+                  muted={isMuted}
+                  playsInline
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                />
+
+                {/* Real Human PIP Webcam Reaction Bubble */}
+                <div
                   style={{
-                    background: L ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.5)',
-                    border: `1px solid ${L ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.15)'}`,
+                    position: 'absolute',
+                    top: '10px',
+                    right: '10px',
+                    zIndex: 20,
+                    padding: '5px 10px',
+                    borderRadius: '48px',
+                    background: '#000000',
+                    border: '1.5px solid #000000',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '7px'
+                  }}
+                >
+                  <img
+                    src="/real_couple_2.jpg"
+                    alt="Ananya webcam"
+                    style={{
+                      width: '22px',
+                      height: '22px',
+                      borderRadius: '50%',
+                      objectFit: 'cover',
+                      border: '1.5px solid #FFA18A'
+                    }}
+                  />
+                  <span style={{ fontSize: '11px', fontWeight: '800', color: '#fff' }}>Ananya</span>
+                  <div style={{ display: 'flex', gap: '2px', marginLeft: '2px' }}>
+                    {[1, 2, 3].map((i) => (
+                      <span
+                        key={i}
+                        style={{
+                          width: '2px',
+                          height: '8px',
+                          background: '#FFA18A',
+                          borderRadius: '1px',
+                          animation: 'soundBarWave 0.8s ease-in-out infinite alternate',
+                          animationDelay: `${i * 0.15}s`
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    position: 'absolute',
+                    bottom: '10px',
+                    left: '10px',
+                    padding: '4px 10px',
+                    borderRadius: '8px',
+                    background: 'rgba(0,0,0,0.85)',
+                    border: '1px solid rgba(255,255,255,0.2)',
+                    fontSize: '11px',
+                    fontWeight: '700',
+                    color: '#fff'
+                  }}
+                >
+                  {presets[activePreset].title}
+                </div>
+
+                {/* Real-Time Floating Emoji Reaction Physics */}
+                {burstParticles.map((p) => (
+                  <div
+                    key={p.id}
+                    style={{
+                      position: 'absolute',
+                      left: `${p.left}%`,
+                      bottom: `${p.startBottom}%`,
+                      fontSize: `${p.size}px`,
+                      pointerEvents: 'none',
+                      zIndex: 35,
+                      animation: `burstFloat ${p.duration}s cubic-bezier(0.16, 1, 0.3, 1) forwards`,
+                      animationDelay: `${p.delay}s`,
+                      filter: 'drop-shadow(0 4px 12px rgba(0,0,0,0.6))'
+                    }}
+                  >
+                    {p.emoji}
+                  </div>
+                ))}
+              </div>
+
+              {/* Scrubber Controls */}
+              <div style={{ marginTop: '14px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <button
+                  onClick={() => {
+                    if (videoRef.current) {
+                      if (isPlaying) videoRef.current.pause();
+                      else videoRef.current.play();
+                    }
+                    setIsPlaying(!isPlaying);
+                  }}
+                  style={{
+                    width: '36px',
+                    height: '36px',
                     borderRadius: '50%',
-                    width: '38px',
-                    height: '38px',
-                    fontSize: '18px',
-                    cursor: 'pointer',
+                    background: '#000000',
+                    color: '#FFFFFF',
+                    border: '2px solid #000000',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    transition: 'transform 0.15s'
+                    cursor: 'pointer',
+                    boxShadow: '0 4px 14px rgba(0, 0, 0, 0.2)'
                   }}
-                  onMouseEnter={(e) => (e.currentTarget.style.transform = 'scale(1.2)')}
-                  onMouseLeave={(e) => (e.currentTarget.style.transform = 'scale(1)')}
-                  title="Send reaction to partner!"
                 >
-                  {emoji}
+                  {isPlaying ? <Pause size={15} /> : <Play size={15} style={{ marginLeft: '1px' }} />}
                 </button>
+
+                <div style={{ flex: 1, position: 'relative', cursor: 'pointer' }}>
+                  <div
+                    style={{
+                      height: '8px',
+                      borderRadius: '4px',
+                      background: L ? '#FFEFEA' : 'rgba(255, 255, 255, 0.12)',
+                      border: '1px solid #000000',
+                      overflow: 'hidden'
+                    }}
+                    onClick={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const clickX = e.clientX - rect.left;
+                      setProgress((clickX / rect.width) * 100);
+                    }}
+                  >
+                    <div
+                      style={{
+                        height: '100%',
+                        width: `${progress}%`,
+                        background: '#000000',
+                        borderRadius: '3px'
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => {
+                    if (videoRef.current) videoRef.current.muted = !isMuted;
+                    setIsMuted(!isMuted);
+                  }}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: isMuted ? '#888' : (L ? '#000000' : '#FFA18A'),
+                    cursor: 'pointer'
+                  }}
+                >
+                  {isMuted ? <VolumeX size={17} /> : <Volume2 size={17} />}
+                </button>
+              </div>
+
+              {/* Interactive Emoji Burst Tray */}
+              <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1.5px solid #000000' }}>
+                <div style={{ fontSize: '11px', color: L ? '#000000' : '#FFA18A', marginBottom: '8px', fontWeight: '900', letterSpacing: '0.4px' }}>
+                  SEND REACTION TO SCREEN:
+                </div>
+                <div style={{ display: 'flex', gap: '6px', justifyContent: 'space-between' }}>
+                  {['❤️', '🔥', '🥰', '🍿', '✨', '🥺'].map((emoji) => (
+                    <button
+                      key={emoji}
+                      onClick={() => triggerEmojiBurst(emoji)}
+                      style={{
+                        background: '#FFEFEA',
+                        border: '1.5px solid #000000',
+                        fontSize: '17px',
+                        cursor: 'pointer',
+                        padding: '6px 9px',
+                        borderRadius: '12px',
+                        transition: 'transform 0.15s ease'
+                      }}
+                      onMouseEnter={(e) => (e.currentTarget.style.transform = 'scale(1.25)')}
+                      onMouseLeave={(e) => (e.currentTarget.style.transform = 'scale(1)')}
+                      title={`Send ${emoji}`}
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* CARD 3: Rohan & Ananya (Anime Marathon) - REAL HUMANS */}
+            <div
+              className="pof-card pof-float-card-3"
+              style={{
+                height: '450px',
+                position: 'relative',
+                borderRadius: '32px',
+                overflow: 'hidden'
+              }}
+            >
+              <img
+                src="/real_couple_2.jpg"
+                alt="Rohan & Ananya cozy movie date"
+                className="pof-card-img"
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  display: 'block'
+                }}
+              />
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  background: 'linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.25) 45%, rgba(0,0,0,0.55) 100%)'
+                }}
+              />
+
+              <div style={{ position: 'absolute', top: '18px', left: '18px', right: '18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="pof-tag-chip">
+                  <span className="live-beacon-green" style={{ width: '6px', height: '6px' }} /> Locked (8ms)
+                </span>
+                <span className="pof-tag-chip pof-tag-chip-peach">
+                  Mumbai ↔ BLR
+                </span>
+              </div>
+
+              <div
+                style={{
+                  position: 'absolute',
+                  top: '42%',
+                  left: '18px',
+                  right: '18px',
+                  background: L ? '#FFFFFF' : 'rgba(28, 20, 18, 0.95)',
+                  backdropFilter: 'blur(16px)',
+                  color: L ? '#000000' : '#FFFFFF',
+                  padding: '12px 16px',
+                  borderRadius: '20px',
+                  border: '2px solid #000000',
+                  boxShadow: '0 8px 24px rgba(0,0,0,0.2)',
+                  animation: 'floatSlow 3.8s ease-in-out infinite alternate'
+                }}
+              >
+                <div style={{ fontSize: '11px', color: '#D95338', fontWeight: 900 }}>Rohan (Mumbai):</div>
+                <div style={{ fontSize: '13.5px', color: L ? '#000000' : '#FFFFFF', fontWeight: 700, lineHeight: 1.35 }}>"Ghibli soundtracks hit different when we hear it together ✨"</div>
+              </div>
+
+              <div style={{ position: 'absolute', bottom: '20px', left: '20px', right: '20px', color: '#FFFFFF' }}>
+                <h4 style={{ margin: '0 0 4px', fontSize: '20px', fontWeight: 900, color: '#FFFFFF', letterSpacing: '-0.02em' }}>
+                  Rohan & Ananya
+                </h4>
+                <div style={{ fontSize: '13px', color: '#f3f4f6', fontWeight: 600 }}>
+                  Watching <strong>Spirited Away (Ghibli)</strong>
+                </div>
+                <div style={{ marginTop: '10px', display: 'flex', gap: '6px' }}>
+                  <span className="pof-tag-chip" style={{ fontSize: '10.5px' }}>612 miles away</span>
+                  <span className="pof-tag-chip" style={{ fontSize: '10.5px' }}>4th date this week</span>
+                </div>
+              </div>
+            </div>
+
+            {/* CARD 4 (STAGGERED): Elena & Mateo (Madrid ↔ Berlin) - REAL HUMANS */}
+            <div
+              className="pof-card pof-stagger-offset pof-float-card-4"
+              style={{
+                height: '450px',
+                position: 'relative',
+                borderRadius: '32px',
+                overflow: 'hidden'
+              }}
+            >
+              <img
+                src="/real_couple_3.jpg"
+                alt="Elena & Mateo late night TV"
+                className="pof-card-img"
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  display: 'block'
+                }}
+              />
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  background: 'linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.25) 45%, rgba(0,0,0,0.55) 100%)'
+                }}
+              />
+
+              <div style={{ position: 'absolute', top: '18px', left: '18px', right: '18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="pof-tag-chip">
+                  <span className="live-beacon-green" style={{ width: '6px', height: '6px' }} /> Spatial Audio ON
+                </span>
+                <span className="pof-tag-chip pof-tag-chip-peach">
+                  Madrid ↔ Berlin
+                </span>
+              </div>
+
+              <div
+                style={{
+                  position: 'absolute',
+                  top: '42%',
+                  left: '18px',
+                  right: '18px',
+                  background: L ? '#FFFFFF' : 'rgba(28, 20, 18, 0.95)',
+                  backdropFilter: 'blur(16px)',
+                  color: L ? '#000000' : '#FFFFFF',
+                  padding: '12px 16px',
+                  borderRadius: '20px',
+                  border: '2px solid #000000',
+                  boxShadow: '0 8px 24px rgba(0,0,0,0.2)',
+                  animation: 'floatSlow 4.3s ease-in-out infinite alternate'
+                }}
+              >
+                <div style={{ fontSize: '11px', color: '#D95338', fontWeight: 900 }}>Elena (Berlin):</div>
+                <div style={{ fontSize: '13.5px', color: L ? '#000000' : '#FFFFFF', fontWeight: 700, lineHeight: 1.35 }}>"Wait pause for 1 min, let me grab the blanket! 😂"</div>
+              </div>
+
+              <div style={{ position: 'absolute', bottom: '20px', left: '20px', right: '20px', color: '#FFFFFF' }}>
+                <h4 style={{ margin: '0 0 4px', fontSize: '20px', fontWeight: 900, color: '#FFFFFF', letterSpacing: '-0.02em' }}>
+                  Elena & Mateo
+                </h4>
+                <div style={{ fontSize: '13px', color: '#f3f4f6', fontWeight: 600 }}>
+                  Watching <strong>Stranger Things (Season 5)</strong>
+                </div>
+                <div style={{ marginTop: '10px', display: 'flex', gap: '6px' }}>
+                  <span className="pof-tag-chip" style={{ fontSize: '10.5px' }}>1,160 miles away</span>
+                  <span className="pof-tag-chip" style={{ fontSize: '10.5px' }}>Popcorn ready 🍿</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ========================================================================= */}
+        {/* 3B. EDITORIAL NARRATIVE: "WHY CYPR VIAM" */}
+        {/* ========================================================================= */}
+        <section id="why-viam" style={{ marginBottom: '80px' }}>
+          <div
+            style={{
+              background: L
+                ? '#FFA18A'
+                : 'linear-gradient(135deg, rgba(40, 20, 18, 0.95), rgba(20, 12, 10, 0.98))',
+              borderRadius: '36px',
+              padding: '60px 40px',
+              border: '2px solid #000000',
+              boxShadow: '0 20px 60px rgba(220, 110, 90, 0.35)',
+              color: L ? '#000000' : '#FFFFFF'
+            }}
+          >
+            <div style={{ textAlign: 'center', maxWidth: '760px', margin: '0 auto 50px' }}>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '6px 18px',
+                  borderRadius: '48px',
+                  background: '#FFEFEA',
+                  border: '2px solid #000000',
+                  color: '#000000',
+                  fontWeight: 800,
+                  fontSize: '12px',
+                  letterSpacing: '0.5px',
+                  marginBottom: '16px'
+                }}
+              >
+                <Heart size={13} fill="#000000" color="#000000" /> CO-WATCHING ON CYPR VIAM
+              </div>
+              <h2
+                style={{
+                  fontSize: 'clamp(30px, 4.4vw, 48px)',
+                  fontWeight: 900,
+                  letterSpacing: '-1.5px',
+                  margin: '0 0 18px',
+                  color: L ? '#000000' : '#FFFFFF'
+                }}
+              >
+                Because the Best Cinema is Meant to Be Shared.
+              </h2>
+              <p style={{ fontSize: '18px', color: L ? '#1A1A1A' : '#E2D5D0', lineHeight: 1.7, margin: 0, fontWeight: 600 }}>
+                Whether you’re across continents, oceans, or opposite sides of the city, your movie nights shouldn't have to deal with awkward counted-down play buttons, audio echo, and annoying lag. CYPR ViAM was designed from the ground up to recreate the intimacy of sharing the exact same couch.
+              </p>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+                gap: '24px'
+              }}
+            >
+              {[
+                {
+                  icon: <Zap size={26} color="#000000" />,
+                  title: 'Microsecond Sync, Zero Guesswork',
+                  desc: 'Never count down "3, 2, 1, press play" over the phone again. When either partner pauses, scrubs, or buffers, both screens instantly sync to the exact same millisecond audio-video frame.'
+                },
+                {
+                  icon: <Video size={26} color="#000000" />,
+                  title: 'Face-to-Face Video Reactions',
+                  desc: 'See their jaw drop when the plot twist hits. Crystal-clear WebRTC video overlay and spatial audio allow you to laugh, whisper, and react without interrupting the movie audio.'
+                },
+                {
+                  icon: <ShieldCheck size={26} color="#000000" />,
+                  title: 'Your Private Cinema Sanctuary',
+                  desc: 'Your lounge is strictly your space. Optional entrance passcodes, Host knock approval, zero ads, and an automatic 2-hour inactivity purge ensure complete intimacy and safety.'
+                }
+              ].map((pillar) => (
+                <div
+                  key={pillar.title}
+                  className="pof-card"
+                  style={{
+                    padding: '30px 24px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '14px',
+                    background: L ? '#FFFFFF' : 'rgba(30, 20, 18, 0.95)',
+                    border: '2px solid #000000',
+                    borderRadius: '24px',
+                    boxShadow: '0 8px 24px rgba(0,0,0,0.1)'
+                  }}
+                >
+                  <div
+                    style={{
+                      width: '52px',
+                      height: '52px',
+                      borderRadius: '16px',
+                      backgroundColor: '#FFEFEA',
+                      border: '1.5px solid #000000',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}
+                  >
+                    {pillar.icon}
+                  </div>
+                  <h3 style={{ fontSize: '20px', fontWeight: 800, margin: 0, color: L ? '#000000' : '#FFFFFF' }}>
+                    {pillar.title}
+                  </h3>
+                  <p style={{ fontSize: '14px', color: L ? '#443330' : '#D0C4C0', lineHeight: 1.65, margin: 0, fontWeight: 500 }}>
+                    {pillar.desc}
+                  </p>
+                </div>
               ))}
             </div>
           </div>
+        </section>
 
-          {/* Floating Partner Webcams (Bottom Right Overlay) */}
-          <div style={{ position: 'absolute', bottom: '80px', right: '24px', zIndex: 20, display: 'flex', gap: '12px' }}>
-            <div style={{ width: '100px', height: '70px', borderRadius: '14px', border: '2px solid #ff5500', overflow: 'hidden', boxShadow: '0 8px 24px rgba(0,0,0,0.4)', position: 'relative' }}>
-              <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80" alt="Partner" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              <span style={{ position: 'absolute', bottom: '4px', left: '4px', fontSize: '9px', background: 'rgba(0,0,0,0.7)', color: '#fff', padding: '2px 5px', borderRadius: '6px', fontWeight: '800' }}>Partner</span>
-            </div>
-            <div style={{ width: '100px', height: '70px', borderRadius: '14px', border: '2px solid #00f5d4', overflow: 'hidden', boxShadow: '0 8px 24px rgba(0,0,0,0.4)', position: 'relative' }}>
-              <img src="https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=200&q=80" alt="You" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              <span style={{ position: 'absolute', bottom: '4px', left: '4px', fontSize: '9px', background: 'rgba(0,0,0,0.7)', color: '#fff', padding: '2px 5px', borderRadius: '6px', fontWeight: '800' }}>You</span>
-            </div>
-          </div>
-
-          {/* Bottom Scrubber Controls */}
+        {/* ========================================================================= */}
+        {/* 3C. REAL-TIME PERFORMANCE METRICS */}
+        {/* ========================================================================= */}
+        <section style={{ marginBottom: '80px' }}>
           <div
             style={{
-              background: L ? 'rgba(255,255,255,0.92)' : 'rgba(0,0,0,0.75)',
-              backdropFilter: 'blur(12px)',
-              padding: '12px 20px',
-              borderRadius: '18px',
-              border: `1px solid ${L ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.1)'}`,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '16px',
-              zIndex: 10
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gap: '20px'
             }}
           >
-            <button
-              onClick={() => setIsSimPlaying(!isSimPlaying)}
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '50%',
-                background: '#ff5500',
-                border: 'none',
-                color: '#fff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer'
-              }}
-            >
-              {isSimPlaying ? <Pause size={16} /> : <Play size={16} fill="#fff" style={{ marginLeft: '2px' }} />}
-            </button>
-            <div style={{ flex: 1, height: '6px', background: L ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.15)', borderRadius: '3px', position: 'relative' }}>
-              <div style={{ width: `${simProgress}%`, height: '100%', background: 'linear-gradient(90deg, #ff5500, #8000ff)', borderRadius: '3px' }} />
-            </div>
-            <span style={{ fontSize: '12px', fontFamily: 'monospace', color: T.textPrimary, fontWeight: '700' }}>
-              {presets[presetIndex].time}
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================================= */}
-      {/* 4. FEATURE SHOWCASE GRID (#features) */}
-      {/* ========================================================================= */}
-      <section id="features" style={{ padding: 'clamp(48px, 8vw, 80px) clamp(16px, 4vw, 64px)', maxWidth: '1360px', margin: '0 auto' }}>
-        <div style={{ textAlign: 'center', marginBottom: '44px' }}>
-          <span style={{ fontSize: '12px', fontWeight: '800', color: '#f43f5e', letterSpacing: '1.5px', textTransform: 'uppercase' }}>
-            THE INTIMATE CINEMA EXPERIENCE
-          </span>
-          <h2 style={{ fontSize: 'clamp(28px, 4.5vw, 38px)', fontWeight: '900', margin: '10px 0 12px', fontFamily: 'Outfit, sans-serif', color: T.textPrimary }}>
-            Designed for Two Hearts, Miles Apart
-          </h2>
-          <p style={{ fontSize: '15px', color: T.textMuted1, maxWidth: '580px', margin: '0 auto', lineHeight: '1.6' }}>
-            Whisper, react, and stream as one with zero lag, absolute intimacy, and end-to-end privacy.
-          </p>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
-          {[
-            {
-              icon: <Heart size={24} color="#f43f5e" fill="#f43f5e" />,
-              title: 'Synchronized Heartbeats',
-              desc: 'Sub-millisecond frame lock across YouTube, 4K streams, and cinema files. Never count down to press play again.',
-              badge: '0ms Sync'
-            },
-            {
-              icon: <Video size={24} color="#e11d48" />,
-              title: 'Velvet HD Video Lounge',
-              desc: 'Picture-in-picture floating webcam overlays with whisper audio mode right over the movie player.',
-              badge: 'Intimate HD'
-            },
-            {
-              icon: <ShieldCheck size={24} color="#10b981" />,
-              title: 'Private Sanctuary Security',
-              desc: 'Zero-knowledge AES-256 client encryption. Private lounge entry with host knock approval for your eyes only.',
-              badge: 'Encrypted'
-            },
-            {
-              icon: <Flame size={24} color="#f97316" />,
-              title: 'Seductive Love Bursts',
-              desc: 'Live floating heart fireworks and romantic spark reactions that burst across your partner\'s screen in real time.',
-              badge: 'Emotions'
-            },
-            {
-              icon: <Clock size={24} color="#a855f7" />,
-              title: 'Auto-Purge Discretion',
-              desc: 'Complete privacy guarantee. Lounges without occupants automatically self-destruct after 2 hours of inactivity.',
-              badge: 'Discreet'
-            },
-            {
-              icon: <Globe size={24} color="#ec4899" />,
-              title: 'Intimate Anywhere',
-              desc: 'Flawless on iPhone, Android, tablets, and laptops with zero downloads or cumbersome apps required.',
-              badge: 'Universal'
-            }
-          ].map((feat, idx) => (
-            <div
-              key={idx}
-              style={{
-                background: L ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.03)',
-                border: `1px solid ${L ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.08)'}`,
-                borderRadius: '24px',
-                padding: '32px',
-                boxShadow: L ? '0 4px 20px rgba(0,0,0,0.04)' : 'none',
-                transition: 'transform 0.2s ease, border-color 0.2s ease'
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.transform = 'translateY(-4px)';
-                e.currentTarget.style.borderColor = '#ff5500';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.transform = 'translateY(0)';
-                e.currentTarget.style.borderColor = L ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.08)';
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-                <div style={{ width: 48, height: 48, borderRadius: '12px', background: T.pillBg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  {feat.icon}
-                </div>
-                <span style={{ fontSize: '11px', fontWeight: '700', padding: '2px 8px', borderRadius: '6px', background: T.pillBg, color: T.textMuted2 }}>
-                  {feat.badge}
-                </span>
-              </div>
-              <h3 style={{ fontSize: '19px', fontWeight: '800', marginBottom: '10px', color: T.textPrimary }}>
-                {feat.title}
-              </h3>
-              <p style={{ fontSize: '14px', color: T.textMuted1, lineHeight: '1.6', margin: 0 }}>
-                {feat.desc}
-              </p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* ========================================================================= */}
-      {/* 5. WHY CYPR COMPARISON TABLE (#why-cypr) */}
-      {/* ========================================================================= */}
-      <section id="why-cypr" style={{ padding: '80px 64px', maxWidth: '1200px', margin: '0 auto' }}>
-        <div style={{ textAlign: 'center', marginBottom: '50px' }}>
-          <span style={{ fontSize: '12px', fontWeight: '800', color: '#ff5500', letterSpacing: '1.5px', textTransform: 'uppercase' }}>
-            THE CLEAR WINNER
-          </span>
-          <h2 style={{ fontSize: '38px', fontWeight: '900', margin: '10px 0 14px', fontFamily: 'Outfit, sans-serif', color: T.textPrimary }}>
-            Why CYPR Outperforms Other Platforms
-          </h2>
-        </div>
-
-        <div
-          style={{
-            overflowX: 'auto',
-            background: L ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.02)',
-            borderRadius: '24px',
-            border: `1px solid ${T.border2}`,
-            padding: '24px',
-            boxShadow: L ? '0 4px 20px rgba(0,0,0,0.04)' : 'none'
-          }}
-        >
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-            <thead>
-              <tr style={{ borderBottom: `1px solid ${T.borderDivider}` }}>
-                <th style={{ padding: '16px', fontSize: '14px', color: T.textMuted2 }}>Feature Comparison</th>
-                <th style={{ padding: '16px', fontSize: '16px', color: '#ff5500', fontWeight: '800' }}>CYPR ViAM</th>
-                <th style={{ padding: '16px', fontSize: '14px', color: T.textMuted2 }}>Discord / Zoom</th>
-                <th style={{ padding: '16px', fontSize: '14px', color: T.textMuted2 }}>Teleparty / Rave</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr style={{ borderBottom: `1px solid ${T.borderDivider}` }}>
-                <td style={{ padding: '16px', fontWeight: '700', color: T.textPrimary }}>0ms Latency Frame Sync</td>
-                <td style={{ padding: '16px', color: '#10b981', fontWeight: '800' }}>✓ 100% Perfect</td>
-                <td style={{ padding: '16px', color: '#ef4444' }}>✕ Screen Lag / Choppy</td>
-                <td style={{ padding: '16px', color: '#f59e0b' }}>⚠️ Often Desynced</td>
-              </tr>
-              <tr style={{ borderBottom: `1px solid ${T.borderDivider}` }}>
-                <td style={{ padding: '16px', fontWeight: '700', color: T.textPrimary }}>Integrated HD WebRTC Video Call</td>
-                <td style={{ padding: '16px', color: '#10b981', fontWeight: '800' }}>✓ Built-In Duo Cams</td>
-                <td style={{ padding: '16px', color: '#10b981' }}>✓ Built-In</td>
-                <td style={{ padding: '16px', color: '#ef4444' }}>✕ No Video Calling</td>
-              </tr>
-              <tr style={{ borderBottom: `1px solid ${T.borderDivider}` }}>
-                <td style={{ padding: '16px', fontWeight: '700', color: T.textPrimary }}>AES-256 E2EE Cryptography</td>
-                <td style={{ padding: '16px', color: '#10b981', fontWeight: '800' }}>✓ Client-Side E2EE</td>
-                <td style={{ padding: '16px', color: '#ef4444' }}>✕ Server Monitored</td>
-                <td style={{ padding: '16px', color: '#ef4444' }}>✕ Unencrypted</td>
-              </tr>
-              <tr style={{ borderBottom: `1px solid ${T.borderDivider}` }}>
-                <td style={{ padding: '16px', fontWeight: '700', color: T.textPrimary }}>2-Hour Inactivity Privacy Purge</td>
-                <td style={{ padding: '16px', color: '#10b981', fontWeight: '800' }}>✓ Auto-Purged</td>
-                <td style={{ padding: '16px', color: '#ef4444' }}>✕ Logs Kept Forever</td>
-                <td style={{ padding: '16px', color: '#ef4444' }}>✕ Cloud Stored</td>
-              </tr>
-              <tr>
-                <td style={{ padding: '16px', fontWeight: '700', color: T.textPrimary }}>100% Free & Zero Ads</td>
-                <td style={{ padding: '16px', color: '#10b981', fontWeight: '800' }}>✓ Free Forever</td>
-                <td style={{ padding: '16px', color: '#f59e0b' }}>⚠️ Nitro Upsells</td>
-                <td style={{ padding: '16px', color: '#ef4444' }}>✕ Ad-Cluttered</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* ========================================================================= */}
-      {/* 6. 4-STEP HOW IT WORKS JOURNEY (#how-it-works) */}
-      {/* ========================================================================= */}
-      <section id="how-it-works" style={{ padding: '80px 64px', maxWidth: '1360px', margin: '0 auto' }}>
-        <div style={{ textAlign: 'center', marginBottom: '50px' }}>
-          <span style={{ fontSize: '12px', fontWeight: '800', color: '#ff5500', letterSpacing: '1.5px', textTransform: 'uppercase' }}>
-            FOUR EASY STEPS
-          </span>
-          <h2 style={{ fontSize: '38px', fontWeight: '900', margin: '10px 0 14px', fontFamily: 'Outfit, sans-serif', color: T.textPrimary }}>
-            How To Start Your First Co-Watch Lounge
-          </h2>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '24px' }}>
-          {[
-            { num: '01', title: 'Create Room Code', desc: 'Click Create Lounge to set up your private room with an optional passcode.' },
-            { num: '02', title: 'Share Code With Partner', desc: 'Send the 6-character room code or invite link to your partner so they can enter.' },
-            { num: '03', title: 'Pick a Movie or Show', desc: 'Paste any YouTube link, MP4 URL, or ask ViAM AI in chat with /play <movie>.' },
-            { num: '04', title: 'Enjoy Together!', desc: 'Turn on WebRTC video call, chat privately, and react with live floating hearts!' }
-          ].map((st, idx) => (
-            <div
-              key={idx}
-              style={{
-                background: L ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.03)',
-                border: `1px solid ${L ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.08)'}`,
-                borderRadius: '24px',
-                padding: '28px',
-                textAlign: 'left',
-                boxShadow: L ? '0 4px 20px rgba(0,0,0,0.04)' : 'none'
-              }}
-            >
-              <span
+            {[
+              {
+                num: '< 12ms',
+                label: 'Sync Precision Latency',
+                desc: 'Zero noticeable drift across continents',
+                icon: <Zap size={22} color={L ? '#000000' : '#FFA18A'} />
+              },
+              {
+                num: '100% P2P',
+                label: 'WebRTC Direct Stream',
+                desc: 'Crystal HD video without middleman servers',
+                icon: <Video size={22} color={L ? '#000000' : '#FFA18A'} />
+              },
+              {
+                num: '256-Bit',
+                label: 'AES-GCM Cryptography',
+                desc: 'End-to-end encrypted chat & call signals',
+                icon: <Lock size={22} color={L ? '#000000' : '#FFA18A'} />
+              },
+              {
+                num: '2-Hour',
+                label: 'Inactivity Auto-Purge',
+                desc: 'Automatic clean wiping for idle rooms',
+                icon: <Clock size={22} color={L ? '#000000' : '#FFA18A'} />
+              }
+            ].map((stat) => (
+              <div
+                key={stat.label}
+                className="pof-card"
                 style={{
-                  fontSize: '32px',
-                  fontWeight: '900',
-                  color: '#ff5500',
-                  display: 'block',
-                  marginBottom: '12px',
-                  fontFamily: 'monospace'
+                  padding: '26px 22px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
+                  background: L ? '#FFFFFF' : 'rgba(30, 20, 18, 0.95)',
+                  border: L ? '2px solid #000000' : '1.5px solid rgba(255, 161, 138, 0.25)'
                 }}
               >
-                {st.num}
-              </span>
-              <h4 style={{ fontSize: '18px', fontWeight: '800', marginBottom: '8px', color: T.textPrimary }}>
-                {st.title}
-              </h4>
-              <p style={{ fontSize: '13.5px', color: T.textMuted1, lineHeight: '1.6', margin: 0 }}>
-                {st.desc}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span
+                    style={{
+                      fontSize: '32px',
+                      fontWeight: 900,
+                      letterSpacing: '-0.5px',
+                      color: L ? '#000000' : '#FFA18A'
+                    }}
+                  >
+                    {stat.num}
+                  </span>
+                  <div
+                    style={{
+                      width: '44px',
+                      height: '44px',
+                      borderRadius: '14px',
+                      backgroundColor: L ? '#FFA18A' : 'rgba(255, 161, 138, 0.15)',
+                      border: L ? '1.5px solid #000000' : '1.5px solid rgba(255, 161, 138, 0.35)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}
+                  >
+                    {stat.icon}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: '15px', fontWeight: 800, color: L ? '#000000' : '#FFFFFF' }}>{stat.label}</div>
+                  <div style={{ fontSize: '13px', color: L ? '#443330' : '#F5D0C5', marginTop: '2px', fontWeight: 500 }}>{stat.desc}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ========================================================================= */}
+        {/* 3D. BENTO FEATURE SUITE */}
+        {/* ========================================================================= */}
+        <section id="features" style={{ marginBottom: '90px' }}>
+          <div style={{ textAlign: 'center', maxWidth: '640px', margin: '0 auto 50px' }}>
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 18px',
+                borderRadius: '48px',
+                background: L ? '#FFEFEA' : 'rgba(30, 20, 18, 0.85)',
+                border: L ? '1.5px solid #000000' : '1.5px solid rgba(255, 161, 138, 0.35)',
+                color: L ? '#000000' : '#FFA18A',
+                fontWeight: 800,
+                fontSize: '11px',
+                marginBottom: '14px'
+              }}
+            >
+              <Sparkles size={13} color={L ? '#000000' : '#FFA18A'} /> COMPLETE THEATER TOOLKIT
+            </div>
+            <h2 style={{ fontSize: 'clamp(28px, 4vw, 44px)', fontWeight: 900, letterSpacing: '-1px', margin: '0 0 14px', color: L ? '#000000' : '#FFFFFF' }}>
+              Engineered for Intimacy & Raw Fidelity
+            </h2>
+            <p style={{ fontSize: '16px', color: L ? '#332220' : '#F5D0C5', margin: 0, fontWeight: 500 }}>
+              Every feature is built around the feeling of physically sitting together on the couch, sharing snacks and laughter.
+            </p>
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+              gap: '24px'
+            }}
+          >
+            {/* Bento 1: Microsecond Sync Engine (Wide) */}
+            <div
+              className="pof-card"
+              style={{
+                gridColumn: 'span 2',
+                padding: '36px',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                minHeight: '320px',
+                background: L ? '#FFFFFF' : 'rgba(30, 20, 18, 0.95)',
+                border: L ? '2px solid #000000' : '1.5px solid rgba(255, 161, 138, 0.25)'
+              }}
+            >
+              <div>
+                <div
+                  style={{
+                    width: '48px',
+                    height: '48px',
+                    borderRadius: '14px',
+                    backgroundColor: L ? '#FFA18A' : 'rgba(255, 161, 138, 0.15)',
+                    border: L ? '1.5px solid #000000' : '1.5px solid rgba(255, 161, 138, 0.35)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginBottom: '20px'
+                  }}
+                >
+                  <Zap size={24} color={L ? '#000000' : '#FFA18A'} />
+                </div>
+                <h3 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 10px', color: L ? '#000000' : '#FFFFFF' }}>
+                  Microsecond Atomic Playback Engine
+                </h3>
+                <p style={{ fontSize: '15px', color: L ? '#332220' : '#F5D0C5', lineHeight: 1.6, maxWidth: '560px', fontWeight: 500 }}>
+                  Never count down <em>"3, 2, 1, play"</em> again. When either partner clicks play, seeks through a movie, or buffers, our real-time WebSocket state machine locks both screens to the exact same audio-video millisecond.
+                </p>
+              </div>
+
+              <div
+                style={{
+                  marginTop: '28px',
+                  padding: '16px 20px',
+                  borderRadius: '16px',
+                  background: L ? '#FFEFEA' : 'rgba(40, 24, 21, 0.8)',
+                  border: L ? '1.5px solid #000000' : '1px solid rgba(255, 161, 138, 0.25)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '12px'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <div className="live-beacon-green" style={{ width: '8px', height: '8px' }} />
+                  <span style={{ fontSize: '13px', fontWeight: 800, color: L ? '#000000' : '#FFFFFF' }}>Host & Guest Clocks: In Absolute Phase</span>
+                </div>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  <span style={{ fontSize: '11px', padding: '5px 12px', borderRadius: '48px', background: '#000000', color: '#FFFFFF', fontWeight: 800, border: '1px solid #000000' }}>
+                    Drift: 0.00ms
+                  </span>
+                  <span style={{ fontSize: '11px', padding: '5px 12px', borderRadius: '48px', background: L ? '#FFEFEA' : 'rgba(255, 161, 138, 0.15)', color: L ? '#000000' : '#FFA18A', fontWeight: 800, border: L ? '1px solid #000000' : '1px solid rgba(255, 161, 138, 0.35)' }}>
+                    120 FPS Lock
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Bento 2: WebRTC Face-to-Face Calling */}
+            <div className="pof-card" style={{ padding: '36px', minHeight: '320px', background: L ? '#FFFFFF' : 'rgba(30, 20, 18, 0.95)', border: L ? '2px solid #000000' : '1.5px solid rgba(255, 161, 138, 0.25)' }}>
+              <div
+                style={{
+                  width: '48px',
+                  height: '48px',
+                  borderRadius: '14px',
+                  backgroundColor: L ? '#FFA18A' : 'rgba(255, 161, 138, 0.15)',
+                  border: L ? '1.5px solid #000000' : '1.5px solid rgba(255, 161, 138, 0.35)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginBottom: '20px'
+                }}
+              >
+                <Video size={24} color={L ? '#000000' : '#FFA18A'} />
+              </div>
+              <h3 style={{ fontSize: '22px', fontWeight: 800, margin: '0 0 10px', color: L ? '#000000' : '#FFFFFF' }}>
+                Face-to-Face Video Calling
+              </h3>
+              <p style={{ fontSize: '14px', color: L ? '#332220' : '#F5D0C5', lineHeight: 1.6, fontWeight: 500 }}>
+                Watch reactions in real time. Ultra-crisp HD video and clear spatial audio overlay right beside the theater screen with zero lag and picture-in-picture mode.
               </p>
             </div>
-          ))}
-        </div>
-      </section>
 
-      {/* ========================================================================= */}
-      {/* 7. FREQUENTLY ASKED QUESTIONS (#faq) */}
-      {/* ========================================================================= */}
-      <section id="faq" style={{ padding: '80px 64px', maxWidth: '960px', margin: '0 auto' }}>
-        <div style={{ textAlign: 'center', marginBottom: '44px' }}>
-          <span style={{ fontSize: '12px', fontWeight: '800', color: '#ff5500', letterSpacing: '1.5px', textTransform: 'uppercase' }}>
-            GOT QUESTIONS?
-          </span>
-          <h2 style={{ fontSize: '38px', fontWeight: '900', margin: '10px 0 14px', fontFamily: 'Outfit, sans-serif', color: T.textPrimary }}>
-            Frequently Asked Questions
-          </h2>
-        </div>
+            {/* Bento 3: Passcode Vault & Knock Approval */}
+            <div className="pof-card" style={{ padding: '36px', minHeight: '320px', background: L ? '#FFFFFF' : 'rgba(30, 20, 18, 0.95)', border: L ? '2px solid #000000' : '1.5px solid rgba(255, 161, 138, 0.25)' }}>
+              <div
+                style={{
+                  width: '48px',
+                  height: '48px',
+                  borderRadius: '14px',
+                  backgroundColor: L ? '#FFA18A' : 'rgba(255, 161, 138, 0.15)',
+                  border: L ? '1.5px solid #000000' : '1.5px solid rgba(255, 161, 138, 0.35)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginBottom: '20px'
+                }}
+              >
+                <Lock size={24} color={L ? '#000000' : '#FFA18A'} />
+              </div>
+              <h3 style={{ fontSize: '22px', fontWeight: 800, margin: '0 0 10px', color: L ? '#000000' : '#FFFFFF' }}>
+                Passcode Lock & Knock Control
+              </h3>
+              <p style={{ fontSize: '14px', color: L ? '#332220' : '#F5D0C5', lineHeight: 1.6, fontWeight: 500 }}>
+                Full host control. Protect your lounge with custom PIN codes. If someone knocks at your door, the Host gets a live prompt to approve or decline entrance.
+              </p>
+            </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          {faqs.map((faq, idx) => (
+            {/* Bento 4: Universal Streaming Resolver */}
+            <div className="pof-card" style={{ padding: '36px', minHeight: '320px', background: L ? '#FFFFFF' : 'rgba(30, 20, 18, 0.95)', border: L ? '2px solid #000000' : '1.5px solid rgba(255, 161, 138, 0.25)' }}>
+              <div
+                style={{
+                  width: '48px',
+                  height: '48px',
+                  borderRadius: '14px',
+                  backgroundColor: L ? '#FFA18A' : 'rgba(255, 161, 138, 0.15)',
+                  border: L ? '1.5px solid #000000' : '1.5px solid rgba(255, 161, 138, 0.35)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginBottom: '20px'
+                }}
+              >
+                <Tv size={24} color={L ? '#000000' : '#FFA18A'} />
+              </div>
+              <h3 style={{ fontSize: '22px', fontWeight: 800, margin: '0 0 10px', color: L ? '#000000' : '#FFFFFF' }}>
+                Universal Video Pipeline
+              </h3>
+              <p style={{ fontSize: '14px', color: L ? '#332220' : '#F5D0C5', lineHeight: 1.6, fontWeight: 500 }}>
+                Paste YouTube links, direct MP4 URLs, cloud HLS streams, or use our Neural AI Command <code>/play &lt;title&gt;</code> to load cinema shows instantly.
+              </p>
+            </div>
+
+            {/* Bento 5: Neural AI Assistant */}
+            <div className="pof-card" style={{ padding: '36px', minHeight: '320px', background: L ? '#FFFFFF' : 'rgba(30, 20, 18, 0.95)', border: L ? '2px solid #000000' : '1.5px solid rgba(255, 161, 138, 0.25)' }}>
+              <div
+                style={{
+                  width: '48px',
+                  height: '48px',
+                  borderRadius: '14px',
+                  backgroundColor: L ? '#FFA18A' : 'rgba(255, 161, 138, 0.15)',
+                  border: L ? '1.5px solid #000000' : '1.5px solid rgba(255, 161, 138, 0.35)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginBottom: '20px'
+                }}
+              >
+                <Sparkles size={24} color={L ? '#000000' : '#FFA18A'} />
+              </div>
+              <h3 style={{ fontSize: '22px', fontWeight: 800, margin: '0 0 10px', color: L ? '#000000' : '#FFFFFF' }}>
+                Neural Voice AI Companion
+              </h3>
+              <p style={{ fontSize: '14px', color: L ? '#332220' : '#F5D0C5', lineHeight: 1.6, fontWeight: 500 }}>
+                Control your movie night hands-free. Speak commands to switch themes, search cinema releases, trigger volume, or ask for recommendations effortlessly.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* ========================================================================= */}
+        {/* 3E. HOW IT WORKS: 3 SIMPLE STEPS */}
+        {/* ========================================================================= */}
+        <section id="how-it-works" style={{ marginBottom: '90px' }}>
+          <div style={{ textAlign: 'center', maxWidth: '640px', margin: '0 auto 50px' }}>
             <div
-              key={idx}
-              onClick={() => toggleFaq(idx)}
               style={{
-                background: L ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.03)',
-                border: '1px solid ' + (openFaq === idx ? '#ff5500' : L ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.1)'),
-                borderRadius: '18px',
-                padding: '20px 24px',
-                cursor: 'pointer',
-                transition: 'all 0.2s',
-                boxShadow: L ? '0 2px 10px rgba(0,0,0,0.03)' : 'none'
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 18px',
+                borderRadius: '48px',
+                background: L ? '#FFEFEA' : 'rgba(30, 20, 18, 0.85)',
+                border: L ? '1.5px solid #000000' : '1.5px solid rgba(255, 161, 138, 0.35)',
+                color: L ? '#000000' : '#FFA18A',
+                fontWeight: 800,
+                fontSize: '11px',
+                marginBottom: '14px'
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h4 style={{ fontSize: '16.5px', fontWeight: '700', color: T.textPrimary, margin: 0 }}>
-                  {faq.q}
-                </h4>
-                <ChevronDown
-                  size={18}
-                  color="#ff5500"
-                  style={{
-                    transform: openFaq === idx ? 'rotate(180deg)' : 'none',
-                    transition: 'transform 0.2s'
-                  }}
-                />
-              </div>
-              {openFaq === idx && (
-                <p style={{ fontSize: '14px', color: T.textMuted1, marginTop: '14px', lineHeight: '1.6', margin: '14px 0 0' }}>
-                  {faq.a}
-                </p>
-              )}
+              <Radio size={13} color={L ? '#000000' : '#FFA18A'} /> 3 SIMPLE STEPS
             </div>
-          ))}
-        </div>
-      </section>
+            <h2 style={{ fontSize: 'clamp(28px, 4vw, 44px)', fontWeight: 900, letterSpacing: '-1px', margin: '0 0 14px', color: L ? '#000000' : '#FFFFFF' }}>
+              Ready in Under 10 Seconds
+            </h2>
+            <p style={{ fontSize: '16px', color: L ? '#332220' : '#F5D0C5', margin: 0, fontWeight: 500 }}>
+              No complicated setups, no app installations, no credit cards required.
+            </p>
+          </div>
 
-      {/* ========================================================================= */}
-      {/* 8. HIGH-IMPACT BOTTOM CTA BANNER */}
-      {/* ========================================================================= */}
-      <section style={{ padding: 'clamp(40px, 6vw, 60px) clamp(16px, 4vw, 64px) 80px', maxWidth: '1200px', margin: '0 auto' }}>
-        <div
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+              gap: '24px'
+            }}
+          >
+            {[
+              {
+                step: '01',
+                title: 'Create Your Private Lounge',
+                desc: 'Click "Start Watching Free" to create an instant encrypted lounge with an optional passcode.'
+              },
+              {
+                step: '02',
+                title: 'Send the Link to Your Partner',
+                desc: 'Copy your unique private invitation link or give them your 6-character room code.'
+              },
+              {
+                step: '03',
+                title: 'Stream, Laugh & React',
+                desc: 'Queue up your movie, YouTube video, or show. Both screens lock in 0ms sync with HD webcam audio.'
+              }
+            ].map((s) => (
+              <div
+                key={s.step}
+                className="pof-card"
+                style={{
+                  padding: '36px 28px',
+                  position: 'relative',
+                  background: L ? '#FFFFFF' : 'rgba(30, 20, 18, 0.95)',
+                  border: L ? '2px solid #000000' : '1.5px solid rgba(255, 161, 138, 0.25)'
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: '48px',
+                    fontWeight: 900,
+                    color: '#FFA18A',
+                    WebkitTextStroke: L ? '1.5px #000000' : '1.5px rgba(255, 161, 138, 0.5)',
+                    marginBottom: '14px',
+                    fontFamily: 'monospace'
+                  }}
+                >
+                  {s.step}
+                </div>
+                <h4 style={{ fontSize: '20px', fontWeight: 800, margin: '0 0 10px', color: L ? '#000000' : '#FFFFFF' }}>
+                  {s.title}
+                </h4>
+                <p style={{ fontSize: '14px', color: L ? '#443330' : '#F5D0C5', lineHeight: 1.6, margin: 0, fontWeight: 500 }}>
+                  {s.desc}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ========================================================================= */}
+        {/* 3F. REAL STORIES FROM COUPLES & FRIENDS */}
+        {/* ========================================================================= */}
+        <section id="stories" style={{ marginBottom: '90px' }}>
+          <div style={{ textAlign: 'center', maxWidth: '640px', margin: '0 auto 50px' }}>
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 18px',
+                borderRadius: '48px',
+                background: L ? '#FFEFEA' : 'rgba(30, 20, 18, 0.85)',
+                border: L ? '1.5px solid #000000' : '1.5px solid rgba(255, 161, 138, 0.35)',
+                color: L ? '#000000' : '#FFA18A',
+                fontWeight: 800,
+                fontSize: '11px',
+                marginBottom: '14px'
+              }}
+            >
+              <Heart size={13} fill={L ? '#000000' : '#FFA18A'} color={L ? '#000000' : '#FFA18A'} /> REAL CONNECTIONS
+            </div>
+            <h2 style={{ fontSize: 'clamp(28px, 4vw, 44px)', fontWeight: 900, letterSpacing: '-1px', margin: '0 0 14px', color: L ? '#000000' : '#FFFFFF' }}>
+              Loved by Long-Distance Couples
+            </h2>
+            <p style={{ fontSize: '16px', color: L ? '#332220' : '#F5D0C5', margin: 0, fontWeight: 500 }}>
+              Connecting hearts across cities, continents, and time zones every single night.
+            </p>
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+              gap: '24px'
+            }}
+          >
+            {[
+              {
+                quote: 'Being in New York while my fiancé is in London used to make movie nights so frustrating with manual syncing. CYPR ViAM made it feel like we are in the same living room.',
+                names: 'Sarah & Liam',
+                city: 'New York ↔ London',
+                distance: '3,459 mi',
+                avatar: 'SL'
+              },
+              {
+                quote: 'The video call alongside the synchronized 4K stream is mind-blowing. We can see each other laughing and crying at the exact same moment with zero lag.',
+                names: 'Rohan & Ananya',
+                city: 'Mumbai ↔ Bengaluru',
+                distance: '612 mi',
+                avatar: 'RA'
+              },
+              {
+                quote: 'The private passcode and auto-purge privacy features give us total peace of mind. It’s our dedicated sanctuary for late night conversations and shows.',
+                names: 'Elena & Mateo',
+                city: 'Madrid ↔ Berlin',
+                distance: '1,160 mi',
+                avatar: 'EM'
+              }
+            ].map((t) => (
+              <div
+                key={t.names}
+                className="pof-card"
+                style={{
+                  padding: '32px 26px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  background: L ? '#FFFFFF' : 'rgba(30, 20, 18, 0.95)',
+                  border: L ? '2px solid #000000' : '1.5px solid rgba(255, 161, 138, 0.25)'
+                }}
+              >
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+                    <div style={{ display: 'flex', gap: '4px' }}>
+                      {[1, 2, 3, 4, 5].map((s) => (
+                        <Star key={s} size={16} fill={L ? '#000000' : '#FFA18A'} color={L ? '#000000' : '#FFA18A'} />
+                      ))}
+                    </div>
+                    <span className="pof-tag-chip" style={{ fontSize: '10.5px' }}>{t.distance}</span>
+                  </div>
+                  <p style={{ fontSize: '15px', color: L ? '#000000' : '#FFFFFF', lineHeight: 1.7, fontStyle: 'italic', margin: '0 0 20px', fontWeight: 600 }}>
+                    "{t.quote}"
+                  </p>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <div
+                    style={{
+                      width: '42px',
+                      height: '42px',
+                      borderRadius: '50%',
+                      background: L ? '#000000' : '#FFA18A',
+                      border: L ? '2px solid #000000' : '2px solid #FFA18A',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontWeight: 800,
+                      color: L ? '#FFFFFF' : '#000000',
+                      fontSize: '13px'
+                    }}
+                  >
+                    {t.avatar}
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '15px', fontWeight: 800, color: L ? '#000000' : '#FFFFFF' }}>{t.names}</div>
+                    <div style={{ fontSize: '12px', color: L ? '#554440' : '#F5D0C5', fontWeight: 600 }}>{t.city}</div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ========================================================================= */}
+        {/* 3G. FAQ ACCORDION */}
+        {/* ========================================================================= */}
+        <section id="faq" style={{ marginBottom: '90px' }}>
+          <div style={{ textAlign: 'center', maxWidth: '640px', margin: '0 auto 50px' }}>
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 18px',
+                borderRadius: '48px',
+                background: L ? '#FFEFEA' : 'rgba(30, 20, 18, 0.85)',
+                border: L ? '1.5px solid #000000' : '1.5px solid rgba(255, 161, 138, 0.35)',
+                color: L ? '#000000' : '#FFA18A',
+                fontWeight: 800,
+                fontSize: '11px',
+                marginBottom: '14px'
+              }}
+            >
+              <HelpCircle size={13} color={L ? '#000000' : '#FFA18A'} /> COMMON QUESTIONS
+            </div>
+            <h2 style={{ fontSize: 'clamp(28px, 4vw, 44px)', fontWeight: 900, letterSpacing: '-1px', margin: '0 0 14px', color: L ? '#000000' : '#FFFFFF' }}>
+              Frequently Asked Questions
+            </h2>
+            <p style={{ fontSize: '16px', color: L ? '#332220' : '#F5D0C5', margin: 0, fontWeight: 500 }}>
+              Everything you need to know about our synchronization, video calling, and privacy.
+            </p>
+          </div>
+
+          <div style={{ maxWidth: '800px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            {faqs.map((faq, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div
+                  key={faq.q}
+                  className="pof-card"
+                  style={{
+                    padding: '22px 26px',
+                    cursor: 'pointer',
+                    borderRadius: '24px',
+                    background: L ? '#FFFFFF' : 'rgba(30, 20, 18, 0.95)',
+                    border: L ? '2px solid #000000' : '1.5px solid rgba(255, 161, 138, 0.25)'
+                  }}
+                  onClick={() => toggleFaq(idx)}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '14px' }}>
+                    <span style={{ fontSize: '16px', fontWeight: 800, color: L ? '#000000' : '#FFFFFF' }}>
+                      {faq.q}
+                    </span>
+                    <ChevronDown
+                      size={18}
+                      color={L ? '#000000' : '#FFA18A'}
+                      style={{
+                        transform: isOpen ? 'rotate(180deg)' : 'rotate(0)',
+                        transition: 'transform 0.25s ease'
+                      }}
+                    />
+                  </div>
+
+                  {isOpen && (
+                    <div style={{ marginTop: '14px', paddingTop: '14px', borderTop: L ? '1.5px solid #000000' : '1px solid rgba(255, 161, 138, 0.25)' }}>
+                      <p style={{ fontSize: '14px', color: L ? '#332220' : '#F5D0C5', lineHeight: 1.7, margin: 0, fontWeight: 500 }}>
+                        {faq.a}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ========================================================================= */}
+        {/* 3H. AUTHENTIC POF CALLOUT BANNER */}
+        {/* ========================================================================= */}
+        <section style={{ marginBottom: '80px' }}>
+          <div className="pof-banner-coral" style={{ padding: '64px 36px', textAlign: 'center' }}>
+            <div style={{ maxWidth: '640px', margin: '0 auto' }}>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '6px 18px',
+                  borderRadius: '48px',
+                  backgroundColor: '#000000',
+                  border: '2px solid #000000',
+                  color: '#FFFFFF',
+                  fontWeight: 800,
+                  fontSize: '11px',
+                  marginBottom: '20px'
+                }}
+              >
+                <Flame size={14} color="#FFA18A" /> START YOUR DATE TONIGHT
+              </div>
+              <h3 style={{ fontSize: 'clamp(32px, 4.4vw, 50px)', fontWeight: 900, letterSpacing: '-1.5px', margin: '0 0 16px', color: L ? '#000000' : '#FFFFFF' }}>
+                Ready for Tonight's Movie Date?
+              </h3>
+              <p style={{ fontSize: '18px', color: L ? '#1A1A1A' : '#E2D5D0', lineHeight: 1.65, margin: '0 auto 34px', fontWeight: 600 }}>
+                Create your lounge in seconds, send the link to your special someone, and lose yourselves in great cinema together.
+              </p>
+              <button
+                onClick={openCreateRoom}
+                className="pof-btn-pill-primary"
+                style={{ padding: '16px 44px', fontSize: '16px', border: '2px solid #000000' }}
+              >
+                <Sparkles size={20} /> Launch Private Lounge
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* ========================================================================= */}
+        {/* 4. CLEAN MODERN FOOTER */}
+        {/* ========================================================================= */}
+        <footer
           style={{
-            background: L
-              ? 'linear-gradient(135deg, rgba(244,63,94,0.12) 0%, rgba(255,255,255,0.98) 100%)'
-              : 'radial-gradient(circle at center, rgba(244,63,94,0.22) 0%, rgba(14,9,18,0.98) 80%)',
-            borderRadius: '32px',
-            border: `1.5px solid ${L ? 'rgba(244,63,94,0.3)' : 'rgba(244,63,94,0.35)'}`,
-            padding: 'clamp(40px, 6vw, 60px) 24px',
-            textAlign: 'center',
-            boxShadow: L
-              ? '0 20px 60px rgba(244,63,94,0.1)'
-              : '0 30px 80px rgba(0,0,0,0.9), 0 0 60px rgba(244,63,94,0.25)'
+            paddingTop: '36px',
+            borderTop: L ? '2px solid #000000' : '1px solid rgba(255, 161, 138, 0.25)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '20px',
+            fontSize: '13px',
+            color: L ? '#000000' : '#D0C4C0',
+            fontWeight: 700
           }}
         >
-          <h2 style={{ fontSize: 'clamp(28px, 4.5vw, 42px)', fontWeight: '900', fontFamily: 'Outfit, sans-serif', marginBottom: '14px', color: T.textPrimary }}>
-            Ready For Your Next Midnight Date?
-          </h2>
-          <p style={{ fontSize: '16px', color: T.textMuted1, maxWidth: '580px', margin: '0 auto 30px', lineHeight: '1.6' }}>
-            Join couples sharing stolen glances, late-night whispers, and synchronized films in complete privacy.
-          </p>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '14px', flexWrap: 'wrap' }}>
-            <button
-              onClick={openCreateRoom}
-              style={{
-                background: 'linear-gradient(135deg, #f43f5e 0%, #be123c 100%)',
-                border: 'none',
-                color: '#fff',
-                fontSize: '15px',
-                fontWeight: '800',
-                padding: '15px 32px',
-                borderRadius: '14px',
-                cursor: 'pointer',
-                boxShadow: '0 0 30px rgba(244,63,94,0.5)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px'
-              }}
-            >
-              <Heart size={18} fill="#fff" />
-              <span>Enter Private Sanctuary</span>
-            </button>
-            <button
-              onClick={openJoinRoom}
-              style={{
-                background: T.pillBg,
-                border: `1.5px solid ${T.pillBorder}`,
-                color: T.textPrimary,
-                fontSize: '16px',
-                fontWeight: '700',
-                padding: '16px 30px',
-                borderRadius: '16px',
-                cursor: 'pointer',
-                backdropFilter: 'blur(10px)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px'
-              }}
-            >
-              <Users size={18} color="#ff5500" />
-              <span>Join with Code</span>
-            </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+            <img src="/viam_logo.png" alt="CYPR ViAM" style={{ height: '36px', width: 'auto', objectFit: 'contain' }} />
+            <span>© 2026 CYPR ViAM Inc. Made with love for couples everywhere.</span>
           </div>
-        </div>
-      </section>
 
-      {/* ========================================================================= */}
-      {/* 9. SLEEK FOOTER */}
-      {/* ========================================================================= */}
-      <footer
-        style={{
-          borderTop: `1px solid ${T.borderDivider}`,
-          padding: '32px 64px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          background: T.headerBg,
-          backdropFilter: 'blur(16px)'
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '20px', fontWeight: '900', fontFamily: 'Outfit, sans-serif', color: T.textPrimary }}>
-            CYPR
-          </span>
-          <span style={{ fontSize: '12px', color: T.textMuted2 }}>
-            © 2026 CYPR ViAM Inc. All rights reserved.
-          </span>
-        </div>
-        <div style={{ display: 'flex', gap: '20px', fontSize: '13px', color: T.textMuted1 }}>
-          <a href="#features" style={{ color: 'inherit', textDecoration: 'none' }}>Features</a>
-          <a href="#sandbox" style={{ color: 'inherit', textDecoration: 'none' }}>Sandbox</a>
-          <a href="#why-cypr" style={{ color: 'inherit', textDecoration: 'none' }}>Why CYPR?</a>
-          <a href="#faq" style={{ color: 'inherit', textDecoration: 'none' }}>Privacy & Security</a>
-        </div>
-      </footer>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span className="live-beacon-green" style={{ width: '8px', height: '8px' }} />
+            <span style={{ color: L ? '#000000' : '#FFFFFF', fontWeight: 800, fontSize: '12px' }}>
+              All Relay & Signaling Nodes Operational
+            </span>
+          </div>
 
-      {/* Floating Bottom Right Action Button */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
+            <a href="#why-viam" style={{ color: L ? '#000000' : '#D0C4C0', textDecoration: 'none' }}>Why ViAM</a>
+            <a href="#sandbox" style={{ color: L ? '#000000' : '#D0C4C0', textDecoration: 'none' }}>Sandbox</a>
+            <a href="#features" style={{ color: L ? '#000000' : '#D0C4C0', textDecoration: 'none' }}>Features</a>
+            <a href="#how-it-works" style={{ color: L ? '#000000' : '#D0C4C0', textDecoration: 'none' }}>Guide</a>
+            <a href="#stories" style={{ color: L ? '#000000' : '#D0C4C0', textDecoration: 'none' }}>Stories</a>
+            <a href="#faq" style={{ color: L ? '#000000' : '#D0C4C0', textDecoration: 'none' }}>FAQ</a>
+          </div>
+        </footer>
+      </main>
+
+      {/* Floating Corner Fast-Action Button */}
       <div
         onClick={openCreateRoom}
         style={{
@@ -1468,24 +1799,29 @@ export default function ConnectPage({
           bottom: '28px',
           right: '28px',
           zIndex: 999,
-          width: '54px',
-          height: '54px',
+          width: '58px',
+          height: '58px',
           borderRadius: '50%',
-          background: '#ff5500',
-          color: '#fff',
+          background: '#000000',
+          border: '2px solid #000000',
+          color: '#FFA18A',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           cursor: 'pointer',
-          boxShadow: '0 0 30px rgba(255,85,0,0.8)',
-          transition: 'transform 0.2s'
+          boxShadow: '0 8px 30px rgba(0, 0, 0, 0.35)',
+          transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
         }}
-        onMouseEnter={(e) => (e.currentTarget.style.transform = 'scale(1.08)')}
-        onMouseLeave={(e) => (e.currentTarget.style.transform = 'scale(1)')}
+        onMouseEnter={(e) => (e.currentTarget.style.transform = 'scale(1.1) rotate(8deg)')}
+        onMouseLeave={(e) => (e.currentTarget.style.transform = 'scale(1) rotate(0deg)')}
         title="Create CYPR Private Lounge"
       >
-        <Sparkles size={24} />
+        <Sparkles size={24} color="#FFA18A" />
       </div>
+
+      {/* ========================================================================= */}
+      {/* 5. MODAL SUITE PRESERVATION */}
+      {/* ========================================================================= */}
 
       {/* Auth Modal */}
       <AuthModal
@@ -1498,7 +1834,7 @@ export default function ConnectPage({
         theme={theme}
       />
 
-      {/* Room Setup & Capacity Modal */}
+      {/* Room Setup Modal */}
       <RoomModal
         isOpen={roomModalOpen}
         onClose={() => setRoomModalOpen(false)}
@@ -1512,21 +1848,17 @@ export default function ConnectPage({
         initialMode={roomModalMode}
         onJoinRoom={(roomData) => {
           setRoomModalOpen(false);
-          onConnect(roomData);
+          onConnect?.(roomData);
         }}
       />
 
-      {/* Profile & History Modal */}
+      {/* Profile Modal */}
       <ProfileModal
         isOpen={isProfileOpen}
         onClose={() => setIsProfileOpen(false)}
         userAccount={userAccount}
         theme={theme}
-        onLogout={() => {
-          localStorage.removeItem('cypr_user_account');
-          setUserAccount(null);
-          setIsProfileOpen(false);
-        }}
+        onLogout={handleLogout}
         onRejoinRoom={(code) => {
           const finalName = name.trim() || userAccount?.name || 'Guest User';
           onConnect?.({ name: finalName, roomId: code.toLowerCase() });

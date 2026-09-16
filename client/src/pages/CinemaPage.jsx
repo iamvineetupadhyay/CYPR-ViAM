@@ -337,22 +337,23 @@ export default function CinemaPage({
           <div
             onClick={onBack}
             style={{
-              background: 'transparent', border: 'none', color: '#fff',
-              display: 'flex', alignItems: 'center', cursor: 'pointer', padding: 0
+              background: 'transparent', border: 'none',
+              display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', padding: 0
             }}
             title="Return to Home Hub"
           >
             <img
               src="/viam_logo.png"
               alt="CYPR ViAM"
-              className="viam-logo-animated"
               style={{
-                height: '56px',
+                height: '30px',
                 width: 'auto',
-                objectFit: 'contain',
-                filter: 'drop-shadow(0 2px 14px rgba(255,85,0,0.5))'
+                objectFit: 'contain'
               }}
             />
+            <span style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '-0.03em', color: T.isLight ? '#000000' : '#FFFFFF' }}>
+              CYPR ViAM
+            </span>
           </div>
 
           {/* Room Link Pill with Pulse Indicator */}
@@ -360,17 +361,18 @@ export default function CinemaPage({
             onClick={copyInvite}
             style={{
               display: 'flex', alignItems: 'center', gap: '8px',
-              background: T.chipBg, border: `1px solid ${T.chipBorder}`,
-              borderRadius: '20px', padding: '4px 12px 4px 10px', cursor: 'pointer',
-              fontSize: '12px', color: T.textMuted2, fontWeight: '600', transition: 'all 0.15s ease'
+              background: T.isLight ? '#FFFFFF' : T.chipBg,
+              border: T.isLight ? '1.5px solid #000000' : `1px solid ${T.chipBorder}`,
+              borderRadius: '48px', padding: '4px 12px', cursor: 'pointer',
+              fontSize: '12px', color: T.isLight ? '#000000' : T.textMuted2, fontWeight: '800', transition: 'all 0.2s ease'
             }}
             title="Click to copy invite link"
-            onMouseEnter={e => { e.currentTarget.style.borderColor = T.border4; e.currentTarget.style.background = T.pillBg; }}
-            onMouseLeave={e => { e.currentTarget.style.borderColor = T.chipBorder; e.currentTarget.style.background = T.chipBg; }}
+            onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-1px)'; }}
+            onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; }}
           >
             <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#22c55e', boxShadow: '0 0 8px #22c55e' }} />
-            <span style={{ color: T.textPrimary, fontFamily: 'monospace', fontWeight: '700', letterSpacing: '0.5px' }}>{roomId}</span>
-            {copied ? <Check size={12} color="#22c55e" /> : <Copy size={12} color={T.textMuted2} />}
+            <span style={{ color: T.isLight ? '#000000' : T.textPrimary, fontFamily: 'monospace', fontWeight: '800', letterSpacing: '0.5px' }}>{roomId}</span>
+            {copied ? <Check size={12} color="#22c55e" /> : <Copy size={12} color={T.isLight ? '#000000' : T.textMuted2} />}
           </div>
         </div>
 

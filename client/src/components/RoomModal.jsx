@@ -103,10 +103,10 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
     }}>
       <div style={{
         maxWidth: '460px', width: '100%',
-        background: T.surfaceModal,
-        border: `1.5px solid ${T.isLight ? 'rgba(255,85,0,0.35)' : 'rgba(255, 85, 0, 0.3)'}`,
-        borderRadius: '22px', padding: '28px',
-        boxShadow: T.isLight ? '0 25px 60px -12px rgba(0, 0, 0, 0.18), 0 0 30px rgba(255,85,0,0.12)' : '0 25px 60px -12px rgba(0, 0, 0, 0.95), 0 0 30px rgba(255,85,0,0.15)',
+        background: T.isLight ? '#FFFFFF' : T.surfaceModal,
+        border: '2px solid #000000',
+        borderRadius: '32px', padding: '28px',
+        boxShadow: T.isLight ? '0 25px 60px -12px rgba(220, 110, 90, 0.35)' : '0 25px 60px -12px rgba(0, 0, 0, 0.95)',
         position: 'relative', color: T.textPrimary
       }}>
         {onClose && (
@@ -114,14 +114,15 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
             onClick={onClose}
             style={{
               position: 'absolute', top: '18px', right: '18px',
-              background: T.surface1, border: `1px solid ${T.border}`,
-              color: T.textMuted1, borderRadius: '50%',
+              background: '#FFEFEA',
+              border: '1.5px solid #000000',
+              color: '#000000', borderRadius: '50%',
               width: '32px', height: '32px', cursor: 'pointer',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               transition: 'all 0.15s'
             }}
-            onMouseEnter={e => { e.currentTarget.style.color = T.textPrimary; e.currentTarget.style.borderColor = '#ff5500'; }}
-            onMouseLeave={e => { e.currentTarget.style.color = T.textMuted1; e.currentTarget.style.borderColor = T.border; }}
+            onMouseEnter={e => { e.currentTarget.style.transform = 'scale(1.1)'; }}
+            onMouseLeave={e => { e.currentTarget.style.transform = 'scale(1)'; }}
           >
             <X size={16} />
           </button>
@@ -129,18 +130,23 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
 
         {/* Minimalist Logo & Title */}
         <div style={{ textAlign: 'center', marginBottom: '18px' }}>
-          <img src="/viam_logo.png" alt="VIAM" style={{ height: '48px', width: 'auto', marginBottom: '8px', objectFit: 'contain' }} />
-          <h2 style={{ fontSize: '19px', fontWeight: '800', color: T.textPrimary, margin: 0, letterSpacing: '-0.3px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-            {mode === 'create' ? <Heart size={18} color="#f43f5e" fill="#f43f5e" /> : <Key size={18} color="#f43f5e" />}
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+            <img src="/viam_logo.png" alt="CYPR ViAM" style={{ height: '30px', width: 'auto', objectFit: 'contain' }} />
+            <span style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '-0.03em', color: T.isLight ? '#000000' : '#FFFFFF' }}>
+              CYPR ViAM
+            </span>
+          </div>
+          <h2 style={{ fontSize: '20px', fontWeight: '900', color: T.isLight ? '#000000' : T.textPrimary, margin: 0, letterSpacing: '-0.3px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+            {mode === 'create' ? <Heart size={18} color="#FFA18A" fill="#FFA18A" /> : <Key size={18} color="#000000" />}
             <span>{mode === 'create' ? 'Create Private Sanctuary' : 'Enter Lounge'}</span>
           </h2>
-          <p style={{ fontSize: '12px', color: T.textMuted2, margin: '4px 0 0 0' }}>
+          <p style={{ fontSize: '12.5px', color: T.isLight ? '#443330' : T.textMuted2, margin: '6px 0 0 0', fontWeight: 600 }}>
             {mode === 'create' ? 'Your private sanctuary for late-night cinema' : 'Enter room code to connect with your partner'}
           </p>
         </div>
 
         {/* Mode Selector Tabs (Create vs Join) */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', background: T.surface1, padding: '5px', borderRadius: '12px', border: `1px solid ${T.border}`, marginBottom: '18px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', background: '#FFEFEA', padding: '5px', borderRadius: '48px', border: '2px solid #000000', marginBottom: '18px' }}>
           <button
             type="button"
             onClick={() => {
@@ -148,12 +154,12 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
               if (!roomId.startsWith('viam-')) generateNewCode();
             }}
             style={{
-              height: '38px', borderRadius: '8px', border: 'none', cursor: 'pointer',
-              background: mode === 'create' ? 'linear-gradient(135deg, #f43f5e, #be123c)' : 'transparent',
-              color: mode === 'create' ? '#fff' : T.textMuted1,
-              fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-              boxShadow: mode === 'create' ? '0 0 16px rgba(244,63,94,0.4)' : 'none',
-              transition: 'all 0.15s'
+              height: '38px', borderRadius: '48px', border: mode === 'create' ? '1.5px solid #000000' : 'none', cursor: 'pointer',
+              background: mode === 'create' ? '#000000' : 'transparent',
+              color: mode === 'create' ? '#FFFFFF' : '#000000',
+              fontSize: '13px', fontWeight: '800', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
+              boxShadow: mode === 'create' ? '0 4px 12px rgba(0, 0, 0, 0.2)' : 'none',
+              transition: 'all 0.2s ease'
             }}
           >
             <Plus size={15} /> Create Room
@@ -162,12 +168,12 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
             type="button"
             onClick={() => setMode('join')}
             style={{
-              height: '38px', borderRadius: '8px', border: 'none', cursor: 'pointer',
-              background: mode === 'join' ? 'linear-gradient(135deg, #f43f5e, #be123c)' : 'transparent',
-              color: mode === 'join' ? '#fff' : T.textMuted1,
-              fontSize: '13px', fontWeight: '700', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-              boxShadow: mode === 'join' ? '0 0 16px rgba(244,63,94,0.4)' : 'none',
-              transition: 'all 0.15s'
+              height: '38px', borderRadius: '48px', border: mode === 'join' ? '1.5px solid #000000' : 'none', cursor: 'pointer',
+              background: mode === 'join' ? '#000000' : 'transparent',
+              color: mode === 'join' ? '#FFFFFF' : '#000000',
+              fontSize: '13px', fontWeight: '800', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
+              boxShadow: mode === 'join' ? '0 4px 12px rgba(0, 0, 0, 0.2)' : 'none',
+              transition: 'all 0.2s ease'
             }}
           >
             <LogIn size={15} /> Join Room
@@ -177,7 +183,7 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {/* Display Name Input */}
           <div>
-            <label style={{ display: 'block', fontSize: '11px', fontWeight: '600', color: T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>
+            <label style={{ display: 'block', fontSize: '11px', fontWeight: '700', color: T.isLight ? '#000000' : T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>
               Your Name
             </label>
             <input
@@ -187,13 +193,14 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
               value={userName}
               onChange={(e) => setUserName(e.target.value)}
               style={{
-                width: '100%', height: '42px', background: T.inputBg,
-                border: `1px solid ${T.border}`, borderRadius: '10px',
+                width: '100%', height: '42px', background: T.isLight ? '#FFFFFF' : T.inputBg,
+                border: '1.5px solid #000000', borderRadius: '12px',
                 padding: '0 14px', fontSize: '14px', color: T.textPrimary, outline: 'none',
+                fontWeight: '600',
                 transition: 'border-color 0.2s'
               }}
-              onFocus={e => e.currentTarget.style.borderColor = '#ff5500'}
-              onBlur={e => e.currentTarget.style.borderColor = T.border}
+              onFocus={e => e.currentTarget.style.borderColor = '#000000'}
+              onBlur={e => e.currentTarget.style.borderColor = '#000000'}
               autoFocus
             />
           </div>
@@ -201,18 +208,18 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
           {/* Room Access Mode Selector — Only in Create Mode */}
           {mode === 'create' && (
             <div>
-              <label style={{ display: 'block', fontSize: '11px', fontWeight: '600', color: T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>
+              <label style={{ display: 'block', fontSize: '11px', fontWeight: '700', color: T.isLight ? '#000000' : T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>
                 Access Type
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', background: T.surface1, padding: '4px', borderRadius: '10px', border: `1px solid ${T.border}` }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', background: '#FFEFEA', padding: '4px', borderRadius: '12px', border: '1.5px solid #000000' }}>
                 <button
                   type="button"
                   onClick={() => setRoomType('private')}
                   style={{
-                    height: '36px', borderRadius: '7px', border: 'none', cursor: 'pointer',
-                    background: roomType === 'private' ? T.surface3 : 'transparent',
-                    color: roomType === 'private' ? T.textPrimary : T.textMuted1,
-                    fontSize: '12px', fontWeight: '600', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
+                    height: '36px', borderRadius: '8px', border: roomType === 'private' ? '1.5px solid #000000' : 'none', cursor: 'pointer',
+                    background: roomType === 'private' ? '#000000' : 'transparent',
+                    color: roomType === 'private' ? '#FFFFFF' : '#000000',
+                    fontSize: '12px', fontWeight: '700', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
                     transition: 'all 0.15s'
                   }}
                 >
@@ -222,10 +229,10 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
                   type="button"
                   onClick={() => setRoomType('public')}
                   style={{
-                    height: '36px', borderRadius: '7px', border: 'none', cursor: 'pointer',
-                    background: roomType === 'public' ? T.surface3 : 'transparent',
-                    color: roomType === 'public' ? T.textPrimary : T.textMuted1,
-                    fontSize: '12px', fontWeight: '600', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
+                    height: '36px', borderRadius: '8px', border: roomType === 'public' ? '1.5px solid #000000' : 'none', cursor: 'pointer',
+                    background: roomType === 'public' ? '#000000' : 'transparent',
+                    color: roomType === 'public' ? '#FFFFFF' : '#000000',
+                    fontSize: '12px', fontWeight: '700', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
                     transition: 'all 0.15s'
                   }}
                 >
@@ -238,7 +245,7 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
           {/* Capacity Selector (Private Mode) — Only in Create Mode */}
           {mode === 'create' && roomType === 'private' && (
             <div>
-              <label style={{ display: 'block', fontSize: '11px', fontWeight: '600', color: T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>
+              <label style={{ display: 'block', fontSize: '11px', fontWeight: '700', color: T.isLight ? '#000000' : T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>
                 Max Capacity
               </label>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' }}>
@@ -248,10 +255,10 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
                     type="button"
                     onClick={() => setMaxCapacity(num)}
                     style={{
-                      height: '38px', borderRadius: '8px', cursor: 'pointer',
-                      background: maxCapacity === num ? '#ff5500' : T.surface1,
-                      border: maxCapacity === num ? '1px solid #ff5500' : `1px solid ${T.border}`,
-                      color: maxCapacity === num ? '#fff' : T.textPrimary, fontSize: '13px', fontWeight: '700',
+                      height: '38px', borderRadius: '10px', cursor: 'pointer',
+                      background: maxCapacity === num ? '#000000' : '#FFEFEA',
+                      border: '1.5px solid #000000',
+                      color: maxCapacity === num ? '#FFFFFF' : '#000000', fontSize: '13px', fontWeight: '800',
                       display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px',
                       transition: 'all 0.15s'
                     }}
@@ -266,7 +273,7 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
           {/* Room Code Field */}
           <div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-              <label style={{ fontSize: '11px', fontWeight: '600', color: T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              <label style={{ fontSize: '11px', fontWeight: '700', color: T.isLight ? '#000000' : T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                 Room Code
               </label>
               {mode === 'create' && (
@@ -274,11 +281,11 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
                   type="button"
                   onClick={generateNewCode}
                   style={{
-                    background: 'none', border: 'none', color: '#ff5500',
-                    fontSize: '11px', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px'
+                    background: 'none', border: 'none', color: '#000000',
+                    fontSize: '11px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px'
                   }}
-                  onMouseEnter={e => e.currentTarget.style.color = '#ff8844'}
-                  onMouseLeave={e => e.currentTarget.style.color = '#ff5500'}
+                  onMouseEnter={e => e.currentTarget.style.textDecoration = 'underline'}
+                  onMouseLeave={e => e.currentTarget.style.textDecoration = 'none'}
                 >
                   <RefreshCw size={11} /> New Code
                 </button>
@@ -293,10 +300,10 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
               onChange={handleCodeChange}
               readOnly={mode === 'join' && !!defaultRoomId}
               style={{
-                width: '100%', height: '42px', background: T.inputBg,
-                border: `1px solid ${T.border}`, borderRadius: '10px',
-                padding: '0 14px', fontSize: '13px', color: '#ff5500', outline: 'none',
-                fontFamily: 'monospace', fontWeight: '700', letterSpacing: '1px',
+                width: '100%', height: '42px', background: T.isLight ? '#FFEFEA' : T.inputBg,
+                border: '1.5px solid #000000', borderRadius: '12px',
+                padding: '0 14px', fontSize: '14px', color: '#000000', outline: 'none',
+                fontFamily: 'monospace', fontWeight: '800', letterSpacing: '1px',
                 opacity: mode === 'join' && !!defaultRoomId ? 0.9 : 1
               }}
             />
@@ -306,21 +313,22 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
           {mode === 'create' && (
             <div style={{
               display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              background: T.isLight ? 'rgba(255,85,0,0.06)' : 'rgba(255,85,0,0.08)',
-              border: '1px solid rgba(255,85,0,0.2)',
-              borderRadius: '10px', padding: '8px 12px', fontSize: '12px'
+              background: '#FFEFEA',
+              border: '1.5px solid #000000',
+              borderRadius: '12px', padding: '8px 12px', fontSize: '12px'
             }}>
-              <span style={{ color: T.textMuted1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '280px' }}>
+              <span style={{ color: '#000000', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '280px', fontWeight: 600 }}>
                 {shareableLink}
               </span>
               <button
                 type="button"
                 onClick={handleCopyLink}
                 style={{
-                  background: copied ? '#22c55e' : '#ff5500', border: 'none',
-                  color: '#fff', padding: '4px 10px', borderRadius: '6px',
-                  fontSize: '11px', fontWeight: '700', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0
+                  background: copied ? '#10B981' : '#000000', border: '1.5px solid #000000',
+                  color: '#FFFFFF', padding: '6px 14px', borderRadius: '48px',
+                  fontSize: '11px', fontWeight: '800', cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0,
+                  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)'
                 }}
               >
                 {copied ? <Check size={12} /> : <Copy size={12} />}
@@ -332,10 +340,10 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
           {/* Optional Room Secret PIN / Passcode */}
           <div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-              <label style={{ fontSize: '11px', fontWeight: '600', color: T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              <label style={{ fontSize: '11px', fontWeight: '700', color: T.isLight ? '#000000' : T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                 Room Passcode / PIN {mode === 'create' ? '(Optional Security)' : '(If Locked)'}
               </label>
-              <Lock size={12} color="#ff5500" />
+              <Lock size={12} color="#000000" />
             </div>
             <input
               type="password"
@@ -344,32 +352,31 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
               value={passcode}
               onChange={(e) => setPasscode(e.target.value)}
               style={{
-                width: '100%', height: '42px', background: T.inputBg,
-                border: `1px solid ${T.border}`, borderRadius: '10px',
+                width: '100%', height: '42px', background: T.isLight ? '#FFFFFF' : T.inputBg,
+                border: '1.5px solid #000000', borderRadius: '12px',
                 padding: '0 14px', fontSize: '13px', color: T.textPrimary, outline: 'none',
-                fontFamily: 'monospace', letterSpacing: '2px'
+                fontFamily: 'monospace', letterSpacing: '2px', fontWeight: '700'
               }}
-              onFocus={e => e.currentTarget.style.borderColor = '#ff5500'}
-              onBlur={e => e.currentTarget.style.borderColor = T.border}
+              onFocus={e => e.currentTarget.style.borderColor = '#000000'}
+              onBlur={e => e.currentTarget.style.borderColor = '#000000'}
             />
           </div>
 
           {/* Submit Button */}
           <button
             type="submit"
+            className="pof-btn-pill-primary"
             style={{
-              width: '100%', height: '46px', borderRadius: '12px',
-              fontSize: '14px', fontWeight: '700', color: '#fff',
-              background: 'linear-gradient(135deg, #f43f5e 0%, #be123c 100%)',
-              border: 'none', cursor: 'pointer',
+              width: '100%', height: '48px', borderRadius: '48px',
+              fontSize: '15px', fontWeight: '800', color: '#FFFFFF',
+              background: '#000000',
+              border: '2px solid #000000', cursor: 'pointer',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-              marginTop: '6px', boxShadow: '0 4px 20px rgba(244,63,94,0.45)', transition: 'opacity 0.2s'
+              marginTop: '8px', boxShadow: '0 8px 24px rgba(0, 0, 0, 0.25)', transition: 'all 0.25s ease'
             }}
-            onMouseEnter={e => e.currentTarget.style.opacity = '0.9'}
-            onMouseLeave={e => e.currentTarget.style.opacity = '1'}
           >
-            <span>{mode === 'create' ? 'Enter Sanctuary' : 'Join Lounge'}</span>
-            <ArrowRight size={15} />
+            {mode === 'create' ? <Sparkles size={16} color="#FFFFFF" /> : <ArrowRight size={16} />}
+            <span>{mode === 'create' ? 'Launch Private Lounge' : 'Join Partner Lounge'}</span>
           </button>
         </form>
       </div>

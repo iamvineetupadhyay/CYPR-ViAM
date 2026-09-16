@@ -173,36 +173,50 @@ export default function RoomsPage({
           <button
             onClick={onBack}
             style={{
-              background: T.pillBg,
-              border: `1px solid ${T.pillBorder}`,
-              color: T.textPrimary,
-              borderRadius: "8px",
-              padding: "6px 12px",
-              fontSize: "12px",
-              fontWeight: "600",
+              background: T.isLight ? "#FFFFFF" : T.pillBg,
+              border: T.isLight ? "1.5px solid #000000" : `1px solid ${T.pillBorder}`,
+              color: T.isLight ? "#000000" : T.textPrimary,
+              borderRadius: "48px",
+              padding: "7px 16px",
+              fontSize: "12.5px",
+              fontWeight: "700",
               cursor: "pointer",
               display: "flex",
               alignItems: "center",
               gap: "6px",
-              transition: "all 0.15s"
+              transition: "all 0.2s ease"
             }}
-            onMouseEnter={e => e.currentTarget.style.background = T.isLight ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.08)"}
-            onMouseLeave={e => e.currentTarget.style.background = T.pillBg}
+            onMouseEnter={e => {
+              e.currentTarget.style.transform = "translateY(-1px)";
+              e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,0,0,0.12)";
+            }}
+            onMouseLeave={e => {
+              e.currentTarget.style.transform = "translateY(0)";
+              e.currentTarget.style.boxShadow = "none";
+            }}
           >
             <ArrowLeft size={14} />
             <span className="mobile-text-hidden">Back to Lounge</span>
           </button>
-          <img src="/viam_logo.png" alt="CYPR ViAM" className="viam-logo-animated" style={{ height: "46px", objectFit: "contain" }} />
+
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <img src="/viam_logo.png" alt="CYPR ViAM" style={{ height: "30px", objectFit: "contain" }} />
+            <span style={{ fontSize: "19px", fontWeight: 800, letterSpacing: "-0.03em", color: T.isLight ? "#000000" : "#FFFFFF" }}>
+              CYPR ViAM
+            </span>
+          </div>
+
           <span
             className="mobile-text-hidden"
             style={{
               fontSize: "11px",
-              fontWeight: "700",
+              fontWeight: "800",
+              padding: "4px 12px",
+              borderRadius: "48px",
+              background: T.isLight ? "#000000" : "rgba(124, 58, 237, 0.2)",
+              color: T.isLight ? "#FFFFFF" : "#06B6D4",
               letterSpacing: "0.5px",
-              textTransform: "uppercase",
-              background: "linear-gradient(135deg, #ff5500 0%, #ff8844 100%)",
-              WebkitBackgroundClip: "text",
-              WebkitTextFillColor: "transparent"
+              textTransform: "uppercase"
             }}
           >
             Lounges & Member Manager
@@ -215,10 +229,10 @@ export default function RoomsPage({
               fontSize: "12px",
               fontWeight: "600",
               padding: "6px 16px",
-              borderRadius: "8px",
-              background: "rgba(34,197,94,0.15)",
-              color: "#22c55e",
-              border: "1px solid rgba(34,197,94,0.3)",
+              borderRadius: "48px",
+              background: "#000000",
+              color: "#FFFFFF",
+              border: "1.5px solid #000000",
               animation: "fadeIn 0.2s ease"
             }}
           >
@@ -231,18 +245,21 @@ export default function RoomsPage({
             onClick={fetchRoomData}
             title="Refresh Rooms & Activity"
             style={{
-              background: T.pillBg,
-              border: `1px solid ${T.pillBorder}`,
-              color: T.textMuted1,
+              background: T.isLight ? "#FFFFFF" : T.pillBg,
+              border: T.isLight ? "1.5px solid #000000" : `1px solid ${T.pillBorder}`,
+              color: T.isLight ? "#000000" : T.textMuted1,
               cursor: "pointer",
-              borderRadius: "8px",
-              padding: "6px 12px",
+              borderRadius: "48px",
+              padding: "7px 14px",
               display: "flex",
               alignItems: "center",
               gap: "6px",
               fontSize: "12px",
-              fontWeight: "600"
+              fontWeight: "700",
+              transition: "all 0.2s ease"
             }}
+            onMouseEnter={e => e.currentTarget.style.transform = "translateY(-1px)"}
+            onMouseLeave={e => e.currentTarget.style.transform = "translateY(0)"}
           >
             <RefreshCw size={13} className={loading ? "spin" : ""} />
             <span>Refresh</span>

@@ -1,13 +1,10 @@
 /**
  * CYPR ViAM — Centralized Theme Token Utility
- *
- * Usage in any page/component:
- *   import { getT } from '../utils/themeTokens';
- *   const T = getT(theme);
- *   // then use T.pageBg, T.surface2, T.textPrimary, etc.
+ * Palette: Authentic Plenty of Fish (POF.com)
+ * Warm Blush Cream (#FFEFEA), Signature Coral Peach (#FFA18A), Contrast Black (#000000)
  */
 
-export function getT(theme = 'dark') {
+export function getT(theme = 'light') {
   const L = theme === 'light';
 
   return {
@@ -16,169 +13,154 @@ export function getT(theme = 'dark') {
     theme: L ? 'light' : 'dark',
 
     // ── PAGE BACKGROUNDS ──
-    pageBg: L
-      ? 'linear-gradient(145deg, #fdfbfb 0%, #fcf4f6 50%, #f8e9ee 100%)'
-      : '#09060b',
-    pageColor: L ? '#1f0d14' : '#ffffff',
+    pageBg: L ? '#FFEFEA' : '#0E0B0A',
+    pageColor: L ? '#000000' : '#FFFFFF',
     pageRadials: L
-      ? `radial-gradient(circle at 15% 15%, rgba(244,63,94,0.06) 0%, transparent 45%),
-         radial-gradient(circle at 85% 20%, rgba(219,39,119,0.05) 0%, transparent 45%),
-         radial-gradient(circle at 50% 80%, rgba(251,113,133,0.04) 0%, transparent 50%)`
-      : `radial-gradient(circle at 15% 15%, rgba(244,63,94,0.12) 0%, transparent 45%),
-         radial-gradient(circle at 85% 20%, rgba(168,85,247,0.08) 0%, transparent 45%),
-         radial-gradient(circle at 50% 80%, rgba(225,29,72,0.08) 0%, transparent 50%),
-         radial-gradient(circle at 50% 10%, #150918 0%, #09060b 70%)`,
+      ? `radial-gradient(circle at 18% 28%, rgba(255, 240, 235, 0.85) 0%, transparent 45%),
+         radial-gradient(circle at 82% 22%, rgba(255, 161, 138, 0.35) 0%, transparent 45%),
+         radial-gradient(circle at 50% 85%, rgba(255, 245, 240, 0.65) 0%, transparent 50%)`
+      : `radial-gradient(1100px 550px at 50% -40px, rgba(255, 161, 138, 0.18) 0%, rgba(255, 85, 0, 0.06) 45%, transparent 80%),
+         radial-gradient(circle at 85% 25%, rgba(255, 161, 138, 0.12) 0%, transparent 45%),
+         radial-gradient(circle at 15% 75%, rgba(255, 127, 102, 0.1) 0%, transparent 50%)`,
 
-    // ── ROMANTIC ACCENTS ──
-    accentRose: '#f43f5e',
-    accentRoseGlow: 'rgba(244, 63, 94, 0.45)',
-    accentWine: '#be123c',
-    accentBlush: L ? '#ffe4e6' : 'rgba(244, 63, 94, 0.15)',
-    accentBlushBorder: L ? 'rgba(244, 63, 94, 0.25)' : 'rgba(244, 63, 94, 0.35)',
+    // ── BRAND & POF SIGNATURE ACCENTS ──
+    accentPrimary: '#FFA18A',
+    accentPeach: '#FFA18A',
+    accentBlush: '#FFEFEA',
+    accentCoral: '#FF7F66',
+    accentSecondary: L ? '#000000' : '#FFA18A',
+    accentViolet: '#FFA18A',
+    accentCyan: '#FFA18A',
+    accentRose: '#FFA18A',
+    accentRoseGlow: 'rgba(255, 161, 138, 0.45)',
+    accentWine: L ? '#000000' : '#140E0D',
+    accentBlushBorder: L ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 161, 138, 0.3)',
 
     // ── SURFACES ──
-    surface1: L ? 'rgba(253, 248, 250, 0.95)' : 'rgba(12, 8, 15, 0.88)',    // Header
-    surface2: L ? 'rgba(255, 255, 255, 0.98)' : 'rgba(18, 12, 22, 0.95)',    // Cards
-    surface3: L ? 'rgba(255, 255, 255, 0.9)' : 'rgba(24, 15, 29, 0.8)',      // Stations
-    surface4: L ? 'rgba(255, 255, 255, 0.65)' : 'rgba(24, 15, 29, 0.5)',     // Dim tiles
+    surface1: L ? '#FFA18A' : 'rgba(24, 16, 14, 0.95)',          // Header / Top Bar
+    surface2: L ? '#FFFFFF' : 'rgba(30, 20, 18, 0.92)',          // Primary Cards
+    surface3: L ? '#FFEFEA' : 'rgba(40, 26, 23, 0.85)',          // Secondary Tiles / Bento
+    surface4: L ? 'rgba(255, 239, 234, 0.75)' : 'rgba(20, 14, 12, 0.65)',
     surfaceHero: L
-      ? 'linear-gradient(135deg, rgba(255,255,255,0.98) 0%, rgba(253,242,246,0.98) 100%)'
-      : 'linear-gradient(135deg, rgba(28,15,32,0.9) 0%, rgba(14,9,18,0.98) 100%)',
-    surfaceModal: L ? 'rgba(253, 246, 249, 0.98)' : 'rgba(14, 9, 18, 0.98)',
-    surfaceSidebar: L ? '#f8eef2' : '#120917',
-    surfaceInput: L ? 'rgba(255, 255, 255, 0.95)' : 'rgba(255, 255, 255, 0.05)',
-    surfaceRightCard: L ? 'rgba(255, 255, 255, 0.95)' : 'rgba(20, 13, 25, 0.92)',
+      ? 'linear-gradient(135deg, #FFFFFF 0%, #FFEFEA 100%)'
+      : 'linear-gradient(135deg, rgba(32, 20, 18, 0.95) 0%, rgba(14, 10, 9, 0.98) 100%)',
+    surfaceModal: L ? '#FFFFFF' : '#160F0E',
+    surfaceSidebar: L ? '#FFFFFF' : '#120D0C',
+    surfaceInput: L ? '#FFFFFF' : 'rgba(36, 24, 21, 0.85)',
+    surfaceRightCard: L ? '#FFFFFF' : 'rgba(26, 17, 15, 0.92)',
 
     // ── BORDERS ──
-    border1: L ? 'rgba(244,63,94,0.08)' : 'rgba(255,255,255,0.06)',
-    border2: L ? 'rgba(244,63,94,0.12)' : 'rgba(244,63,94,0.14)',
-    border3: L ? 'rgba(244,63,94,0.18)' : 'rgba(255,255,255,0.12)',
-    border4: L ? 'rgba(244,63,94,0.22)' : 'rgba(255,255,255,0.16)',
-    borderInput: L ? 'rgba(244,63,94,0.18)' : 'rgba(255,255,255,0.12)',
-    borderDivider: L ? 'rgba(244,63,94,0.1)' : 'rgba(255,255,255,0.08)',
+    border: L ? '1.5px solid #000000' : '1px solid rgba(255, 161, 138, 0.25)',
+    border1: L ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 161, 138, 0.18)',
+    border2: L ? '#000000' : 'rgba(255, 161, 138, 0.35)',
+    border3: L ? '#000000' : '#FFA18A',
+    border4: L ? '#FFA18A' : '#FFA18A',
+    borderInput: L ? '#000000' : 'rgba(255, 161, 138, 0.3)',
+    borderDivider: L ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 161, 138, 0.15)',
+    glassBorder: L ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 161, 138, 0.25)',
+    glassBorderHover: L ? '#000000' : '#FFA18A',
 
     // ── TEXT ──
-    textPrimary: L ? '#1f0d14' : '#ffffff',
-    textSecondary: L ? '#381622' : '#fdf2f4',
-    textMuted1: L ? '#734d5b' : '#cbd5e1',   // Body / description
-    textMuted2: L ? '#916b7a' : '#94a3b8',   // Labels
-    textMuted3: L ? '#916b7a' : '#78716c',   // Faint / subtitles
-    textMuted4: L ? '#805968' : '#a8a29e',   // Placeholder-ish
+    textPrimary: L ? '#000000' : '#FFFFFF',
+    textSecondary: L ? '#1F1F1F' : '#F5D0C5',
+    textMuted1: L ? '#333333' : '#C7A89F',   // Body / description
+    textMuted2: L ? '#555555' : '#A88981',   // Labels
+    textMuted3: L ? '#777777' : '#8A6D66',   // Faint / subtitles
+    textMuted4: L ? '#555555' : '#A88981',
 
     // ── HEADER ──
-    headerBg: L ? 'rgba(253, 248, 250, 0.95)' : 'rgba(12, 8, 15, 0.88)',
-    headerBorder: L ? 'rgba(244,63,94,0.12)' : 'rgba(244,63,94,0.14)',
+    headerBg: L ? '#FFA18A' : 'rgba(18, 12, 11, 0.95)',
+    headerBorder: L ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 161, 138, 0.22)',
 
     // ── PILL / NAV BUTTONS ──
-    pillBg: L ? 'rgba(244,63,94,0.06)' : 'rgba(255,255,255,0.05)',
-    pillBorder: L ? 'rgba(244,63,94,0.15)' : 'rgba(244,63,94,0.2)',
-    pillText: L ? '#381622' : '#fdf2f4',
+    pillBg: L ? '#FFFFFF' : 'rgba(255, 161, 138, 0.12)',
+    pillBorder: L ? '1.5px solid #000000' : '1px solid rgba(255, 161, 138, 0.25)',
+    pillText: L ? '#000000' : '#FFA18A',
 
     // ── INPUTS ──
-    inputBg: L ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.06)',
-    inputBorder: L ? 'rgba(244,63,94,0.18)' : 'rgba(255,255,255,0.12)',
-    inputText: L ? '#1f0d14' : '#ffffff',
-    inputPlaceholder: L ? '#916b7a' : '#78716c',
+    inputBg: L ? '#FFFFFF' : 'rgba(34, 23, 20, 0.85)',
+    inputBorder: L ? '1.5px solid #000000' : '1.5px solid rgba(255, 161, 138, 0.3)',
+    inputText: L ? '#000000' : '#FFFFFF',
+    inputPlaceholder: L ? '#777777' : '#8A6D66',
 
     // ── MESSAGE BUBBLES ──
-    bubbleOwnBg: L ? 'linear-gradient(135deg, rgba(244,63,94,0.2) 0%, rgba(225,29,72,0.16) 100%)' : 'linear-gradient(135deg, rgba(244,63,94,0.32) 0%, rgba(190,18,60,0.38) 100%)',
-    bubbleOwnBorder: L ? 'rgba(244,63,94,0.35)' : 'rgba(244,63,94,0.5)',
-    bubbleOwnText: L ? '#290610' : '#ffffff',
-    bubbleOtherBg: L ? 'rgba(255,255,255,0.98)' : 'rgba(255,255,255,0.06)',
-    bubbleOtherBorder: L ? 'rgba(244,63,94,0.12)' : 'rgba(255,255,255,0.08)',
-    bubbleOtherText: L ? '#1f0d14' : '#fdf2f4',
+    bubbleOwnBg: '#000000',
+    bubbleOwnBorder: '#000000',
+    bubbleOwnText: '#FFFFFF',
+    bubbleOtherBg: L ? '#FFFFFF' : 'rgba(38, 26, 23, 0.9)',
+    bubbleOtherBorder: L ? '1.5px solid #000000' : '1px solid rgba(255, 161, 138, 0.25)',
+    bubbleOtherText: L ? '#000000' : '#FFFFFF',
 
     // ── AVATAR ──
-    avatarRing: L ? '#fce7ee' : '#1a0d1d',
+    avatarRing: '#FFA18A',
 
     // ── CHAT PAGE SPECIFICS ──
-    chatBg: L ? '#faf8f5' : '#07080c',
-    chatSidebarBg: L ? '#ffffff' : 'rgba(9,10,16,0.98)',
-    chatHeaderBg: L ? '#ffffff' : '#12131b',
-    chatSearchBg: L ? 'rgba(0,0,0,0.02)' : '#111218',
-    chatSearchInputBg: L ? '#f5f2eb' : '#1c1d27',
-    chatFooterBg: L ? '#ffffff' : '#12131b',
-    chatActiveItemBg: L ? 'rgba(255,85,0,0.07)' : 'rgba(255,255,255,0.06)',
-    chatHoverItemBg: L ? 'rgba(0,0,0,0.025)' : 'rgba(255,255,255,0.03)',
-    chatCardBorder: L ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.04)',
-    chatSubtext: L ? '#786958' : '#8696a0',
-    chatInputOuterBg: L ? '#ffffff' : 'rgba(10,11,16,0.95)',
-    chatInputBarBg: L ? '#ffffff' : 'rgba(18,19,28,0.95)',
-    chatInputBoxBg: L ? '#f5f2eb' : 'rgba(28,30,44,0.85)',
-    chatInputBoxBorder: L ? '1px solid rgba(0,0,0,0.09)' : '1px solid rgba(255,255,255,0.1)',
-    chatReplyBg: L ? '#ffffff' : '#141417',
-    chatEmojiBg: L ? '#ffffff' : '#141417',
+    chatBg: L ? '#FFEFEA' : '#0E0B0A',
+    chatSidebarBg: L ? '#FFFFFF' : 'rgba(18, 12, 11, 0.98)',
+    chatHeaderBg: L ? '#FFA18A' : 'rgba(24, 16, 14, 0.95)',
+    chatSearchBg: L ? '#FFEFEA' : 'rgba(34, 23, 20, 0.75)',
+    chatSearchInputBg: L ? '#FFFFFF' : 'rgba(40, 27, 24, 0.85)',
+    chatFooterBg: L ? '#FFFFFF' : 'rgba(20, 14, 12, 0.95)',
+    chatActiveItemBg: L ? '#FFEFEA' : 'rgba(255, 161, 138, 0.18)',
+    chatHoverItemBg: L ? 'rgba(255, 161, 138, 0.12)' : 'rgba(255, 161, 138, 0.08)',
+    chatCardBorder: L ? '1.5px solid #000000' : '1px solid rgba(255, 161, 138, 0.2)',
+    chatSubtext: L ? '#555555' : '#A88981',
+    chatInputOuterBg: L ? '#FFFFFF' : 'rgba(18, 12, 11, 0.95)',
+    chatInputBarBg: L ? '#FFFFFF' : 'rgba(28, 18, 16, 0.95)',
+    chatInputBoxBg: L ? '#FFEFEA' : 'rgba(38, 25, 22, 0.85)',
+    chatInputBoxBorder: L ? '1.5px solid #000000' : '1px solid rgba(255, 161, 138, 0.35)',
+    chatReplyBg: L ? '#FFEFEA' : 'rgba(36, 24, 21, 0.85)',
+    chatEmojiBg: L ? '#FFEFEA' : 'rgba(36, 24, 21, 0.85)',
 
     // ── AI PAGE SPECIFICS ──
-    aiBg: L ? '#f7f4ef' : '#08090e',
-    aiSidebarBg: L ? '#ede7db' : '#0d0e1a',
-    aiSidebarBorder: L ? 'rgba(0,0,0,0.09)' : 'rgba(255,255,255,0.06)',
-    aiSidebarSessionBg: L ? 'rgba(0,0,0,0.04)' : 'rgba(255,255,255,0.04)',
-    aiSidebarSessionActive: L ? 'rgba(168,85,247,0.12)' : 'rgba(168,85,247,0.18)',
-    aiSidebarSessionBorder: L ? 'rgba(168,85,247,0.35)' : 'rgba(168,85,247,0.4)',
-    aiCardBg: L ? 'rgba(255,255,255,0.95)' : 'rgba(18,21,32,0.75)',
-    aiCardBorder: L ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.08)',
-    aiUserBubbleBg: L
-      ? 'linear-gradient(135deg, #7e22ce 0%, #6b21a8 100%)'
-      : 'linear-gradient(135deg, rgba(30,41,59,0.9) 0%, rgba(15,23,42,0.95) 100%)',
-    aiBubbleBg: L ? 'rgba(255,255,255,0.97)' : 'rgba(15,18,28,0.75)',
-    aiBubbleBorder: L ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.07)',
-    aiOmnibarBg: L ? 'rgba(255,255,255,0.96)' : 'rgba(18,22,34,0.95)',
-    aiOmnibarBorder: L ? '1.5px solid rgba(0,0,0,0.12)' : '1.5px solid rgba(255,255,255,0.12)',
+    aiBg: L ? '#FFEFEA' : '#0E0B0A',
+    aiSidebarBg: L ? '#FFFFFF' : 'rgba(18, 12, 11, 0.95)',
+    aiSidebarBorder: L ? '1.5px solid rgba(0, 0, 0, 0.1)' : '1px solid rgba(255, 161, 138, 0.2)',
+    aiSidebarSessionBg: L ? '#FFEFEA' : 'rgba(36, 24, 21, 0.65)',
+    aiSidebarSessionActive: L ? '#FFA18A' : 'rgba(255, 161, 138, 0.25)',
+    aiSidebarSessionBorder: L ? '1.5px solid #000000' : 'rgba(255, 161, 138, 0.5)',
+    aiCardBg: L ? '#FFFFFF' : 'rgba(28, 18, 16, 0.75)',
+    aiCardBorder: L ? '1.5px solid #000000' : '1px solid rgba(255, 161, 138, 0.25)',
+    aiUserBubbleBg: '#000000',
+    aiBubbleBg: L ? '#FFFFFF' : 'rgba(34, 23, 20, 0.8)',
+    aiBubbleBorder: L ? '1.5px solid #000000' : '1px solid rgba(255, 161, 138, 0.22)',
+    aiOmnibarBg: L ? '#FFFFFF' : 'rgba(26, 17, 15, 0.9)',
+    aiOmnibarBorder: L ? '2px solid #000000' : '1px solid rgba(255, 161, 138, 0.35)',
     aiOmnibarGradient: L
-      ? 'linear-gradient(to top, rgba(247,244,239,0.98) 60%, transparent 100%)'
-      : 'linear-gradient(to top, #06070a 60%, transparent 100%)',
+      ? 'linear-gradient(to top, #FFEFEA 60%, transparent 100%)'
+      : 'linear-gradient(to top, #0E0B0A 60%, transparent 100%)',
 
     // ── CINEMA PAGE SPECIFICS ──
-    cinemaBg: L ? '#f0ebe0' : '#0b0806',
-    cinemaToolbarBg: L ? 'rgba(247,242,234,0.97)' : 'rgba(9,10,15,0.96)',
-    cinemaSidebarBg: L ? 'rgba(243,238,228,0.98)' : 'rgba(9,10,15,0.98)',
-    cinemaHeaderBg: L ? 'rgba(247,242,234,0.98)' : 'rgba(12,14,20,0.98)',
+    cinemaBg: L ? '#FFEFEA' : '#0E0B0A',
+    cinemaToolbarBg: L ? '#FFFFFF' : 'rgba(22, 15, 13, 0.92)',
+    cinemaSidebarBg: L ? '#FFFFFF' : 'rgba(22, 15, 13, 0.95)',
+    cinemaHeaderBg: L ? '#FFA18A' : 'rgba(22, 15, 13, 0.95)',
 
     // ── CONNECT PAGE ──
-    connectBg: L
-      ? 'linear-gradient(145deg, #f7f4ef 0%, #ebe3d6 100%)'
-      : 'linear-gradient(145deg, #0a0a14 0%, #050508 100%)',
-    connectCardBg: L ? 'rgba(255,255,255,0.96)' : 'rgba(15,16,25,0.95)',
+    connectBg: L ? '#FFEFEA' : 'linear-gradient(145deg, #0E0B0A 0%, #1A1210 100%)',
+    connectCardBg: L ? '#FFFFFF' : 'rgba(28, 18, 16, 0.75)',
 
     // ── PROFILE PAGE ──
-    profileBg: L ? '#f7f4ef' : '#07080c',
-    profileCardBg: L ? 'rgba(255,255,255,0.97)' : '#141417',
-    profileSubcardBg: L ? 'rgba(245,240,232,0.95)' : '#09090b',
-    profileInputBg: L ? 'rgba(255,255,255,0.96)' : '#09090b',
-    profileBorder: L ? 'rgba(0,0,0,0.09)' : '#27272a',
+    profileBg: L ? '#FFEFEA' : '#0E0B0A',
+    profileCardBg: L ? '#FFFFFF' : 'rgba(28, 18, 16, 0.85)',
+    profileHeaderBg: L ? '#FFA18A' : 'rgba(32, 21, 18, 0.95)',
+    profileChipBg: L ? '#FFEFEA' : 'rgba(255, 161, 138, 0.15)',
+    profileChipBorder: L ? '1.5px solid #000000' : 'rgba(255, 161, 138, 0.3)',
 
-    // ── DROPDOWN & MODALS ──
-    dropdownBg: L ? 'rgba(255,255,255,0.98)' : 'rgba(18,19,26,0.96)',
-    dropdownBorder: L ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.08)',
-    dropdownHover: L ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.06)',
-    chipBg: L ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.04)',
-    chipBorder: L ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.08)',
+    // ── DROPDOWNS & TOOLTIPS ──
+    dropdownBg: L ? '#FFFFFF' : '#1A1210',
+    dropdownBorder: L ? '#000000' : 'rgba(255, 161, 138, 0.35)',
+    dropdownHover: L ? '#FFEFEA' : 'rgba(255, 161, 138, 0.15)',
+    chipBg: L ? '#FFEFEA' : 'rgba(255, 161, 138, 0.15)',
+    chipBorder: L ? '1.5px solid #000000' : 'rgba(255, 161, 138, 0.3)',
 
-    // ── SCROLLBAR ──
-    scrollbarTrack: L ? 'rgba(0,0,0,0.04)' : 'rgba(255,255,255,0.03)',
-    scrollbarThumb: L ? 'rgba(0,0,0,0.15)' : 'rgba(255,255,255,0.12)',
-
-    // ── CARD HOVER HELPERS ──
-    cardHoverBg: (colorRgb, hovered) => {
-      if (!hovered) {
-        return L
-          ? 'rgba(255,255,255,0.97)'
-          : `linear-gradient(145deg, rgba(${colorRgb},0.06) 0%, rgba(14,16,25,0.95) 100%)`;
-      }
-      return L
-        ? `linear-gradient(145deg, rgba(${colorRgb},0.08) 0%, rgba(255,255,255,0.98) 100%)`
-        : `linear-gradient(145deg, rgba(${colorRgb},0.14) 0%, rgba(20,23,36,0.98) 100%)`;
-    },
-    cardHoverBorder: (colorRgb, hovered) => {
-      if (!hovered) return L ? `1.5px solid rgba(${colorRgb},0.18)` : `1.5px solid rgba(${colorRgb},0.22)`;
-      return L ? `1.5px solid rgba(${colorRgb},0.38)` : `1.5px solid rgba(${colorRgb},0.6)`;
-    },
-    cardShadow: (colorRgb, hovered) => {
-      if (!hovered) return L ? '0 4px 18px rgba(0,0,0,0.07)' : '0 12px 32px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05)';
-      return L
-        ? `0 20px 48px rgba(${colorRgb},0.14), 0 4px 16px rgba(0,0,0,0.07)`
-        : `0 20px 48px rgba(${colorRgb},0.25), inset 0 1px 0 rgba(255,255,255,0.1)`;
-    },
+    // ── SHADOWS ──
+    shadowSm: L ? '0 2px 8px rgba(220, 110, 90, 0.15)' : '0 2px 8px rgba(0, 0, 0, 0.6)',
+    shadowMd: L ? '0 8px 24px rgba(220, 110, 90, 0.2)' : '0 8px 24px rgba(0, 0, 0, 0.75)',
+    shadowLg: L ? '0 16px 45px rgba(220, 110, 90, 0.25)' : '0 16px 45px rgba(0, 0, 0, 0.85)',
+    shadowButton: L ? '0 4px 14px rgba(0, 0, 0, 0.25)' : '0 4px 14px rgba(0, 0, 0, 0.8)'
   };
 }
+
+export const getThemeTokens = getT;
+export default getT;

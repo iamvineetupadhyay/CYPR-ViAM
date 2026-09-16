@@ -210,9 +210,10 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
     }}>
       <div style={{
         width: '100%', maxWidth: '440px',
-        background: T.surfaceModal, border: `1px solid ${T.border}`,
-        borderRadius: '20px', padding: '28px',
-        boxShadow: T.isLight ? '0 25px 50px -12px rgba(0, 0, 0, 0.18)' : '0 25px 50px -12px rgba(0, 0, 0, 0.9)',
+        background: T.isLight ? '#FFFFFF' : T.surfaceModal,
+        border: '2px solid #000000',
+        borderRadius: '32px', padding: '28px',
+        boxShadow: T.isLight ? '0 25px 60px -12px rgba(220, 110, 90, 0.35)' : '0 25px 50px -12px rgba(0, 0, 0, 0.95)',
         position: 'relative', maxHeight: '90vh', overflowY: 'auto',
         color: T.textPrimary
       }}>
@@ -221,24 +222,30 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
           onClick={onClose}
           style={{
             position: 'absolute', top: '18px', right: '18px',
-            background: 'transparent', border: 'none',
-            color: T.textMuted1, borderRadius: '50%',
-            width: '30px', height: '30px', cursor: 'pointer',
+            background: '#FFEFEA',
+            border: '1.5px solid #000000',
+            color: '#000000', borderRadius: '50%',
+            width: '32px', height: '32px', cursor: 'pointer',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            transition: 'color 0.15s'
+            transition: 'all 0.15s'
           }}
-          onMouseEnter={e => e.currentTarget.style.color = T.textPrimary}
-          onMouseLeave={e => e.currentTarget.style.color = T.textMuted1}
+          onMouseEnter={e => { e.currentTarget.style.transform = 'scale(1.1)'; }}
+          onMouseLeave={e => { e.currentTarget.style.transform = 'scale(1)'; }}
         >
-          <X size={18} />
+          <X size={16} />
         </button>
 
         {/* Header Logo */}
         <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-          <img src="/viam_logo.png" alt="VIAM" style={{ height: '52px', width: 'auto', marginBottom: '8px', objectFit: 'contain' }} />
-          <h2 style={{ fontSize: '18px', fontWeight: '800', color: T.textPrimary, margin: 0, letterSpacing: '-0.3px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-            <Heart size={18} color="#f43f5e" fill="#f43f5e" />
-            <span>{tab === 'signup' ? 'Enter The Sanctuary' : 'Welcome to The Sanctuary'}</span>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+            <img src="/viam_logo.png" alt="CYPR ViAM" style={{ height: '30px', width: 'auto', objectFit: 'contain' }} />
+            <span style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '-0.03em', color: T.isLight ? '#000000' : '#FFFFFF' }}>
+              CYPR ViAM
+            </span>
+          </div>
+          <h2 style={{ fontSize: '19px', fontWeight: '900', color: T.isLight ? '#000000' : T.textPrimary, margin: 0, letterSpacing: '-0.3px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+            <Heart size={18} color="#FFA18A" fill="#FFA18A" />
+            <span>{tab === 'signup' ? 'Enter The Sanctuary' : 'Welcome Back'}</span>
           </h2>
         </div>
 
@@ -246,9 +253,9 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
         {inviteRoom && (
           <div
             style={{
-              background: 'rgba(244, 63, 94, 0.12)',
-              border: '1.5px solid rgba(244, 63, 94, 0.35)',
-              borderRadius: '14px',
+              background: '#FFEFEA',
+              border: '2px solid #000000',
+              borderRadius: '16px',
               padding: '10px 14px',
               marginBottom: '16px',
               display: 'flex',
@@ -257,12 +264,12 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
               textAlign: 'left'
             }}
           >
-            <ShieldCheck size={20} color="#f43f5e" style={{ flexShrink: 0 }} />
+            <ShieldCheck size={20} color="#000000" style={{ flexShrink: 0 }} />
             <div>
-              <div style={{ fontSize: '12.5px', fontWeight: '800', color: '#f43f5e' }}>
+              <div style={{ fontSize: '12.5px', fontWeight: '800', color: '#000000' }}>
                 Private Sanctuary: {inviteRoom}
               </div>
-              <div style={{ fontSize: '11px', color: T.textMuted1, marginTop: '2px' }}>
+              <div style={{ fontSize: '11px', color: '#332220', marginTop: '2px', fontWeight: 600 }}>
                 Sign up or log in to unlock and enter this lounge.
               </div>
             </div>
@@ -272,20 +279,20 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
         {/* Tab Switcher */}
         <div style={{
           display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px',
-          background: T.surface1, border: `1px solid ${T.border}`,
-          padding: '4px', borderRadius: '12px', marginBottom: '20px'
+          background: '#FFEFEA', border: '2px solid #000000',
+          padding: '4px', borderRadius: '48px', marginBottom: '20px'
         }}>
           <button
             type="button"
             onClick={() => { setTab('signup'); setError(''); setSuccessMsg(''); }}
             style={{
-              height: '38px', borderRadius: '9px', border: 'none',
-              background: tab === 'signup' ? 'linear-gradient(135deg, #f43f5e, #be123c)' : 'transparent',
-              color: tab === 'signup' ? '#ffffff' : T.textMuted1,
-              fontWeight: '700', fontSize: '13px', cursor: 'pointer',
+              height: '38px', borderRadius: '48px', border: tab === 'signup' ? '1.5px solid #000000' : 'none',
+              background: tab === 'signup' ? '#000000' : 'transparent',
+              color: tab === 'signup' ? '#ffffff' : '#000000',
+              fontWeight: '800', fontSize: '13px', cursor: 'pointer',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-              boxShadow: tab === 'signup' ? '0 0 14px rgba(244,63,94,0.35)' : 'none',
-              transition: 'all 0.15s'
+              boxShadow: tab === 'signup' ? '0 4px 12px rgba(0, 0, 0, 0.2)' : 'none',
+              transition: 'all 0.2s ease'
             }}
           >
             <UserPlus size={14} />
@@ -295,13 +302,13 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
             type="button"
             onClick={() => { setTab('login'); setError(''); setSuccessMsg(''); }}
             style={{
-              height: '38px', borderRadius: '9px', border: 'none',
-              background: tab === 'login' ? 'linear-gradient(135deg, #f43f5e, #be123c)' : 'transparent',
-              color: tab === 'login' ? '#ffffff' : T.textMuted1,
-              fontWeight: '700', fontSize: '13px', cursor: 'pointer',
+              height: '38px', borderRadius: '48px', border: tab === 'login' ? '1.5px solid #000000' : 'none',
+              background: tab === 'login' ? '#000000' : 'transparent',
+              color: tab === 'login' ? '#ffffff' : '#000000',
+              fontWeight: '800', fontSize: '13px', cursor: 'pointer',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-              boxShadow: tab === 'login' ? '0 0 14px rgba(244,63,94,0.35)' : 'none',
-              transition: 'all 0.15s'
+              boxShadow: tab === 'login' ? '0 4px 12px rgba(0, 0, 0, 0.2)' : 'none',
+              transition: 'all 0.2s ease'
             }}
           >
             <LogIn size={14} />
@@ -562,9 +569,9 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
                     type="text"
                     style={{
                       flex: 1, height: '38px', background: T.inputBg,
-                      border: `1px solid ${T.border}`, borderRadius: '8px',
-                      textTransform: 'uppercase', letterSpacing: '4px', fontWeight: '700',
-                      fontSize: '15px', textAlign: 'center', color: '#ff5500', outline: 'none'
+                      border: '1.5px solid #000000', borderRadius: '10px',
+                      textTransform: 'uppercase', letterSpacing: '4px', fontWeight: '800',
+                      fontSize: '15px', textAlign: 'center', color: '#000000', outline: 'none'
                     }}
                     placeholder="123456"
                     value={otpCode}
@@ -577,9 +584,10 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
                     onClick={handleVerifyOtp}
                     disabled={loading || otpVerified}
                     style={{
-                      height: '38px', background: otpVerified ? '#22c55e' : '#ff5500',
-                      border: 'none', color: '#fff', borderRadius: '8px',
-                      padding: '0 14px', fontSize: '12px', fontWeight: '600', cursor: 'pointer'
+                      height: '38px', background: otpVerified ? '#10B981' : '#000000',
+                      border: '1.5px solid #000000', color: '#fff', borderRadius: '48px',
+                      padding: '0 16px', fontSize: '12px', fontWeight: '800', cursor: 'pointer',
+                      boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)'
                     }}
                   >
                     {otpVerified ? 'Verified ✓' : 'Verify'}
@@ -590,7 +598,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
 
             {/* Password */}
             <div>
-              <label style={{ display: 'block', fontSize: '11px', fontWeight: '600', color: T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>
+              <label style={{ display: 'block', fontSize: '11px', fontWeight: '700', color: T.isLight ? '#000000' : T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>
                 Password *
               </label>
               <div style={{ position: 'relative' }}>
@@ -598,9 +606,9 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
                   type="password"
                   style={{
                     width: '100%', height: '42px', background: T.inputBg,
-                    border: `1px solid ${T.border}`, borderRadius: '10px',
+                    border: '1.5px solid #000000', borderRadius: '12px',
                     paddingLeft: '38px', paddingRight: '14px', fontSize: '14px',
-                    color: T.textPrimary, outline: 'none'
+                    color: T.textPrimary, outline: 'none', fontWeight: '600'
                   }}
                   placeholder="••••••••"
                   value={password}
@@ -608,7 +616,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
                   minLength={6}
                   required
                 />
-                <Lock size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: T.textMuted2 }} />
+                <Lock size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#000000' }} />
               </div>
             </div>
 
@@ -616,20 +624,18 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
             <button
               type="submit"
               disabled={loading}
+              className="pof-btn-pill-primary"
               style={{
-                width: '100%', height: '44px', borderRadius: '10px',
-                fontSize: '14px', fontWeight: '700', color: '#fff',
-                background: 'linear-gradient(135deg, #f43f5e 0%, #be123c 100%)',
-                border: 'none', cursor: 'pointer',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                marginTop: '6px', transition: 'opacity 0.2s',
-                boxShadow: '0 4px 18px rgba(244, 63, 94, 0.4)'
+                width: '100%', height: '48px', borderRadius: '48px',
+                fontSize: '15px', fontWeight: '800', color: '#FFFFFF',
+                background: '#000000',
+                border: '2px solid #000000', cursor: loading ? 'not-allowed' : 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
+                marginTop: '10px', boxShadow: '0 8px 24px rgba(0, 0, 0, 0.25)', transition: 'all 0.25s ease'
               }}
-              onMouseEnter={e => e.currentTarget.style.opacity = '0.9'}
-              onMouseLeave={e => e.currentTarget.style.opacity = '1'}
             >
               <span>{loading ? 'Creating Account...' : 'Complete Sign Up'}</span>
-              <ArrowRight size={15} />
+              <ArrowRight size={16} />
             </button>
           </form>
         )}
@@ -638,7 +644,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
         {tab === 'login' && (
           <form onSubmit={handleLoginSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <div>
-              <label style={{ display: 'block', fontSize: '11px', fontWeight: '600', color: T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>
+              <label style={{ display: 'block', fontSize: '11px', fontWeight: '700', color: T.isLight ? '#000000' : T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>
                 Email Address
               </label>
               <div style={{ position: 'relative' }}>
@@ -646,21 +652,21 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
                   type="email"
                   style={{
                     width: '100%', height: '42px', background: T.inputBg,
-                    border: `1px solid ${T.border}`, borderRadius: '10px',
+                    border: '1.5px solid #000000', borderRadius: '12px',
                     paddingLeft: '38px', paddingRight: '14px', fontSize: '14px',
-                    color: T.textPrimary, outline: 'none'
+                    color: T.textPrimary, outline: 'none', fontWeight: '600'
                   }}
                   placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
                 />
-                <Mail size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: T.textMuted2 }} />
+                <Mail size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#000000' }} />
               </div>
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '11px', fontWeight: '600', color: T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>
+              <label style={{ display: 'block', fontSize: '11px', fontWeight: '700', color: T.isLight ? '#000000' : T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>
                 Password
               </label>
               <div style={{ position: 'relative' }}>
@@ -668,36 +674,34 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
                   type="password"
                   style={{
                     width: '100%', height: '42px', background: T.inputBg,
-                    border: `1px solid ${T.border}`, borderRadius: '10px',
+                    border: '1.5px solid #000000', borderRadius: '12px',
                     paddingLeft: '38px', paddingRight: '14px', fontSize: '14px',
-                    color: T.textPrimary, outline: 'none'
+                    color: T.textPrimary, outline: 'none', fontWeight: '600'
                   }}
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
                 />
-                <Lock size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: T.textMuted2 }} />
+                <Lock size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#000000' }} />
               </div>
             </div>
 
             <button
               type="submit"
               disabled={loading}
+              className="pof-btn-pill-primary"
               style={{
-                width: '100%', height: '44px', borderRadius: '10px',
-                fontSize: '14px', fontWeight: '700', color: '#fff',
-                background: 'linear-gradient(135deg, #f43f5e 0%, #be123c 100%)',
-                border: 'none', cursor: 'pointer',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                marginTop: '6px', transition: 'opacity 0.2s',
-                boxShadow: '0 4px 18px rgba(244, 63, 94, 0.4)'
+                width: '100%', height: '48px', borderRadius: '48px',
+                fontSize: '15px', fontWeight: '800', color: '#FFFFFF',
+                background: '#000000',
+                border: '2px solid #000000', cursor: loading ? 'not-allowed' : 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
+                marginTop: '10px', boxShadow: '0 8px 24px rgba(0, 0, 0, 0.25)', transition: 'all 0.25s ease'
               }}
-              onMouseEnter={e => e.currentTarget.style.opacity = '0.9'}
-              onMouseLeave={e => e.currentTarget.style.opacity = '1'}
             >
               <span>{loading ? 'Authenticating...' : 'Sign In'}</span>
-              <ArrowRight size={15} />
+              <ArrowRight size={16} />
             </button>
           </form>
         )}

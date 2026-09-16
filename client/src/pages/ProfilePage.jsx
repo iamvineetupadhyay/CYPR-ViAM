@@ -195,10 +195,40 @@ export default function ProfilePage({ userAccount, onBack, onRejoinRoom, onPlayS
       <header style={{ height: "64px", background: T.headerBg, borderBottom: `1px solid ${T.border2}`, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 32px", position: "sticky", top: 0, zIndex: 50, backdropFilter: "blur(16px)", transition: "background 0.4s ease, border-color 0.35s ease" }}>
 
         <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-          <button onClick={onBack} style={{ background: T.pillBg, border: `1px solid ${T.pillBorder}`, color: T.textPrimary, borderRadius: "8px", padding: "6px 14px", fontSize: "12px", fontWeight: "600", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", transition: "all 0.15s" }} onMouseEnter={e => e.currentTarget.style.background = T.isLight ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.08)"} onMouseLeave={e => e.currentTarget.style.background = T.pillBg}>
+          <button
+            onClick={onBack}
+            style={{
+              background: T.isLight ? "#FFFFFF" : T.pillBg,
+              border: T.isLight ? "1.5px solid #000000" : `1px solid ${T.pillBorder}`,
+              color: T.isLight ? "#000000" : T.textPrimary,
+              borderRadius: "48px",
+              padding: "7px 16px",
+              fontSize: "12.5px",
+              fontWeight: "700",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              gap: "6px",
+              transition: "all 0.2s ease"
+            }}
+            onMouseEnter={e => {
+              e.currentTarget.style.transform = "translateY(-1px)";
+              e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,0,0,0.12)";
+            }}
+            onMouseLeave={e => {
+              e.currentTarget.style.transform = "translateY(0)";
+              e.currentTarget.style.boxShadow = "none";
+            }}
+          >
             <ArrowLeft size={14} /><span>Back to Lounge</span>
           </button>
-          <img src="/viam_logo.png" alt="CYPR ViAM" style={{ height: "48px", objectFit: "contain" }} />
+
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <img src="/viam_logo.png" alt="CYPR ViAM" style={{ height: "30px", objectFit: "contain" }} />
+            <span style={{ fontSize: "19px", fontWeight: 800, letterSpacing: "-0.03em", color: T.isLight ? "#000000" : "#FFFFFF" }}>
+              CYPR ViAM
+            </span>
+          </div>
         </div>
         {saveMsg && <div style={{ fontSize: "12px", fontWeight: "600", padding: "6px 14px", borderRadius: "8px", background: saveMsg.includes("saved") || saveMsg.includes("Profile") ? "rgba(34,197,94,0.15)" : "rgba(239,68,68,0.15)", color: saveMsg.includes("saved") || saveMsg.includes("Profile") ? "#22c55e" : "#ef4444", border: "1px solid rgba(34,197,94,0.3)" }}>{saveMsg}</div>}
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
