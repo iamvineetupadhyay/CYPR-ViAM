@@ -70,6 +70,14 @@ export default function ChatPage({
     }
   }, [activeChat]);
 
+  // Toggle body class for mobile dock hiding when chatting
+  useEffect(() => {
+    document.body.classList.toggle('mobile-chat-open', showMobileChat);
+    return () => {
+      document.body.classList.remove('mobile-chat-open');
+    };
+  }, [showMobileChat]);
+
   // Socket listeners for Messages, Reactions, Typing, and Calls
   useEffect(() => {
     if (!socket) return;
@@ -319,7 +327,7 @@ export default function ChatPage({
   );
 
   return (
-    <div style={{ display: 'flex', height: '100vh', overflow: 'hidden', background: T.chatBg, color: T.textPrimary, fontFamily: "Plus Jakarta Sans, Inter, sans-serif", transition: 'background 0.4s ease, color 0.35s ease' }}>
+    <div style={{ display: 'flex', height: '100dvh', minHeight: '100vh', width: '100vw', maxWidth: '100%', overflow: 'hidden', background: T.chatBg, color: T.textPrimary, fontFamily: "Plus Jakarta Sans, Inter, sans-serif", transition: 'background 0.4s ease, color 0.35s ease' }}>
 
       {/* Floating emojis */}
       {floatingEmojis.map(item => (
@@ -727,89 +735,107 @@ export default function ChatPage({
 
         {/* WHATSAPP TOP HEADER BAR */}
         <div style={{
-          height: 60, display: 'flex', alignItems: 'center',
-          justifyContent: 'space-between', padding: '0 16px',
-          background: T.chatHeaderBg, borderBottom: `1px solid ${T.border2}`,
-          flexShrink: 0, transition: 'background 0.35s ease, border-color 0.3s ease'
+          height: 64, display: 'flex', alignItems: 'center',
+          justifyContent: 'space-between', padding: '0 clamp(10px, 2.5vw, 16px)',
+          background: T.chatHeaderBg, borderBottom: T.isLight ? '1.5px solid #000000' : `1px solid ${T.border2}`,
+          flexShrink: 0, backdropFilter: 'blur(16px)',
+          position: 'sticky', top: 0, zIndex: 40,
+          transition: 'background 0.35s ease, border-color 0.3s ease'
         }}>
           {/* Header Left: Current Thread Info with Mobile Back Button & Avatar */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1, marginRight: '8px' }}>
             <button
               type="button"
               onClick={() => setShowMobileChat(false)}
               className="mobile-back-btn"
               style={{
-                background: 'transparent',
-                border: 'none',
-                color: '#ff5500',
+                background: T.isLight ? '#FFFFFF' : T.pillBg,
+                border: T.isLight ? '1.5px solid #000000' : `1px solid ${T.pillBorder}`,
+                color: T.isLight ? '#000000' : T.textPrimary,
+                borderRadius: '48px',
+                width: '36px', height: '36px',
                 display: 'none',
-                alignItems: 'center',
-                cursor: 'pointer',
-                padding: '4px',
-                marginRight: '2px'
+                alignItems: 'center', justifyContent: 'center',
+                cursor: 'pointer', flexShrink: 0,
+                boxShadow: T.isLight ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                padding: 0
               }}
               title="Back to Lounge Members"
             >
-              <ArrowLeft size={20} />
+              <ArrowLeft size={16} />
             </button>
             {activeChat.type === 'group' ? (
               <div style={{
                 width: 38, height: 38, borderRadius: '10px',
                 background: T.isLight ? 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)' : 'linear-gradient(135deg, rgba(255,85,0,0.15), rgba(234,88,12,0.08))',
-                border: T.isLight ? '1px solid rgba(255, 85, 0, 0.25)' : '1px solid rgba(255, 85, 0, 0.35)',
+                border: T.isLight ? '1.5px solid #000000' : '1px solid rgba(255, 85, 0, 0.35)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 color: '#ff5500', flexShrink: 0,
-                boxShadow: T.isLight ? '0 2px 8px rgba(255, 85, 0, 0.1)' : '0 2px 8px rgba(0,0,0,0.4)'
+                boxShadow: T.isLight ? '0 1px 4px rgba(0,0,0,0.06)' : '0 2px 8px rgba(0,0,0,0.4)'
               }}>
                 <Film size={18} />
               </div>
             ) : activeChat.id === 'viam-ai-bot' ? (
               <div style={{
-                width: 40, height: 40, borderRadius: '50%',
+                width: 38, height: 38, borderRadius: '50%',
                 background: 'linear-gradient(135deg, #a855f7, #6b21a8)',
+                border: T.isLight ? '1.5px solid #000000' : 'none',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 color: '#fff', flexShrink: 0, boxShadow: '0 2px 8px rgba(168,85,247,0.3)'
               }}>
-                <Bot size={20} />
+                <Bot size={18} />
               </div>
             ) : (
               <div style={{ position: 'relative', flexShrink: 0 }}>
                 <img
                   src={activeChat.user?.avatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80"}
                   alt={activeChat.name}
-                  style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover', border: `1px solid ${T.border2}` }}
+                  style={{ width: '38px', height: '38px', borderRadius: '50%', objectFit: 'cover', border: T.isLight ? '1.5px solid #000000' : `1px solid ${T.border2}` }}
                 />
                 <span style={{
                   position: 'absolute', bottom: 0, right: 0,
                   width: 10, height: 10, borderRadius: '50%',
-                  background: '#22c55e', border: `2px solid ${T.isLight ? '#f0ebe0' : '#161722'}`
+                  background: '#22c55e', border: `2px solid ${T.isLight ? '#ffffff' : '#161722'}`
                 }} />
               </div>
             )}
 
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '15px', fontWeight: '700', color: T.textPrimary }}>
+            <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                <span style={{
+                  fontSize: '14.5px', fontWeight: '800', color: T.textPrimary,
+                  letterSpacing: '-0.02em',
+                  whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'
+                }}>
                   {activeChat.name}
                 </span>
                 {activeChat.id === 'viam-ai-bot' ? (
                   <span style={{
-                    fontSize: '9.5px', fontWeight: '800', background: 'rgba(168,85,247,0.2)',
-                    color: '#c084fc', padding: '1px 6px', borderRadius: '4px', textTransform: 'uppercase'
+                    fontSize: '9px', fontWeight: '800', background: 'rgba(168,85,247,0.18)',
+                    color: '#9333ea', padding: '1px 6px', borderRadius: '6px', textTransform: 'uppercase',
+                    flexShrink: 0
                   }}>
                     Groq 70B
                   </span>
                 ) : activeChat.type === 'direct' ? (
                   <span style={{
-                    fontSize: '9.5px', fontWeight: '700', background: 'rgba(34,197,94,0.15)',
-                    color: '#22c55e', padding: '1px 6px', borderRadius: '4px'
+                    fontSize: '9.5px', fontWeight: '700',
+                    background: T.isLight ? 'rgba(34,197,94,0.12)' : 'rgba(34,197,94,0.2)',
+                    color: T.isLight ? '#15803d' : '#22c55e',
+                    border: T.isLight ? '1px solid rgba(34,197,94,0.3)' : '1px solid rgba(34,197,94,0.25)',
+                    padding: '1px 6px', borderRadius: '6px', flexShrink: 0
                   }}>
                     1-on-1
                   </span>
                 ) : null}
               </div>
 
-              <div style={{ fontSize: '11px', color: activeChat.id === 'viam-ai-bot' ? '#c084fc' : T.chatSubtext, fontWeight: '500' }}>
+              <div style={{
+                fontSize: '11px',
+                color: activeChat.id === 'viam-ai-bot' ? '#9333ea' : T.chatSubtext,
+                fontWeight: '600',
+                whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'
+              }}>
                 {currentTypingStatus ? `${currentTypingStatus} is typing...` : (
                   activeChat.id === 'viam-ai-bot'
                     ? 'AI Assistant'
@@ -823,19 +849,20 @@ export default function ChatPage({
 
           {/* Header Right: Voice Call, Video Call, and Desktop Navigation */}
           {/* Header Right: Sleek Action Control Center */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
 
             {/* 1. Voice Call Button */}
             <button
               onClick={() => startCall(false)}
               title={activeChat.type === 'direct' ? `Voice Call with ${activeChat.name}` : "Room Voice Call"}
               style={{
-                width: '36px', height: '36px', borderRadius: '10px',
-                background: T.isLight ? '#f5f2eb' : 'rgba(255, 255, 255, 0.06)',
-                border: T.isLight ? '1px solid rgba(0, 0, 0, 0.08)' : '1px solid rgba(255, 255, 255, 0.1)',
+                width: '36px', height: '36px', borderRadius: '48px',
+                background: T.isLight ? '#FFFFFF' : 'rgba(255, 255, 255, 0.06)',
+                border: T.isLight ? '1.5px solid #000000' : '1px solid rgba(255, 255, 255, 0.1)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 cursor: 'pointer',
                 color: T.isLight ? '#166534' : '#22c55e',
+                boxShadow: T.isLight ? '0 1px 3px rgba(0,0,0,0.06)' : 'none',
                 transition: 'all 0.18s ease'
               }}
               onMouseEnter={e => {
@@ -843,11 +870,11 @@ export default function ChatPage({
                 e.currentTarget.style.borderColor = 'rgba(34, 197, 94, 0.35)';
               }}
               onMouseLeave={e => {
-                e.currentTarget.style.background = T.isLight ? '#f5f2eb' : 'rgba(255, 255, 255, 0.06)';
-                e.currentTarget.style.borderColor = T.isLight ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.1)';
+                e.currentTarget.style.background = T.isLight ? '#FFFFFF' : 'rgba(255, 255, 255, 0.06)';
+                e.currentTarget.style.borderColor = T.isLight ? '1.5px solid #000000' : '1px solid rgba(255, 255, 255, 0.1)';
               }}
             >
-              <Phone size={16} />
+              <Phone size={15} />
             </button>
 
             {/* 2. Video Call Button */}
@@ -855,12 +882,13 @@ export default function ChatPage({
               onClick={() => startCall(true)}
               title={activeChat.type === 'direct' ? `Video Call with ${activeChat.name}` : "Room Video Call"}
               style={{
-                width: '36px', height: '36px', borderRadius: '10px',
-                background: T.isLight ? '#f5f2eb' : 'rgba(255, 255, 255, 0.06)',
-                border: T.isLight ? '1px solid rgba(0, 0, 0, 0.08)' : '1px solid rgba(255, 255, 255, 0.1)',
+                width: '36px', height: '36px', borderRadius: '48px',
+                background: T.isLight ? '#FFFFFF' : 'rgba(255, 255, 255, 0.06)',
+                border: T.isLight ? '1.5px solid #000000' : '1px solid rgba(255, 255, 255, 0.1)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 cursor: 'pointer',
                 color: T.isLight ? '#c2410c' : '#ff7733',
+                boxShadow: T.isLight ? '0 1px 3px rgba(0,0,0,0.06)' : 'none',
                 transition: 'all 0.18s ease'
               }}
               onMouseEnter={e => {
@@ -868,24 +896,26 @@ export default function ChatPage({
                 e.currentTarget.style.borderColor = 'rgba(255, 85, 0, 0.35)';
               }}
               onMouseLeave={e => {
-                e.currentTarget.style.background = T.isLight ? '#f5f2eb' : 'rgba(255, 255, 255, 0.06)';
-                e.currentTarget.style.borderColor = T.isLight ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.1)';
+                e.currentTarget.style.background = T.isLight ? '#FFFFFF' : 'rgba(255, 255, 255, 0.06)';
+                e.currentTarget.style.borderColor = T.isLight ? '1.5px solid #000000' : '1px solid rgba(255, 255, 255, 0.1)';
               }}
             >
-              <Video size={16} />
+              <Video size={15} />
             </button>
 
-            {/* 3. Cinema Theater Icon Button */}
+            {/* 3. Cinema Theater Icon Button (Desktop only; on mobile it is in bottom dock) */}
             <button
               onClick={onOpenCinema}
+              className="desktop-only-nav"
               title="Watch & Choose Movies Together (4K Cinema)"
               style={{
-                width: '36px', height: '36px', borderRadius: '10px',
-                background: T.isLight ? '#f5f2eb' : 'rgba(255, 255, 255, 0.06)',
-                border: T.isLight ? '1px solid rgba(0, 0, 0, 0.08)' : '1px solid rgba(255, 255, 255, 0.1)',
+                width: '36px', height: '36px', borderRadius: '48px',
+                background: T.isLight ? '#FFFFFF' : 'rgba(255, 255, 255, 0.06)',
+                border: T.isLight ? '1.5px solid #000000' : '1px solid rgba(255, 255, 255, 0.1)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 cursor: 'pointer',
                 color: T.isLight ? '#9a3412' : '#ea580c',
+                boxShadow: T.isLight ? '0 1px 3px rgba(0,0,0,0.06)' : 'none',
                 transition: 'all 0.18s ease'
               }}
               onMouseEnter={e => {
@@ -893,24 +923,26 @@ export default function ChatPage({
                 e.currentTarget.style.borderColor = 'rgba(234, 88, 12, 0.35)';
               }}
               onMouseLeave={e => {
-                e.currentTarget.style.background = T.isLight ? '#f5f2eb' : 'rgba(255, 255, 255, 0.06)';
-                e.currentTarget.style.borderColor = T.isLight ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.1)';
+                e.currentTarget.style.background = T.isLight ? '#FFFFFF' : 'rgba(255, 255, 255, 0.06)';
+                e.currentTarget.style.borderColor = T.isLight ? '1.5px solid #000000' : '1px solid rgba(255, 255, 255, 0.1)';
               }}
             >
-              <Film size={16} />
+              <Film size={15} />
             </button>
 
-            {/* 4. ViAM AI Companion Icon Button */}
+            {/* 4. ViAM AI Companion Icon Button (Desktop only; on mobile it is in bottom dock) */}
             <button
               onClick={onOpenAI}
+              className="desktop-only-nav"
               title="Open ViAM AI Companion"
               style={{
-                width: '36px', height: '36px', borderRadius: '10px',
-                background: T.isLight ? '#f5f2eb' : 'rgba(255, 255, 255, 0.06)',
-                border: T.isLight ? '1px solid rgba(0, 0, 0, 0.08)' : '1px solid rgba(255, 255, 255, 0.1)',
+                width: '36px', height: '36px', borderRadius: '48px',
+                background: T.isLight ? '#FFFFFF' : 'rgba(255, 255, 255, 0.06)',
+                border: T.isLight ? '1.5px solid #000000' : '1px solid rgba(255, 255, 255, 0.1)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 cursor: 'pointer',
                 color: T.isLight ? '#7e22ce' : '#c084fc',
+                boxShadow: T.isLight ? '0 1px 3px rgba(0,0,0,0.06)' : 'none',
                 transition: 'all 0.18s ease'
               }}
               onMouseEnter={e => {
@@ -918,11 +950,11 @@ export default function ChatPage({
                 e.currentTarget.style.borderColor = 'rgba(168, 85, 247, 0.35)';
               }}
               onMouseLeave={e => {
-                e.currentTarget.style.background = T.isLight ? '#f5f2eb' : 'rgba(255, 255, 255, 0.06)';
-                e.currentTarget.style.borderColor = T.isLight ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.1)';
+                e.currentTarget.style.background = T.isLight ? '#FFFFFF' : 'rgba(255, 255, 255, 0.06)';
+                e.currentTarget.style.borderColor = T.isLight ? '1.5px solid #000000' : '1px solid rgba(255, 255, 255, 0.1)';
               }}
             >
-              <Sparkles size={16} />
+              <Sparkles size={15} />
             </button>
 
             {/* 5. Voice Assistant */}

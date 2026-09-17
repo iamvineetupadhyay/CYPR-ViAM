@@ -9,6 +9,7 @@ const helmet = require('helmet');
 const authRoutes = require('./routes/authRoutes');
 const searchRoutes = require('./routes/searchRoutes');
 const aiRoutes = require('./routes/aiRoutes');
+const streamRoutes = require('./routes/streamRoutes');
 const { generalApiLimiter } = require('./middleware/rateLimiter');
 const { socketAuthMiddleware } = require('./middleware/socketAuth');
 
@@ -34,12 +35,16 @@ app.use(cors());
 app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 
-// General Rate Limiter for all API routes
+// High-Performance Video Chunk Streaming (Exempt from general 200 req/min rate limit)
+app.use('/api/stream', streamRoutes);
+
+// General Rate Limiter for standard API routes
 app.use('/api/', generalApiLimiter);
 
 // REST API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/search', searchRoutes);
+app.use('/api/hdhub4u', searchRoutes);
 app.use('/api/ai', aiRoutes);
 
 // Health check endpoint

@@ -304,7 +304,7 @@ export default function ConnectPage({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            padding: '0 32px'
+            padding: '0 clamp(14px, 3vw, 32px)'
           }}
         >
           {/* Minimalist Wordmark */}
@@ -333,7 +333,7 @@ export default function ConnectPage({
               alignItems: 'center',
               gap: '8px'
             }}
-            className="hidden-on-mobile"
+            className="desktop-only-nav"
           >
             <a href="#features" className="pof-nav-link">Features</a>
             <a href="#how-it-works" className="pof-nav-link">How It Works</a>
@@ -505,7 +505,7 @@ export default function ConnectPage({
               <Flame size={19} /> Start Watching Free
             </button>
 
-            <div style={{ width: '1.5px', height: '32px', background: 'rgba(0, 0, 0, 0.2)', margin: '0 4px' }} className="hidden-on-mobile" />
+            <div style={{ width: '1.5px', height: '32px', background: 'rgba(0, 0, 0, 0.2)', margin: '0 4px' }} className="desktop-only-nav" />
 
             {/* Quick Room Code Input */}
             <form onSubmit={handleQuickJoin} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -554,19 +554,19 @@ export default function ConnectPage({
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
               <Zap size={15} color={L ? '#000000' : '#FFA18A'} /> 0ms Playback Lock
             </span>
-            <span>•</span>
+            <span className="desktop-bullet">•</span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
               <ShieldCheck size={15} color={L ? '#000000' : '#FFA18A'} /> 256-Bit E2EE P2P
             </span>
-            <span>•</span>
+            <span className="desktop-bullet">•</span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
               <Video size={15} color={L ? '#000000' : '#FFA18A'} /> 4K WebRTC Video
             </span>
-            <span>•</span>
+            <span className="desktop-bullet">•</span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
               <Clock size={15} color={L ? '#000000' : '#FFA18A'} /> 2-Hour Auto-Purge
             </span>
-            <span>•</span>
+            <span className="desktop-bullet">•</span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
               <Heart size={15} color="#FFA18A" fill="#FFA18A" /> 100% Free Forever
             </span>
@@ -1261,18 +1261,11 @@ export default function ConnectPage({
             </p>
           </div>
 
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-              gap: '24px'
-            }}
-          >
+          <div className="pof-bento-grid">
             {/* Bento 1: Microsecond Sync Engine (Wide) */}
             <div
-              className="pof-card"
+              className="pof-card pof-bento-card-wide"
               style={{
-                gridColumn: 'span 2',
                 padding: '36px',
                 display: 'flex',
                 flexDirection: 'column',
@@ -1794,6 +1787,7 @@ export default function ConnectPage({
       {/* Floating Corner Fast-Action Button */}
       <div
         onClick={openCreateRoom}
+        className="desktop-only-nav"
         style={{
           position: 'fixed',
           bottom: '28px',

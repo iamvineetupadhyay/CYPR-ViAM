@@ -1,5 +1,6 @@
 const { RoomStore } = require('../services/roomStore');
 const { createSocketRateLimiter } = require('../middleware/rateLimiter');
+const StreamManager = require('../services/streamManager');
 
 // Rate limiter to prevent media flood attacks (e.g. seek / play / pause spamming)
 const mediaControlLimiter = createSocketRateLimiter(6, 1000); // max 6 actions per second
@@ -19,12 +20,21 @@ function registerMediaHandlers(io, socket, state) {
 
     if (!mediaControlLimiter(socket.id)) return;
 
+    // Clean up old local stream if replaced by another stream or an online movie
+    const isLocal = Boolean(newMedia?.isLocalSharedStream || newMedia?.localBlobUrl);
+    if (room.mediaState?.streamId && (!isLocal || room.mediaState.streamId !== newMedia?.streamId)) {
+      StreamManager.cleanStream(room.mediaState.streamId);
+    }
+
     room.mediaState = {
-      ...room.mediaState,
       ...newMedia,
+      localBlobUrl: isLocal ? newMedia.localBlobUrl : null,
+      isLocalSharedStream: isLocal,
+      streamId: isLocal ? (newMedia.streamId || null) : null,
       currentTime: 0,
       isPlaying: true,
       senderSocketId: socket.id,
+      syncMasterId: socket.id,
       updatedAt: Date.now()
     };
 
@@ -47,12 +57,14 @@ function registerMediaHandlers(io, socket, state) {
     const safeTime = sanitizeTime(timeVal);
     room.mediaState.isPlaying = true;
     room.mediaState.currentTime = safeTime;
+    room.mediaState.syncMasterId = socket.id;
     room.mediaState.updatedAt = Date.now();
 
     socket.to(state.currentRoom).emit('media-played', {
       currentTime: safeTime,
       senderId: socket.id,
-      senderName: state.currentUser?.name
+      senderName: state.currentUser?.name,
+      syncMasterId: socket.id
     });
   });
 
@@ -67,12 +79,14 @@ function registerMediaHandlers(io, socket, state) {
     const safeTime = sanitizeTime(timeVal);
     room.mediaState.isPlaying = false;
     room.mediaState.currentTime = safeTime;
+    room.mediaState.syncMasterId = socket.id;
     room.mediaState.updatedAt = Date.now();
 
     socket.to(state.currentRoom).emit('media-paused', {
       currentTime: safeTime,
       senderId: socket.id,
-      senderName: state.currentUser?.name
+      senderName: state.currentUser?.name,
+      syncMasterId: socket.id
     });
   });
 
@@ -86,20 +100,33 @@ function registerMediaHandlers(io, socket, state) {
     const timeVal = payload?.currentTime !== undefined ? payload.currentTime : payload;
     const safeTime = sanitizeTime(timeVal);
     room.mediaState.currentTime = safeTime;
+    room.mediaState.syncMasterId = socket.id;
     room.mediaState.updatedAt = Date.now();
 
     socket.to(state.currentRoom).emit('media-seeked', {
       currentTime: safeTime,
       senderId: socket.id,
-      senderName: state.currentUser?.name
+      senderName: state.currentUser?.name,
+      syncMasterId: socket.id
     });
   });
 
-  // Periodic drift synchronization heartbeat from playing peer
+  // Authoritative drift synchronization heartbeat
   socket.on('media-heartbeat', (payload) => {
     if (!state.currentRoom) return;
     const room = RoomStore.getRoom(state.currentRoom);
     if (!room || !room.users.has(socket.id)) return;
+
+    // Deduplicate: If another active member is the designated Sync Master, ignore heartbeats from non-masters
+    const currentMaster = room.mediaState.syncMasterId || room.mediaState.senderSocketId;
+    if (currentMaster && currentMaster !== socket.id) {
+      if (room.users.has(currentMaster)) {
+        // Master is still connected and active; ignore non-master heartbeat to prevent ping-pong fight
+        return;
+      }
+      // If previous master disconnected, elect current sender as new master
+      room.mediaState.syncMasterId = socket.id;
+    }
 
     const timeVal = payload?.currentTime !== undefined ? payload.currentTime : payload;
     const safeTime = sanitizeTime(timeVal);
@@ -112,7 +139,8 @@ function registerMediaHandlers(io, socket, state) {
     socket.to(state.currentRoom).emit('media-heartbeat', {
       currentTime: safeTime,
       isPlaying: room.mediaState.isPlaying,
-      senderId: socket.id
+      senderId: socket.id,
+      syncMasterId: room.mediaState.syncMasterId || socket.id
     });
   });
 

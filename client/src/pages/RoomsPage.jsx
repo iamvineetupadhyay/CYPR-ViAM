@@ -201,7 +201,7 @@ export default function RoomsPage({
 
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
             <img src="/viam_logo.png" alt="CYPR ViAM" style={{ height: "30px", objectFit: "contain" }} />
-            <span style={{ fontSize: "19px", fontWeight: 800, letterSpacing: "-0.03em", color: T.isLight ? "#000000" : "#FFFFFF" }}>
+            <span className="mobile-brand-title" style={{ fontSize: "19px", fontWeight: 800, letterSpacing: "-0.03em", color: T.isLight ? "#000000" : "#FFFFFF" }}>
               CYPR ViAM
             </span>
           </div>
@@ -277,19 +277,20 @@ export default function RoomsPage({
 
       {/* Main Container */}
       <main
+        className="page-mobile-padded"
         style={{
           flex: 1,
           maxWidth: "1280px",
           width: "100%",
           margin: "0 auto",
-          padding: "32px 32px 60px",
+          padding: "clamp(20px, 3vw, 32px) clamp(16px, 3vw, 32px) 60px",
           display: "flex",
           flexDirection: "column",
           gap: "28px"
         }}
       >
         {/* Top Metric Bar */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "14px" }}>
+        <div className="rooms-metrics-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: "14px" }}>
           {[
             { label: "Current Lounge", value: roomId || "None", icon: <Radio size={16} color="#ff5500" />, sub: roomId ? `${roomUsers.length} online` : "Not joined" },
             { label: "Active Lounges", value: allRooms.filter(r => r.status === 'active').length, icon: <Users size={16} color="#22c55e" />, sub: "Real-time active" },
@@ -299,29 +300,41 @@ export default function RoomsPage({
             <div
               key={i}
               style={{
-                background: T.profileCardBg,
-                border: `1px solid ${T.profileBorder}`,
+                background: T.isLight ? "#ffffff" : T.surfaceHero,
+                border: `1px solid ${T.border1}`,
                 borderRadius: "14px",
                 padding: "16px 20px",
-                boxShadow: T.isLight ? "0 2px 10px rgba(0,0,0,0.03)" : "none"
+                display: "flex",
+                alignItems: "center",
+                gap: "14px",
+                boxShadow: T.isLight ? "0 2px 10px rgba(0,0,0,0.03)" : "0 4px 20px rgba(0,0,0,0.4)"
               }}
             >
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "6px" }}>
-                <span style={{ fontSize: "11px", fontWeight: "700", color: T.textMuted2, textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                  {m.label}
-                </span>
+              <div style={{
+                width: "40px", height: "40px", borderRadius: "10px",
+                background: T.isLight ? "rgba(0,0,0,0.04)" : "rgba(255,255,255,0.05)",
+                display: "flex", alignItems: "center", justifyContent: "center"
+              }}>
                 {m.icon}
               </div>
-              <div style={{ fontSize: "20px", fontWeight: "800", color: T.textPrimary, fontFamily: m.label.includes("Lounge") ? "monospace" : "inherit" }}>
-                {m.value}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: "11px", color: T.textMuted2, textTransform: "uppercase", fontWeight: "700", letterSpacing: "0.5px" }}>
+                  {m.label}
+                </div>
+                <div style={{ fontSize: "18px", fontWeight: "800", color: T.textPrimary, margin: "2px 0", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: "monospace" }}>
+                  {m.value}
+                </div>
+                <div style={{ fontSize: "11px", color: T.textMuted1 }}>
+                  {m.sub}
+                </div>
               </div>
-              <div style={{ fontSize: "11px", color: T.textMuted1, marginTop: "4px" }}>{m.sub}</div>
             </div>
           ))}
         </div>
 
         {/* Inactivity & Data Lifetime Notice Banner */}
         <div
+          className="rooms-policy-banner"
           style={{
             background: T.isLight ? "rgba(255,85,0,0.06)" : "rgba(255,85,0,0.08)",
             border: "1px solid rgba(255,85,0,0.25)",
@@ -354,7 +367,8 @@ export default function RoomsPage({
                 cursor: "pointer",
                 display: "flex",
                 alignItems: "center",
-                gap: "6px"
+                gap: "6px",
+                flexShrink: 0
               }}
             >
               <Plus size={13} /> Create Lounge
@@ -363,7 +377,7 @@ export default function RoomsPage({
         </div>
 
         {/* Tab Navigation */}
-        <div style={{ display: "flex", gap: "8px", borderBottom: `1px solid ${T.borderDivider}`, paddingBottom: "12px" }}>
+        <div style={{ display: "flex", gap: "8px", borderBottom: `1px solid ${T.borderDivider}`, paddingBottom: "12px", overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
           {[
             { id: "current", label: `Active Lounge (${roomId || "None"})`, icon: <Video size={14} /> },
             { id: "active", label: `All Active Lounges (${allRooms.length})`, icon: <Users size={14} /> },
@@ -395,7 +409,7 @@ export default function RoomsPage({
 
         {/* TAB 1: CURRENT ACTIVE LOUNGE (MEMBERS MANAGEMENT & REAL-TIME ACTIVITY LOG) */}
         {activeTab === "current" && (
-          <div style={{ display: "grid", gridTemplateColumns: "1.1fr 1fr", gap: "24px" }}>
+          <div className="rooms-main-grid" style={{ display: "grid", gridTemplateColumns: "1.1fr 1fr", gap: "24px" }}>
             {/* Left: Live Members List & Host Kick Tools */}
             <div
               style={{

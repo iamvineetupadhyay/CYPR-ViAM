@@ -297,7 +297,56 @@ async function resolveHdhub4u(req, res) {
       }
     }
 
+    if (servers.length === 0 && imdbId) {
+      if (isSeries) {
+        servers.push({ name: '⚡ Server 1 (AutoEmbed TV)', url: `https://autoembed.co/tv/imdb/${imdbId}/${seasonNum}/${episodeNum}`, sourceType: 'embed', speed: 'Fast 1080p' });
+        servers.push({ name: '🔥 Server 2 (VidSrc.to TV)', url: `https://vidsrc.to/embed/tv/${imdbId}/${seasonNum}/${episodeNum}`, sourceType: 'embed', speed: 'Ultra 4K' });
+        servers.push({ name: '🌟 Server 3 (VidSrc.cc TV)', url: `https://vidsrc.cc/v2/embed/tv/${imdbId}/${seasonNum}/${episodeNum}`, sourceType: 'embed', speed: 'Full HD' });
+        servers.push({ name: '💎 Server 4 (VidLink TV)', url: `https://vidlink.pro/tv/${imdbId}/${seasonNum}/${episodeNum}`, sourceType: 'embed', speed: '4K Stream' });
+      } else {
+        servers.push({ name: '⚡ Server 1 (AutoEmbed CDN)', url: `https://autoembed.co/movie/imdb/${imdbId}`, sourceType: 'embed', speed: 'Fast 1080p' });
+        servers.push({ name: '🔥 Server 2 (VidSrc.to Pro)', url: `https://vidsrc.to/embed/movie/${imdbId}`, sourceType: 'embed', speed: 'Ultra 4K' });
+        servers.push({ name: '🌟 Server 3 (VidSrc.cc Multi)', url: `https://vidsrc.cc/v2/embed/movie/${imdbId}`, sourceType: 'embed', speed: 'Full HD' });
+        servers.push({ name: '💎 Server 4 (VidLink Pro)', url: `https://vidlink.pro/movie/${imdbId}`, sourceType: 'embed', speed: '4K Stream' });
+        servers.push({ name: '🚀 Server 5 (Embed.su HD)', url: `https://embed.su/embed/movie/${imdbId}`, sourceType: 'embed', speed: 'Ultra Fast' });
+        servers.push({ name: '🔮 Server 6 (SuperEmbed Direct)', url: `https://multiembed.mov/directstream.php?video_id=${imdbId}`, sourceType: 'embed', speed: 'Ultra HD' });
+      }
+    }
+
+    if (servers.length === 0) {
+      // Try TMDB lookup by title or URL slug
+      try {
+        const rawSlug = pageUrl.split('/').filter(Boolean).pop() || '';
+        const titleCandidate = searchTitle || rawSlug.replace(/-/g, ' ').replace(/\b(download|watch|online|free|full|movie|hindi|dubbed|480p|720p|1080p|2160p|4k|hdr|web dl|webrip|bluray|esub|hevc|all episodes|season \d+)\b/gi, '').trim();
+        if (titleCandidate && titleCandidate.length > 2) {
+          const tmdbRes = await fetch(`https://api.themoviedb.org/3/search/movie?query=${encodeURIComponent(titleCandidate)}&api_key=15d2ea6d0dc1d476efbca3eba2b9bbfb`, { signal: AbortSignal.timeout(3500) });
+          const tmdbData = await tmdbRes.json();
+          if (tmdbData.results && tmdbData.results.length > 0) {
+            const topM = tmdbData.results[0];
+            servers.push({ name: '⚡ Server 1 (AutoEmbed CDN)', url: `https://autoembed.co/movie/tmdb/${topM.id}`, sourceType: 'embed', speed: 'Fast 1080p' });
+            servers.push({ name: '🔥 Server 2 (VidSrc.to Pro)', url: `https://vidsrc.to/embed/movie/${topM.id}`, sourceType: 'embed', speed: 'Ultra 4K' });
+            servers.push({ name: '🌟 Server 3 (VidSrc.cc Multi)', url: `https://vidsrc.cc/v2/embed/movie/${topM.id}`, sourceType: 'embed', speed: 'Full HD' });
+            servers.push({ name: '💎 Server 4 (VidLink Pro)', url: `https://vidlink.pro/movie/${topM.id}`, sourceType: 'embed', speed: '4K Stream' });
+            servers.push({ name: '🚀 Server 5 (Embed.su HD)', url: `https://embed.su/embed/movie/${topM.id}`, sourceType: 'embed', speed: 'Ultra Fast' });
+          }
+        }
+      } catch (e) {
+        // Continue
+      }
+    }
+
+    if (servers.length === 0 && hdstreamUrl) {
+      servers.push({
+        name: '🌐 Direct Embed Stream',
+        url: hdstreamUrl,
+        sourceType: 'embed',
+        speed: 'Stream Player'
+      });
+    }
+
     const activeServer = servers[0];
+    const finalActiveUrl = activeServer?.url || hdstreamUrl || hubstreamUrl || null;
+    const finalSourceType = activeServer?.sourceType || (finalActiveUrl?.includes('.m3u8') ? 'hls' : 'embed');
 
     res.json({
       success: true,
@@ -306,10 +355,10 @@ async function resolveHdhub4u(req, res) {
       season: seasonNum,
       episode: episodeNum,
       totalEpisodes,
-      sourceType: 'direct',
+      sourceType: finalSourceType,
       subtitlesUrl: nativeExtraction.subUrl,
       servers,
-      activeUrl: activeServer?.url || hdstreamUrl || hubstreamUrl
+      activeUrl: finalActiveUrl
     });
   } catch (err) {
     console.error('[HDHub4u Resolve Error]', err);

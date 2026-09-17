@@ -74,7 +74,7 @@ export default function AiPage({
 
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => typeof window !== 'undefined' ? window.innerWidth > 768 : true);
   const [copiedId, setCopiedId] = useState(null);
   const [speakingId, setSpeakingId] = useState(null);
   const [isListening, setIsListening] = useState(false);
@@ -85,9 +85,11 @@ export default function AiPage({
   const textareaRef = useRef(null);
   const recognitionRef = useRef(null);
 
-  // Auto-scroll to bottom
+  // Auto-scroll to bottom only when messages or streaming are active
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if ((messages && messages.length > 0) || isLoading || streamingText) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
   }, [messages, isLoading, streamingText]);
 
   // Persist sessions to local storage
@@ -354,8 +356,10 @@ export default function AiPage({
   return (
     <div style={{
       display: 'flex',
-      height: '100vh',
+      height: '100dvh',
+      minHeight: '100vh',
       width: '100vw',
+      maxWidth: '100%',
       background: T.isLight ? T.pageBg : '#08090e',
       backgroundImage: T.isLight ? 'none' : `
         radial-gradient(circle at 10% 20%, rgba(168, 85, 247, 0.08) 0%, transparent 45%),
@@ -601,14 +605,17 @@ export default function AiPage({
         {/* Top Header Bar */}
         <header style={{
           height: 64,
-          padding: '0 24px',
+          padding: '0 16px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           background: T.headerBg,
           backdropFilter: 'blur(24px)',
           borderBottom: `1px solid ${T.headerBorder}`,
-          zIndex: 10,
+          zIndex: 50,
+          position: 'sticky',
+          top: 0,
+          flexShrink: 0,
           transition: 'background 0.35s ease, border-color 0.3s ease'
         }}>
           {/* Left: Website Logo on Left + Sidebar Toggle Button on Right */}
@@ -660,90 +667,92 @@ export default function AiPage({
 
           {/* Right Navigation & Profile */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <button
-              onClick={onOpenHome}
-              className="cinema-header-pill"
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: '50%',
-                background: T.pillBg,
-                border: `1px solid ${T.pillBorder}`,
-                color: T.pillText,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
-              title="Return to Home Hub"
-            >
-              <Home size={16} />
-            </button>
+            <div className="desktop-only-nav" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <button
+                onClick={onOpenHome}
+                className="cinema-header-pill"
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: '50%',
+                  background: T.pillBg,
+                  border: `1px solid ${T.pillBorder}`,
+                  color: T.pillText,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease'
+                }}
+                title="Return to Home Hub"
+              >
+                <Home size={16} />
+              </button>
 
-            <button
-              onClick={onOpenCinema}
-              className="cinema-header-pill"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                background: T.pillBg,
-                border: `1px solid ${T.pillBorder}`,
-                color: T.pillText,
-                padding: '6px 14px',
-                borderRadius: 20,
-                fontSize: 12,
-                fontWeight: 700,
-                cursor: 'pointer'
-              }}
-              onMouseEnter={e => {
-                e.currentTarget.style.background = 'rgba(255, 85, 0, 0.15)';
-                e.currentTarget.style.borderColor = 'rgba(255, 85, 0, 0.4)';
-                e.currentTarget.style.color = '#ff7733';
-              }}
-              onMouseLeave={e => {
-                e.currentTarget.style.background = T.pillBg;
-                e.currentTarget.style.borderColor = T.pillBorder;
-                e.currentTarget.style.color = T.pillText;
-              }}
-              title="Open 4K Cinema Theater"
-            >
-              <Film size={15} color="#ff7733" />
-              <span className="mobile-text-hidden">Cinema</span>
-            </button>
+              <button
+                onClick={onOpenCinema}
+                className="cinema-header-pill"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  background: T.pillBg,
+                  border: `1px solid ${T.pillBorder}`,
+                  color: T.pillText,
+                  padding: '6px 14px',
+                  borderRadius: 20,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+                onMouseEnter={e => {
+                  e.currentTarget.style.background = 'rgba(255, 85, 0, 0.15)';
+                  e.currentTarget.style.borderColor = 'rgba(255, 85, 0, 0.4)';
+                  e.currentTarget.style.color = '#ff7733';
+                }}
+                onMouseLeave={e => {
+                  e.currentTarget.style.background = T.pillBg;
+                  e.currentTarget.style.borderColor = T.pillBorder;
+                  e.currentTarget.style.color = T.pillText;
+                }}
+                title="Open 4K Cinema Theater"
+              >
+                <Film size={15} color="#ff7733" />
+                <span className="mobile-text-hidden">Cinema</span>
+              </button>
 
-            <button
-              onClick={onOpenChat}
-              className="cinema-header-pill"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                background: T.pillBg,
-                border: `1px solid ${T.pillBorder}`,
-                color: T.pillText,
-                padding: '6px 14px',
-                borderRadius: 20,
-                fontSize: 12,
-                fontWeight: 700,
-                cursor: 'pointer'
-              }}
-              onMouseEnter={e => {
-                e.currentTarget.style.background = 'rgba(34, 197, 94, 0.12)';
-                e.currentTarget.style.borderColor = 'rgba(34, 197, 94, 0.4)';
-                e.currentTarget.style.color = '#22c55e';
-              }}
-              onMouseLeave={e => {
-                e.currentTarget.style.background = T.pillBg;
-                e.currentTarget.style.borderColor = T.pillBorder;
-                e.currentTarget.style.color = T.pillText;
-              }}
-              title="Open Chatting Messenger"
-            >
-              <MessageSquare size={15} color="#22c55e" />
-              <span className="mobile-text-hidden">Chat</span>
-            </button>
+              <button
+                onClick={onOpenChat}
+                className="cinema-header-pill"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  background: T.pillBg,
+                  border: `1px solid ${T.pillBorder}`,
+                  color: T.pillText,
+                  padding: '6px 14px',
+                  borderRadius: 20,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+                onMouseEnter={e => {
+                  e.currentTarget.style.background = 'rgba(34, 197, 94, 0.12)';
+                  e.currentTarget.style.borderColor = 'rgba(34, 197, 94, 0.4)';
+                  e.currentTarget.style.color = '#22c55e';
+                }}
+                onMouseLeave={e => {
+                  e.currentTarget.style.background = T.pillBg;
+                  e.currentTarget.style.borderColor = T.pillBorder;
+                  e.currentTarget.style.color = T.pillText;
+                }}
+                title="Open Chatting Messenger"
+              >
+                <MessageSquare size={15} color="#22c55e" />
+                <span className="mobile-text-hidden">Chat</span>
+              </button>
+            </div>
 
             {/* Voice Assistant */}
             <VoiceAssistant onGlobalVoiceAction={onGlobalVoiceAction} theme={theme} />
@@ -761,7 +770,7 @@ export default function AiPage({
         </header>
 
         {/* Chat Scrollable Area */}
-        <div style={{
+        <div className="ai-messages-scroll-area" style={{
           flex: 1,
           overflowY: 'auto',
           padding: '24px 24px 140px',
@@ -781,19 +790,20 @@ export default function AiPage({
                 animation: 'fadeIn 0.3s ease'
               }}>
                 <div style={{
-                  fontSize: '44px',
+                  fontSize: 'clamp(26px, 5.5vw, 42px)',
                   fontWeight: 900,
                   fontFamily: 'Outfit, sans-serif',
                   lineHeight: 1.2,
                   marginBottom: 8,
                   background: 'linear-gradient(135deg, #a855f7 0%, #ec4899 40%, #38bdf8 100%)',
                   WebkitBackgroundClip: 'text',
-                  WebkitTextFillColor: 'transparent'
+                  WebkitTextFillColor: 'transparent',
+                  wordBreak: 'break-word'
                 }}>
                   Hello, {currentUser?.name || 'Cinephile'}
                 </div>
 
-                <div style={{ fontSize: '26px', fontWeight: 700, color: T.textMuted1, marginBottom: 36 }}>
+                <div style={{ fontSize: 'clamp(16px, 3.8vw, 24px)', fontWeight: 700, color: T.textMuted1, marginBottom: 28, lineHeight: 1.3 }}>
                   How can ViAM AI assist your Cinema experience today?
                 </div>
 
@@ -1106,7 +1116,7 @@ export default function AiPage({
         {/* ══════════════════════════════════════════════════════════════
             3. GEMINI FLOATING OMNIBAR INPUT CAPSULE
         ══════════════════════════════════════════════════════════════ */}
-        <div style={{
+        <div className="ai-omnibar-container" style={{
           position: 'absolute',
           bottom: 0,
           left: 0,
@@ -1201,7 +1211,7 @@ export default function AiPage({
             </button>
           </div>
 
-          <span style={{ fontSize: 11, color: T.textMuted3 }}>
+          <span className="ai-omnibar-disclaimer" style={{ fontSize: 11, color: T.textMuted3 }}>
             ViAM AI Cinema Genie • Powered by Groq Llama 3.3 70B • Real-time cinema sync across lounge
           </span>
         </div>

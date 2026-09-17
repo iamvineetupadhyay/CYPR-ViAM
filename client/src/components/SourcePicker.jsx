@@ -6,95 +6,88 @@ import {
 import { CURATED_COUPLE_PICKS, HDHUB4U_TOP_PICKS, detectSourceType, extractYouTubeId } from '../utils/movieSources';
 import { SERVER_URL } from '../utils/apiUrl';
 import { getT } from '../utils/themeTokens';
+import { startLocalStream } from '../utils/localStreamer';
 
 const FEATURED_CINEMA_MOVIES = [
   {
-    id: 157336,
-    tmdbId: 157336,
-    title: 'Interstellar',
+    id: 1,
+    title: 'Tears of Steel (Sci-Fi 4K Cinema)',
+    year: '2024',
+    poster: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=800&auto=format&fit=crop&q=80',
+    rating: '8.8',
+    genre: 'Sci-Fi • 4K Cinema',
+    type: 'direct',
+    url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4'
+  },
+  {
+    id: 2,
+    title: 'Sintel (Fantasy Drama 4K)',
+    year: '2023',
+    poster: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800&auto=format&fit=crop&q=80',
+    rating: '8.6',
+    genre: 'Romance • Fantasy',
+    type: 'direct',
+    url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4'
+  },
+  {
+    id: 3,
+    title: 'Big Buck Bunny (Animation 4K)',
+    year: '2024',
+    poster: 'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?w=800&auto=format&fit=crop&q=80',
+    rating: '8.9',
+    genre: 'Animation • Ultra HD',
+    type: 'direct',
+    url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4'
+  },
+  {
+    id: 4,
+    title: 'Elephants Dream (Sci-Fi 1080p)',
+    year: '2023',
+    poster: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=800&auto=format&fit=crop&q=80',
+    rating: '8.2',
+    genre: 'Sci-Fi • Mystery',
+    type: 'direct',
+    url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4'
+  },
+  {
+    id: 5,
+    title: 'Interstellar (4K Cinematic)',
     year: '2014',
     poster: 'https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg',
-    rating: '8.4',
+    rating: '8.7',
     genre: 'Sci-Fi • Adventure',
-    type: 'embed',
-    url: 'https://autoembed.co/movie/tmdb/157336'
+    type: 'youtube',
+    url: 'https://www.youtube.com/watch?v=zSWdZVtXT7E'
   },
   {
-    id: 27205,
-    tmdbId: 27205,
-    title: 'Inception',
+    id: 6,
+    title: 'Inception (IMAX 4K Cinematic)',
     year: '2010',
     poster: 'https://image.tmdb.org/t/p/w500/edv5CZvWj09upOsy2Y6IwDhK8bt.jpg',
-    rating: '8.4',
+    rating: '8.8',
     genre: 'Sci-Fi • Action',
-    type: 'embed',
-    url: 'https://autoembed.co/movie/tmdb/27205'
+    type: 'youtube',
+    url: 'https://www.youtube.com/watch?v=YoHD9XEInc0'
   },
   {
-    id: 372058,
-    tmdbId: 372058,
-    title: 'Your Name',
-    year: '2016',
-    poster: 'https://image.tmdb.org/t/p/w500/vfJFJPepRKapMd5G2ro7klIRysq.jpg',
-    rating: '8.5',
-    genre: 'Anime • Romance',
-    type: 'embed',
-    url: 'https://autoembed.co/movie/tmdb/372058'
+    id: 7,
+    title: 'Lofi Chill Beats - Ambient Piano',
+    year: '2026',
+    poster: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=800&auto=format&fit=crop&q=80',
+    rating: '9.4',
+    genre: 'Co-Watch • Music',
+    type: 'youtube',
+    url: 'https://www.youtube.com/watch?v=5qap5aO4i9A'
   },
   {
-    id: 693134,
-    tmdbId: 693134,
-    title: 'Dune: Part Two',
+    id: 8,
+    title: 'For Bigger Blazes (Action Demo)',
     year: '2024',
-    poster: 'https://image.tmdb.org/t/p/w500/6izwz7rsy95ARzTR3poZ8H6c5pp.jpg',
-    rating: '8.2',
-    genre: 'Sci-Fi • Action',
-    type: 'embed',
-    url: 'https://autoembed.co/movie/tmdb/693134'
-  },
-  {
-    id: 129,
-    tmdbId: 129,
-    title: 'Spirited Away',
-    year: '2001',
-    poster: 'https://image.tmdb.org/t/p/w500/39wmItIWsg5sZMyRUHLkWBcuVCM.jpg',
+    poster: 'https://images.unsplash.com/photo-1478760329108-5c3ed9d495a0?w=800&auto=format&fit=crop&q=80',
     rating: '8.5',
-    genre: 'Anime • Fantasy',
-    type: 'embed',
-    url: 'https://autoembed.co/movie/tmdb/129'
-  },
-  {
-    id: 872585,
-    tmdbId: 872585,
-    title: 'Oppenheimer',
-    year: '2023',
-    poster: 'https://image.tmdb.org/t/p/w500/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg',
-    rating: '8.1',
-    genre: 'Drama • History',
-    type: 'embed',
-    url: 'https://autoembed.co/movie/tmdb/872585'
-  },
-  {
-    id: 299534,
-    tmdbId: 299534,
-    title: 'Avengers: Endgame',
-    year: '2019',
-    poster: 'https://image.tmdb.org/t/p/w500/or06FN3Dka5tukK1e9sl16pB3iy.jpg',
-    rating: '8.3',
-    genre: 'Action • Sci-Fi',
-    type: 'embed',
-    url: 'https://autoembed.co/movie/tmdb/299534'
-  },
-  {
-    id: 569094,
-    tmdbId: 569094,
-    title: 'Across the Spider-Verse',
-    year: '2023',
-    poster: 'https://image.tmdb.org/t/p/w500/8Vt6mWEReuy4Of61Lnj5Xj704m8.jpg',
-    rating: '8.4',
-    genre: 'Animation • Action',
-    type: 'embed',
-    url: 'https://autoembed.co/movie/tmdb/569094'
+    genre: 'Action • HDR',
+    type: 'direct',
+    url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'
   }
 ];
 
@@ -130,7 +123,16 @@ const cleanTitleText = (title) => {
     .replace(/&gt;/g, '>');
 };
 
-export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQuery = '', theme }) {
+export default function SourcePicker({
+  isOpen,
+  onClose,
+  onSelectMedia,
+  initialQuery = '',
+  theme,
+  roomId,
+  inline = false,
+  currentlyPlaying = null
+}) {
   const currentTheme = theme || (typeof document !== 'undefined' && (document.body.classList.contains('light-theme') || localStorage.getItem('cypr_theme') === 'light') ? 'light' : 'dark');
   const T = getT(currentTheme);
 
@@ -341,7 +343,10 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
           sourceType: 'embed',
           url: data.activeUrl || data.url || data.servers[0].url,
           title: data.title || anime.title,
-          servers: data.servers
+          servers: data.servers,
+          localBlobUrl: null,
+          isLocalSharedStream: false,
+          streamId: null
         });
       } else {
         onSelectMedia({
@@ -351,7 +356,10 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
           servers: [
             { name: '⚡ Server 1 (AutoEmbed 4K Anime)', url: `https://autoembed.co/movie/tmdb/${encodeURIComponent(anime.title)}`, sourceType: 'embed' },
             { name: '🔥 Server 2 (VidSrc Pro)', url: `https://vidsrc.to/embed/movie/${encodeURIComponent(anime.title)}`, sourceType: 'embed' }
-          ]
+          ],
+          localBlobUrl: null,
+          isLocalSharedStream: false,
+          streamId: null
         });
       }
     } catch (err) {
@@ -362,7 +370,10 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
         title: anime.title,
         servers: [
           { name: '⚡ Server 1 (AutoEmbed 4K Anime)', url: `https://autoembed.co/movie/tmdb/${encodeURIComponent(anime.title)}`, sourceType: 'embed' }
-        ]
+        ],
+        localBlobUrl: null,
+        isLocalSharedStream: false,
+        streamId: null
       });
     } finally {
       setResolvingMovieId(null);
@@ -385,10 +396,13 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
     // 1. Direct streams (.mp4, .m3u8) -> OUR NATIVE PLAYER!
     if (item.type === 'direct' || item.url?.includes('.mp4') || item.url?.includes('.m3u8')) {
       onSelectMedia({
-        sourceType: 'direct',
+        sourceType: item.url?.includes('.m3u8') ? 'hls' : 'direct',
         url: item.url,
         title: item.title + (item.year ? ` (${item.year})` : ''),
-        servers: item.servers || [{ name: '🔥 Native Stream (Direct)', url: item.url, sourceType: 'direct' }]
+        servers: item.servers || [{ name: '🔥 Native Stream (Direct)', url: item.url, sourceType: 'direct' }],
+        localBlobUrl: null,
+        isLocalSharedStream: false,
+        streamId: null
       });
       onClose();
       return;
@@ -412,7 +426,10 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
         sourceType: 'youtube',
         url: item.url,
         title: item.title + (item.year ? ` (${item.year})` : ''),
-        servers: [{ name: '▶️ YouTube Stream', url: item.url, sourceType: 'youtube' }]
+        servers: [{ name: '▶️ YouTube Stream', url: item.url, sourceType: 'youtube' }],
+        localBlobUrl: null,
+        isLocalSharedStream: false,
+        streamId: null
       });
       onClose();
       return;
@@ -421,15 +438,19 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
     // 4. Auto-resolve external embed movie
     setResolvingMovieId(item.id || item.url);
     try {
-      const res = await fetch(`${SERVER_URL}/api/hdhub4u/resolve?title=${encodeURIComponent(item.title)}`);
-      const data = await res.json();
+      const res = await fetch(`${SERVER_URL}/api/search/hdhub4u/resolve?title=${encodeURIComponent(item.title)}`);
+      let data = null;
+      try { data = await res.json(); } catch (e) {}
       if (data && data.servers && data.servers.length > 0) {
         onSelectMedia({
-          sourceType: data.sourceType || (data.activeUrl?.includes('.m3u8') ? 'direct' : 'embed'),
+          sourceType: data.sourceType || (data.activeUrl?.includes('.m3u8') ? 'hls' : (detectSourceType(data.activeUrl) === 'youtube' ? 'youtube' : 'embed')),
           url: data.activeUrl,
           title: item.title + (data.isSeries ? ` - S${data.season} E${data.episode}` : (item.year ? ` (${item.year})` : '')),
           servers: data.servers,
-          subtitlesUrl: data.subtitlesUrl
+          subtitlesUrl: data.subtitlesUrl,
+          localBlobUrl: null,
+          isLocalSharedStream: false,
+          streamId: null
         });
         onClose();
         return;
@@ -441,10 +462,13 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
     }
 
     onSelectMedia({
-      sourceType: item.type || 'embed',
+      sourceType: item.type || detectSourceType(item.url),
       url: item.url,
       title: item.title + (item.year ? ` (${item.year})` : ''),
-      servers: item.servers || []
+      servers: item.servers || [],
+      localBlobUrl: null,
+      isLocalSharedStream: false,
+      streamId: null
     });
     onClose();
   };
@@ -453,11 +477,12 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
     saveToWatchHistory({ title: m.title, sourceType: 'hdhub4u', url: m.url });
     setResolvingMovieId(m.url);
     try {
-      const res = await fetch(`${SERVER_URL}/api/hdhub4u/resolve?url=${encodeURIComponent(m.url)}`);
-      const data = await res.json();
+      const res = await fetch(`${SERVER_URL}/api/search/hdhub4u/resolve?url=${encodeURIComponent(m.url)}`);
+      let data = null;
+      try { data = await res.json(); } catch (e) {}
       if (data && data.servers && data.servers.length > 0) {
         onSelectMedia({
-          sourceType: data.sourceType || (data.activeUrl?.includes('.m3u8') ? 'direct' : 'embed'),
+          sourceType: data.sourceType || (data.activeUrl?.includes('.m3u8') ? 'hls' : (detectSourceType(data.activeUrl) === 'youtube' ? 'youtube' : 'embed')),
           url: data.activeUrl,
           title: m.title + (data.isSeries ? ` - S${data.season} E${data.episode}` : (m.year ? ` (${m.year})` : '')),
           isSeries: data.isSeries,
@@ -467,7 +492,10 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
           imdbId: data.imdbId,
           pageUrl: m.url,
           servers: data.servers,
-          subtitlesUrl: data.subtitlesUrl
+          subtitlesUrl: data.subtitlesUrl,
+          localBlobUrl: null,
+          isLocalSharedStream: false,
+          streamId: null
         });
         onClose();
         return;
@@ -478,12 +506,42 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
       setResolvingMovieId(null);
     }
 
-    // Fallback if resolve fails
+    // Fallback if direct extraction fails: search TMDB to get universal stream servers
+    try {
+      const cleanT = (m.title || '').replace(/\b(download|watch|online|free|full|movie|hindi|dubbed|480p|720p|1080p|2160p|4k|hdr|web dl|webrip|bluray|esub|hevc)\b/gi, '').trim();
+      const tmdbRes = await fetch(`${SERVER_URL}/api/search/movies?q=${encodeURIComponent(cleanT || m.title)}`);
+      const tmdbData = await tmdbRes.json();
+      if (tmdbData.results && tmdbData.results.length > 0) {
+        const top = tmdbData.results[0];
+        onSelectMedia({
+          sourceType: 'embed',
+          url: top.url,
+          title: top.title + (top.year ? ` (${top.year})` : ''),
+          servers: top.servers || [],
+          localBlobUrl: null,
+          isLocalSharedStream: false,
+          streamId: null
+        });
+        onClose();
+        return;
+      }
+    } catch (e) {
+      console.warn('[TMDB fallback error]', e);
+    }
+
+    // Safe multi-embed fallback
+    const safeTitle = encodeURIComponent((m.title || 'Movie').slice(0, 30));
     onSelectMedia({
       sourceType: 'embed',
-      url: m.url,
+      url: `https://autoembed.co/movie/tmdb/${safeTitle}`,
       title: m.title,
-      servers: [{ name: 'HDHub4u Live Page', url: m.url }]
+      servers: [
+        { name: '⚡ Server 1 (AutoEmbed CDN)', url: `https://autoembed.co/movie/tmdb/${safeTitle}`, sourceType: 'embed' },
+        { name: '🔥 Server 2 (VidSrc Pro)', url: `https://vidsrc.to/embed/movie/${safeTitle}`, sourceType: 'embed' }
+      ],
+      localBlobUrl: null,
+      isLocalSharedStream: false,
+      streamId: null
     });
     onClose();
   };
@@ -502,112 +560,173 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
     onSelectMedia({
       sourceType: detectedType,
       url,
-      title
+      title,
+      localBlobUrl: null,
+      isLocalSharedStream: false,
+      streamId: null
+    });
+    onClose();
+  };
+
+  const [codecWarning, setCodecWarning] = useState(null);
+
+  const proceedWithLocalStream = (file) => {
+    setCodecWarning(null);
+    const streamInstance = startLocalStream(file, roomId, (progress) => {
+      console.log(`📡 [LocalStreamer] ${progress.percent}% (${progress.speedMbps} MB/s)`);
+    });
+
+    setLocalFileName(file.name);
+    saveToWatchHistory({ title: file.name, url: streamInstance.streamUrl, sourceType: 'direct' });
+
+    onSelectMedia({
+      sourceType: 'direct',
+      url: streamInstance.streamUrl, // HTTP Range streaming URL reachable by any room member on any network!
+      localBlobUrl: streamInstance.localBlobUrl, // Local blob URL for host 0ms instant playback!
+      isLocalSharedStream: true,
+      streamId: streamInstance.streamId,
+      title: file.name,
+      fileSize: file.size,
+      mimeType: streamInstance.mimeType
     });
     onClose();
   };
 
   const handleLocalFileChange = (e) => {
-    const file = e.target.files[0];
+    const file = e.target.files?.[0];
     if (!file) return;
-    const fileUrl = URL.createObjectURL(file);
-    setLocalFileName(file.name);
-    saveToWatchHistory({ title: file.name, url: fileUrl, sourceType: 'local' });
-    onSelectMedia({
-      sourceType: 'local',
-      url: fileUrl,
-      title: file.name
-    });
-    onClose();
+
+    const lowerName = file.name.toLowerCase();
+    const isUnsupported = lowerName.endsWith('.mkv') || lowerName.endsWith('.avi') || lowerName.endsWith('.wmv') || lowerName.includes('x265') || lowerName.includes('hevc');
+
+    if (isUnsupported) {
+      setCodecWarning({
+        fileName: file.name,
+        file
+      });
+      return;
+    }
+
+    proceedWithLocalStream(file);
   };
 
-  if (!isOpen) return null;
+  if (!isOpen && !inline) return null;
 
-  return (
+  const content = (
     <div
-      className="modal-backdrop"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          onClose();
-        }
+      className={`source-picker-content ${inline ? 'source-picker-inline' : 'modal-content source-picker-modal'}`}
+      style={inline ? {
+        width: '100%',
+        maxWidth: '1200px',
+        margin: '0 auto',
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        cursor: 'default',
+        background: T.isLight ? '#faf7f2' : '#080a10',
+        padding: 'clamp(12px, 2.5vw, 24px)',
+        boxSizing: 'border-box',
+        overflowY: 'auto'
+      } : {
+        maxWidth: '740px',
+        width: '95%',
+        maxHeight: '88vh',
+        display: 'flex',
+        flexDirection: 'column',
+        cursor: 'default',
+        background: T.isLight ? '#faf7f2' : T.surfaceModal,
+        border: T.isLight ? '1px solid rgba(0, 0, 0, 0.08)' : `1px solid ${T.border2}`,
+        borderRadius: '20px',
+        boxShadow: T.isLight ? '0 24px 60px rgba(45, 30, 15, 0.16), 0 4px 18px rgba(0,0,0,0.04)' : '0 24px 60px rgba(0, 0, 0, 0.85)',
+        padding: '20px'
       }}
-      style={{
-        cursor: 'pointer',
-        background: T.isLight ? 'rgba(0, 0, 0, 0.45)' : 'rgba(9, 10, 15, 0.88)',
-        backdropFilter: 'blur(24px)'
-      }}
+      onClick={(e) => e.stopPropagation()}
     >
+      {/* Executive Minimalist Glass Header Banner */}
       <div
-        className="modal-content"
+        className="source-picker-banner"
         style={{
-          maxWidth: '740px',
-          width: '95%',
-          maxHeight: '88vh',
+          position: 'relative',
+          borderRadius: '14px',
+          overflow: 'hidden',
+          marginBottom: '16px',
+          background: T.isLight ? 'linear-gradient(135deg, #ffffff 0%, #f6f1e8 100%)' : T.surfaceHero,
+          border: T.isLight ? '1.5px solid #000000' : `1px solid ${T.border1}`,
+          padding: '14px 20px',
+          boxShadow: T.isLight ? '0 2px 10px rgba(0,0,0,0.03)' : '0 8px 24px rgba(0, 0, 0, 0.4)',
           display: 'flex',
-          flexDirection: 'column',
-          cursor: 'default',
-          background: T.isLight ? '#faf7f2' : T.surfaceModal,
-          border: T.isLight ? '1px solid rgba(0, 0, 0, 0.08)' : `1px solid ${T.border2}`,
-          borderRadius: '20px',
-          boxShadow: T.isLight ? '0 24px 60px rgba(45, 30, 15, 0.16), 0 4px 18px rgba(0,0,0,0.04)' : '0 24px 60px rgba(0, 0, 0, 0.85)',
-          padding: '20px'
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '12px'
         }}
-        onClick={(e) => e.stopPropagation()}
       >
-        {/* Executive Minimalist Glass Header Banner */}
-        <div
-          style={{
-            position: 'relative',
-            borderRadius: '14px',
-            overflow: 'hidden',
-            marginBottom: '16px',
-            background: T.isLight ? 'linear-gradient(135deg, #ffffff 0%, #f6f1e8 100%)' : T.surfaceHero,
-            border: T.isLight ? '1px solid rgba(0, 0, 0, 0.07)' : `1px solid ${T.border1}`,
-            padding: '16px 20px',
-            boxShadow: T.isLight ? '0 2px 10px rgba(0,0,0,0.03)' : '0 8px 24px rgba(0, 0, 0, 0.4)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between'
-          }}
-        >
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-              <span
-                style={{
-                  fontSize: '10px',
-                  fontWeight: '700',
-                  color: '#ff5500',
-                  background: T.isLight ? 'rgba(255, 85, 0, 0.08)' : 'rgba(255, 85, 0, 0.15)',
-                  border: T.isLight ? '1px solid rgba(255, 85, 0, 0.22)' : '1px solid rgba(255, 85, 0, 0.3)',
-                  padding: '2px 8px',
-                  borderRadius: '12px',
-                  letterSpacing: '0.8px',
-                  textTransform: 'uppercase',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px'
-                }}
-              >
-                <Sparkles size={10} /> VIAM CINEMA SELECTION
-              </span>
-            </div>
-            <h3
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+            <span
               style={{
-                fontSize: '19px',
-                fontWeight: '800',
-                color: T.textPrimary,
-                margin: '2px 0 3px',
-                fontFamily: 'Outfit, sans-serif',
-                letterSpacing: '-0.3px'
+                fontSize: '10px',
+                fontWeight: '700',
+                color: '#ff5500',
+                background: T.isLight ? 'rgba(255, 85, 0, 0.08)' : 'rgba(255, 85, 0, 0.15)',
+                border: T.isLight ? '1px solid rgba(255, 85, 0, 0.22)' : '1px solid rgba(255, 85, 0, 0.3)',
+                padding: '2px 8px',
+                borderRadius: '12px',
+                letterSpacing: '0.8px',
+                textTransform: 'uppercase',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px'
               }}
             >
-              Choose Movie & Media
-            </h3>
-            <p style={{ fontSize: '12px', color: T.textMuted1, margin: 0 }}>
-              Search streaming sources or explore cinema titles tailored for your watch lounge
-            </p>
+              <Sparkles size={10} /> VIAM CINEMA SELECTION
+            </span>
           </div>
+          <h3
+            style={{
+              fontSize: '19px',
+              fontWeight: '800',
+              color: T.textPrimary,
+              margin: '2px 0 3px',
+              fontFamily: 'Outfit, sans-serif',
+              letterSpacing: '-0.3px'
+            }}
+          >
+            Choose Movie & Media
+          </h3>
+          <p style={{ fontSize: '12px', color: T.textMuted1, margin: 0 }}>
+            {inline
+              ? 'Select any movie title or streaming source below to play immediately on the screen'
+              : 'Search streaming sources or explore cinema titles tailored for your watch lounge'}
+          </p>
+        </div>
 
+        {inline ? (
+          currentlyPlaying?.url ? (
+            <button
+              type="button"
+              onClick={onClose}
+              style={{
+                padding: '8px 18px',
+                borderRadius: '48px',
+                background: T.isLight ? '#FFFFFF' : T.pillBg,
+                border: T.isLight ? '1.5px solid #000000' : `1px solid ${T.pillBorder}`,
+                color: T.isLight ? '#000000' : T.textPrimary,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                fontSize: '12.5px',
+                fontWeight: '700',
+                cursor: 'pointer',
+                boxShadow: T.isLight ? '0 2px 8px rgba(0,0,0,0.08)' : 'none',
+                flexShrink: 0
+              }}
+              title="Return to currently playing video"
+            >
+              <Play size={13} fill={T.isLight ? '#000000' : '#ffffff'} />
+              <span>Back to Watching</span>
+            </button>
+          ) : null
+        ) : (
           <button
             type="button"
             onClick={(e) => {
@@ -640,15 +759,27 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
           >
             <X size={16} />
           </button>
-        </div>
+        )}
+      </div>
 
         {/* Tab Navigation */}
-        <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+        <div
+          className="source-picker-tabs"
+          style={{
+            display: 'flex',
+            gap: '8px',
+            marginBottom: '16px',
+            overflowX: 'auto',
+            paddingBottom: '4px',
+            WebkitOverflowScrolling: 'touch'
+          }}
+        >
           <button
             onClick={() => setActiveTab('search')}
+            className="source-picker-tab-btn"
             style={{
-              flex: 1.2,
-              padding: '8px 12px',
+              flex: '0 0 auto',
+              padding: '8px 14px',
               fontSize: '12px',
               fontWeight: activeTab === 'search' ? '700' : '500',
               borderRadius: '10px',
@@ -657,6 +788,8 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
               justifyContent: 'center',
               gap: '6px',
               cursor: 'pointer',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
               transition: 'all 0.2s ease',
               background: activeTab === 'search'
                 ? (T.isLight ? '#ffffff' : 'rgba(255, 85, 0, 0.16)')
@@ -682,9 +815,10 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
                 fetchAiRecommendations();
               }
             }}
+            className="source-picker-tab-btn"
             style={{
-              flex: 1.4,
-              padding: '8px 12px',
+              flex: '0 0 auto',
+              padding: '8px 14px',
               fontSize: '12px',
               fontWeight: activeTab === 'ai' ? '700' : '500',
               borderRadius: '10px',
@@ -693,6 +827,8 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
               justifyContent: 'center',
               gap: '6px',
               cursor: 'pointer',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
               transition: 'all 0.2s ease',
               background: activeTab === 'ai'
                 ? (T.isLight ? '#ffffff' : 'rgba(255, 85, 0, 0.16)')
@@ -711,9 +847,10 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
 
           <button
             onClick={() => setActiveTab('local')}
+            className="source-picker-tab-btn"
             style={{
-              flex: 1,
-              padding: '8px 12px',
+              flex: '0 0 auto',
+              padding: '8px 14px',
               fontSize: '12px',
               fontWeight: activeTab === 'local' ? '700' : '500',
               borderRadius: '10px',
@@ -722,6 +859,8 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
               justifyContent: 'center',
               gap: '6px',
               cursor: 'pointer',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
               transition: 'all 0.2s ease',
               background: activeTab === 'local'
                 ? (T.isLight ? '#ffffff' : 'rgba(255, 255, 255, 0.12)')
@@ -737,9 +876,10 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
 
           <button
             onClick={() => setActiveTab('custom')}
+            className="source-picker-tab-btn"
             style={{
-              flex: 1,
-              padding: '8px 12px',
+              flex: '0 0 auto',
+              padding: '8px 14px',
               fontSize: '12px',
               fontWeight: activeTab === 'custom' ? '700' : '500',
               borderRadius: '10px',
@@ -748,6 +888,8 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
               justifyContent: 'center',
               gap: '6px',
               cursor: 'pointer',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
               transition: 'all 0.2s ease',
               background: activeTab === 'custom'
                 ? (T.isLight ? '#ffffff' : 'rgba(255, 255, 255, 0.12)')
@@ -815,7 +957,18 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
             </form>
 
             {/* Category Filter Pills */}
-            <div style={{ display: 'flex', gap: '6px', marginBottom: '14px', flexWrap: 'wrap' }}>
+            <div
+              className="source-picker-pills-row"
+              style={{
+                display: 'flex',
+                gap: '6px',
+                marginBottom: '14px',
+                overflowX: 'auto',
+                whiteSpace: 'nowrap',
+                paddingBottom: '4px',
+                WebkitOverflowScrolling: 'touch'
+              }}
+            >
               <button
                 type="button"
                 onClick={() => {
@@ -831,6 +984,8 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
                   alignItems: 'center',
                   gap: '5px',
                   cursor: 'pointer',
+                  flexShrink: 0,
+                  whiteSpace: 'nowrap',
                   background: activeCategory === 'all'
                     ? (T.isLight ? '#1a1208' : 'rgba(255, 255, 255, 0.16)')
                     : (T.isLight ? '#ffffff' : 'rgba(255, 255, 255, 0.03)'),
@@ -863,6 +1018,8 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
                   alignItems: 'center',
                   gap: '5px',
                   cursor: 'pointer',
+                  flexShrink: 0,
+                  whiteSpace: 'nowrap',
                   background: activeCategory === 'neural'
                     ? (T.isLight ? '#ff5500' : 'rgba(255, 85, 0, 0.25)')
                     : (T.isLight ? '#ffffff' : 'rgba(255, 85, 0, 0.08)'),
@@ -892,6 +1049,8 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
                   alignItems: 'center',
                   gap: '5px',
                   cursor: 'pointer',
+                  flexShrink: 0,
+                  whiteSpace: 'nowrap',
                   background: activeCategory === 'hdhub4u'
                     ? (T.isLight ? '#b45309' : 'rgba(245, 158, 11, 0.25)')
                     : (T.isLight ? '#ffffff' : 'rgba(245, 158, 11, 0.06)'),
@@ -924,6 +1083,8 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
                   alignItems: 'center',
                   gap: '5px',
                   cursor: 'pointer',
+                  flexShrink: 0,
+                  whiteSpace: 'nowrap',
                   background: activeCategory === 'watchanimeworld'
                     ? (T.isLight ? '#be185d' : 'rgba(236, 72, 153, 0.25)')
                     : (T.isLight ? '#ffffff' : 'rgba(236, 72, 153, 0.08)'),
@@ -953,6 +1114,8 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
                   alignItems: 'center',
                   gap: '5px',
                   cursor: 'pointer',
+                  flexShrink: 0,
+                  whiteSpace: 'nowrap',
                   background: activeCategory === 'vibes'
                     ? (T.isLight ? '#1d4ed8' : 'rgba(59, 130, 246, 0.25)')
                     : (T.isLight ? '#ffffff' : 'rgba(59, 130, 246, 0.06)'),
@@ -2222,40 +2385,194 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
         {activeTab === 'local' && (
           <div style={{ textAlign: 'center', padding: '28px 20px', background: T.isLight ? '#ffffff' : 'rgba(255,255,255,0.02)', border: T.isLight ? '1px solid rgba(0,0,0,0.08)' : '1px solid rgba(255,255,255,0.06)', borderRadius: '14px', boxShadow: T.isLight ? '0 2px 8px rgba(0,0,0,0.03)' : 'none' }}>
             <HardDrive size={38} color="#ff5500" style={{ margin: '0 auto 12px' }} />
-            <h4 style={{ fontSize: '15px', fontWeight: '800', color: T.isLight ? '#1a1208' : '#f4f4f5', marginBottom: '8px', fontFamily: 'Outfit, sans-serif' }}>Local 4K / 1080p File Co-Watching</h4>
-            <p style={{ fontSize: '12px', color: T.isLight ? '#6b5a44' : '#a1a1aa', lineHeight: '1.5', marginBottom: '18px', maxWidth: '420px', margin: '0 auto 18px' }}>
-              If you both have the movie downloaded on your laptops (from HDHub4u or Torrents), select it here!
-              Zero buffering, zero cloud uploads, and 100% frame-sync co-watching!
+            <h4 style={{ fontSize: '15px', fontWeight: '800', color: T.isLight ? '#1a1208' : '#f4f4f5', marginBottom: '8px', fontFamily: 'Outfit, sans-serif' }}>Stream Local Video to Room Members</h4>
+            <p style={{ fontSize: '12px', color: T.isLight ? '#6b5a44' : '#a1a1aa', lineHeight: '1.5', marginBottom: '18px', maxWidth: '440px', margin: '0 auto 18px' }}>
+              Select an MP4 (H.264 / AAC) or WebM video file from your device. It streams in real time with hardware acceleration and room-wide synchronization!
             </p>
-            <label
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '10px 22px',
-                fontSize: '12px',
-                fontWeight: '700',
-                borderRadius: '10px',
-                background: 'linear-gradient(135deg, #ff5500 0%, #ea580c 100%)',
-                border: 'none',
-                color: '#ffffff',
-                boxShadow: '0 2px 10px rgba(255, 85, 0, 0.28)',
-                cursor: 'pointer'
-              }}
-            >
-              Select Video File from PC
-              <input
-                type="file"
-                accept="video/*"
-                onChange={handleLocalFileChange}
-                style={{ display: 'none' }}
-              />
-            </label>
+
+            {codecWarning ? (
+              <div style={{
+                background: 'rgba(239, 68, 68, 0.12)',
+                border: '1px solid rgba(239, 68, 68, 0.35)',
+                borderRadius: '12px',
+                padding: '16px',
+                textAlign: 'left',
+                margin: '0 auto 20px',
+                maxWidth: '480px'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#ef4444', fontWeight: '700', fontSize: '13px', marginBottom: '6px' }}>
+                  <span>⚠️ Browser Codec Notice</span>
+                </div>
+                <p style={{ fontSize: '12px', color: '#fca5a5', lineHeight: '1.5', margin: '0 0 10px' }}>
+                  <strong>"{codecWarning.fileName}"</strong> is in MKV / HEVC (x265) format. Web browsers do not support HEVC/AC3 decoding natively, which causes a <strong>black screen</strong>.
+                </p>
+                <p style={{ fontSize: '11px', color: '#e5e7eb', margin: '0 0 14px' }}>
+                  Please select an <strong>MP4 (H.264 + AAC)</strong> or <strong>WebM</strong> video file, or test immediately with a 4K direct stream below:
+                </p>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <label
+                    style={{
+                      padding: '8px 14px',
+                      fontSize: '11.5px',
+                      fontWeight: '700',
+                      borderRadius: '8px',
+                      background: '#ff5500',
+                      color: '#fff',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px'
+                    }}
+                  >
+                    Select MP4 File Instead
+                    <input
+                      type="file"
+                      accept="video/mp4,video/webm"
+                      onChange={handleLocalFileChange}
+                      style={{ display: 'none' }}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectMedia({
+                        sourceType: 'direct',
+                        url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
+                        title: 'Tears of Steel (4K Cinema Demo)',
+                        servers: [{ name: '⚡ 4K Cinema Demo', url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4', sourceType: 'direct' }],
+                        localBlobUrl: null,
+                        isLocalSharedStream: false,
+                        streamId: null
+                      });
+                      onClose();
+                    }}
+                    style={{
+                      padding: '8px 14px',
+                      fontSize: '11.5px',
+                      fontWeight: '600',
+                      borderRadius: '8px',
+                      background: 'rgba(255,255,255,0.08)',
+                      border: '1px solid rgba(255,255,255,0.2)',
+                      color: '#fff',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    🎬 Use 4K Demo Stream
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => proceedWithLocalStream(codecWarning.file)}
+                    style={{
+                      padding: '8px 10px',
+                      fontSize: '11px',
+                      fontWeight: '500',
+                      borderRadius: '8px',
+                      background: 'transparent',
+                      border: 'none',
+                      color: '#9ca3af',
+                      cursor: 'pointer',
+                      textDecoration: 'underline'
+                    }}
+                  >
+                    Force Play MKV Anyway
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '10px 22px',
+                  fontSize: '12px',
+                  fontWeight: '700',
+                  borderRadius: '10px',
+                  background: 'linear-gradient(135deg, #ff5500 0%, #ea580c 100%)',
+                  border: 'none',
+                  color: '#ffffff',
+                  boxShadow: '0 2px 10px rgba(255, 85, 0, 0.28)',
+                  cursor: 'pointer'
+                }}
+              >
+                Select & Stream Video File (.mp4 / .webm)
+                <input
+                  type="file"
+                  accept="video/*"
+                  onChange={handleLocalFileChange}
+                  style={{ display: 'none' }}
+                />
+              </label>
+            )}
+
             {localFileName && (
               <p style={{ marginTop: '12px', fontSize: '12px', color: '#16a34a', fontWeight: '600' }}>
                 ✓ Selected: {localFileName}
               </p>
             )}
+
+            {/* Quick 1-Click Test Streams */}
+            <div style={{ marginTop: '22px', paddingTop: '16px', borderTop: T.isLight ? '1px solid rgba(0,0,0,0.06)' : '1px solid rgba(255,255,255,0.06)' }}>
+              <span style={{ fontSize: '11px', color: T.isLight ? '#78716c' : '#71717a', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                Instant 4K Sync Test Streams
+              </span>
+              <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginTop: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectMedia({
+                      sourceType: 'direct',
+                      url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
+                      title: 'Tears of Steel (4K Cinema Demo)',
+                      servers: [{ name: '⚡ 4K Cinema Demo', url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4', sourceType: 'direct' }],
+                      localBlobUrl: null,
+                      isLocalSharedStream: false,
+                      streamId: null
+                    });
+                    onClose();
+                  }}
+                  style={{
+                    padding: '6px 12px',
+                    fontSize: '11.5px',
+                    borderRadius: '8px',
+                    background: 'rgba(255, 85, 0, 0.1)',
+                    border: '1px solid rgba(255, 85, 0, 0.25)',
+                    color: '#ff5500',
+                    cursor: 'pointer',
+                    fontWeight: '600'
+                  }}
+                >
+                  🚀 Tears of Steel (4K MP4)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectMedia({
+                      sourceType: 'direct',
+                      url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
+                      title: 'Big Buck Bunny (4K Ultra HD)',
+                      servers: [{ name: '⚡ 4K Bunny Demo', url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4', sourceType: 'direct' }],
+                      localBlobUrl: null,
+                      isLocalSharedStream: false,
+                      streamId: null
+                    });
+                    onClose();
+                  }}
+                  style={{
+                    padding: '6px 12px',
+                    fontSize: '11.5px',
+                    borderRadius: '8px',
+                    background: 'rgba(255, 85, 0, 0.1)',
+                    border: '1px solid rgba(255, 85, 0, 0.25)',
+                    color: '#ff5500',
+                    cursor: 'pointer',
+                    fontWeight: '600'
+                  }}
+                >
+                  🐰 Big Buck Bunny (4K MP4)
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
@@ -2342,6 +2659,31 @@ export default function SourcePicker({ isOpen, onClose, onSelectMedia, initialQu
           </form>
         )}
       </div>
+  );
+
+  if (inline) {
+    return (
+      <div style={{ width: '100%', height: '100%', overflowY: 'auto', background: T.isLight ? '#faf7f2' : '#080a10', display: 'flex', flexDirection: 'column' }}>
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="modal-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
+      style={{
+        cursor: 'pointer',
+        background: T.isLight ? 'rgba(0, 0, 0, 0.45)' : 'rgba(9, 10, 15, 0.88)',
+        backdropFilter: 'blur(24px)'
+      }}
+    >
+      {content}
     </div>
   );
 }

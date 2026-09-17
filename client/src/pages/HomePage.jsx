@@ -179,7 +179,7 @@ export default function HomePage({
                 objectFit: 'contain'
               }}
             />
-            <span style={{ fontSize: '20px', fontWeight: 800, letterSpacing: '-0.035em', color: L ? '#000000' : '#FFFFFF' }}>
+            <span className="mobile-brand-title" style={{ fontSize: '20px', fontWeight: 800, letterSpacing: '-0.035em', color: L ? '#000000' : '#FFFFFF' }}>
               CYPR ViAM
             </span>
           </div>
@@ -187,14 +187,16 @@ export default function HomePage({
           <div
             onClick={copyInvite}
             style={{
-              display: 'flex', alignItems: 'center', gap: 8,
+              display: 'flex', alignItems: 'center', gap: 6,
               background: L ? '#FFFFFF' : T.pillBg,
               border: L ? '1.5px solid #000000' : `1px solid ${T.pillBorder}`,
-              borderRadius: 48, padding: '5px 14px',
-              cursor: 'pointer', fontSize: 12,
+              borderRadius: 48, padding: '4px 11px',
+              cursor: 'pointer', fontSize: 11.5,
               color: L ? '#000000' : T.pillText,
               fontWeight: 800, transition: 'all 0.2s ease',
-              boxShadow: L ? '0 2px 8px rgba(0,0,0,0.06)' : 'none'
+              boxShadow: L ? '0 2px 8px rgba(0,0,0,0.06)' : 'none',
+              whiteSpace: 'nowrap',
+              flexShrink: 0
             }}
             title="Click to copy invite link"
             onMouseEnter={e => {
@@ -206,23 +208,51 @@ export default function HomePage({
               e.currentTarget.style.boxShadow = L ? '0 2px 8px rgba(0,0,0,0.06)' : 'none';
             }}
           >
-            <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#22c55e', boxShadow: '0 0 8px #22c55e' }} />
-            <span style={{ color: L ? '#000000' : '#ff661a', fontFamily: 'monospace', fontWeight: 800, letterSpacing: '0.5px' }}>
+            <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#22c55e', boxShadow: '0 0 8px #22c55e', flexShrink: 0 }} />
+            <span style={{ color: L ? '#000000' : '#ff661a', fontFamily: 'monospace', fontWeight: 800, letterSpacing: '0.5px', whiteSpace: 'nowrap' }}>
               {roomId}
             </span>
-            {copied ? <Check size={13} color="#22c55e" /> : <Copy size={13} color={L ? '#000000' : '#71717a'} />}
+            {copied ? <Check size={12} color="#22c55e" style={{ flexShrink: 0 }} /> : <Copy size={12} color={L ? '#000000' : '#71717a'} style={{ flexShrink: 0 }} />}
           </div>
         </div>
 
         {/* Nav Pills + Voice + Profile */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {[
-            { label: 'Cinema', icon: <Film size={15} color="#ff7733" />, onClick: onOpenCinema, accentRgb: '255,85,0' },
-            { label: 'Lounge Chat', icon: <MessageSquare size={15} color="#22c55e" />, onClick: onOpenChat, accentRgb: '34,197,94' },
-          ].map(({ label, icon, onClick, accentRgb }) => (
+          <div className="desktop-only-nav" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {[
+              { label: 'Cinema', icon: <Film size={15} color="#ff7733" />, onClick: onOpenCinema, accentRgb: '255,85,0' },
+              { label: 'Lounge Chat', icon: <MessageSquare size={15} color="#22c55e" />, onClick: onOpenChat, accentRgb: '34,197,94' },
+            ].map(({ label, icon, onClick, accentRgb }) => (
+              <button
+                key={label}
+                onClick={onClick}
+                className="cinema-header-pill"
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 7,
+                  background: T.navPillBg,
+                  border: `1px solid ${T.navPillBorder}`,
+                  color: T.navPillText,
+                  padding: '7px 16px', borderRadius: 20,
+                  fontSize: 12.5, fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s ease'
+                }}
+                onMouseEnter={e => {
+                  e.currentTarget.style.background = `rgba(${accentRgb},${L ? '0.1' : '0.15'})`;
+                  e.currentTarget.style.borderColor = `rgba(${accentRgb},${L ? '0.35' : '0.4'})`;
+                  e.currentTarget.style.color = L ? '#1a0f06' : '#fff';
+                }}
+                onMouseLeave={e => {
+                  e.currentTarget.style.background = T.navPillBg;
+                  e.currentTarget.style.borderColor = T.navPillBorder;
+                  e.currentTarget.style.color = T.navPillText;
+                }}
+              >
+                {icon}
+                <span className="mobile-text-hidden">{label}</span>
+              </button>
+            ))}
+
             <button
-              key={label}
-              onClick={onClick}
+              onClick={onOpenAI}
               className="cinema-header-pill"
               style={{
                 display: 'flex', alignItems: 'center', gap: 7,
@@ -233,8 +263,8 @@ export default function HomePage({
                 fontSize: 12.5, fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s ease'
               }}
               onMouseEnter={e => {
-                e.currentTarget.style.background = `rgba(${accentRgb},${L ? '0.1' : '0.15'})`;
-                e.currentTarget.style.borderColor = `rgba(${accentRgb},${L ? '0.35' : '0.4'})`;
+                e.currentTarget.style.background = `rgba(168,85,247,${L ? '0.1' : '0.15'})`;
+                e.currentTarget.style.borderColor = `rgba(168,85,247,${L ? '0.35' : '0.4'})`;
                 e.currentTarget.style.color = L ? '#1a0f06' : '#fff';
               }}
               onMouseLeave={e => {
@@ -243,67 +273,41 @@ export default function HomePage({
                 e.currentTarget.style.color = T.navPillText;
               }}
             >
-              {icon}
-              <span className="mobile-text-hidden">{label}</span>
+              <Sparkles size={15} color="#c084fc" />
+              <span className="mobile-text-hidden">ViAM AI</span>
             </button>
-          ))}
+
+            {onOpenRooms && (
+              <button
+                onClick={onOpenRooms}
+                className="cinema-header-pill"
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 7,
+                  background: T.navPillBg,
+                  border: `1px solid ${T.navPillBorder}`,
+                  color: T.navPillText,
+                  padding: '7px 16px', borderRadius: 20,
+                  fontSize: 12.5, fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s ease'
+                }}
+                onMouseEnter={e => {
+                  e.currentTarget.style.background = `rgba(255,85,0,${L ? '0.1' : '0.15'})`;
+                  e.currentTarget.style.borderColor = `rgba(255,85,0,${L ? '0.35' : '0.4'})`;
+                  e.currentTarget.style.color = L ? '#1a0f06' : '#fff';
+                }}
+                onMouseLeave={e => {
+                  e.currentTarget.style.background = T.navPillBg;
+                  e.currentTarget.style.borderColor = T.navPillBorder;
+                  e.currentTarget.style.color = T.navPillText;
+                }}
+                title="Manage Lounges & Members"
+              >
+                <Users size={15} color="#ff5500" />
+                <span className="mobile-text-hidden">Rooms</span>
+              </button>
+            )}
+          </div>
 
           <VoiceAssistant onGlobalVoiceAction={onGlobalVoiceAction} theme={theme} />
-
-          <button
-            onClick={onOpenAI}
-            className="cinema-header-pill"
-            style={{
-              display: 'flex', alignItems: 'center', gap: 7,
-              background: T.navPillBg,
-              border: `1px solid ${T.navPillBorder}`,
-              color: T.navPillText,
-              padding: '7px 16px', borderRadius: 20,
-              fontSize: 12.5, fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s ease'
-            }}
-            onMouseEnter={e => {
-              e.currentTarget.style.background = `rgba(168,85,247,${L ? '0.1' : '0.15'})`;
-              e.currentTarget.style.borderColor = `rgba(168,85,247,${L ? '0.35' : '0.4'})`;
-              e.currentTarget.style.color = L ? '#1a0f06' : '#fff';
-            }}
-            onMouseLeave={e => {
-              e.currentTarget.style.background = T.navPillBg;
-              e.currentTarget.style.borderColor = T.navPillBorder;
-              e.currentTarget.style.color = T.navPillText;
-            }}
-          >
-            <Sparkles size={15} color="#c084fc" />
-            <span className="mobile-text-hidden">ViAM AI</span>
-          </button>
-
-          {onOpenRooms && (
-            <button
-              onClick={onOpenRooms}
-              className="cinema-header-pill"
-              style={{
-                display: 'flex', alignItems: 'center', gap: 7,
-                background: T.navPillBg,
-                border: `1px solid ${T.navPillBorder}`,
-                color: T.navPillText,
-                padding: '7px 16px', borderRadius: 20,
-                fontSize: 12.5, fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s ease'
-              }}
-              onMouseEnter={e => {
-                e.currentTarget.style.background = `rgba(255,85,0,${L ? '0.1' : '0.15'})`;
-                e.currentTarget.style.borderColor = `rgba(255,85,0,${L ? '0.35' : '0.4'})`;
-                e.currentTarget.style.color = L ? '#1a0f06' : '#fff';
-              }}
-              onMouseLeave={e => {
-                e.currentTarget.style.background = T.navPillBg;
-                e.currentTarget.style.borderColor = T.navPillBorder;
-                e.currentTarget.style.color = T.navPillText;
-              }}
-              title="Manage Lounges & Members"
-            >
-              <Users size={15} color="#ff5500" />
-              <span className="mobile-text-hidden">Rooms</span>
-            </button>
-          )}
 
           <div style={{ width: 1, height: 22, background: L ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.1)', margin: '0 2px' }} />
 
@@ -319,16 +323,16 @@ export default function HomePage({
       </header>
 
       {/* ══ MAIN CONTENT ══ */}
-      <main style={{
+      <main className="page-mobile-padded" style={{
         maxWidth: 1280, width: '100%',
         margin: '0 auto',
-        padding: '32px 28px 48px',
+        padding: 'clamp(20px, 3vw, 32px) clamp(16px, 3vw, 28px) 48px',
         boxSizing: 'border-box',
         display: 'flex', flexDirection: 'column', gap: 32
       }}>
 
         {/* ══ HERO CARD ══ */}
-        <div style={{
+        <div className="home-hero-card" style={{
           background: T.heroBg,
           border: `1px solid ${T.heroBorder}`,
           borderRadius: 24,
@@ -507,7 +511,7 @@ export default function HomePage({
 
         {/* ══ FEATURE CARDS SECTION ══ */}
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 20 }}>
             <h2 style={{
               fontSize: 18, fontWeight: 800, margin: 0,
               display: 'flex', alignItems: 'center', gap: 9, color: T.sectionTitle,
@@ -516,10 +520,10 @@ export default function HomePage({
               <Compass size={19} color="#ff661a" />
               <span>Lounge Facilities &amp; Command Hubs</span>
             </h2>
-            <span style={{ fontSize: 12, color: T.sectionSub, transition: 'color 0.35s ease' }}>Select any station to enter</span>
+            <span style={{ fontSize: 12, color: T.sectionSub, transition: 'color 0.35s ease', paddingLeft: 28 }}>Select any station to enter</span>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 22 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 22 }}>
 
             {/* CARD 1: CINEMA */}
             <div
@@ -731,7 +735,7 @@ export default function HomePage({
             <span style={{ fontSize: 11.5, color: T.sectionSub, transition: 'color 0.35s ease' }}>Modular suites for your lounge</span>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 16 }}>
 
             {/* Station: HD Call */}
             <div
@@ -851,6 +855,101 @@ export default function HomePage({
 
           </div>
         </div>
+
+        {/* ══ LUXURY RESPONSIVE FOOTER ══ */}
+        <footer style={{
+          marginTop: 20,
+          paddingTop: 30,
+          borderTop: `1px solid ${L ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.08)'}`,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 20
+        }}>
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 16
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <img src="/viam_logo.png" alt="CYPR ViAM" style={{ height: 28, width: 'auto', objectFit: 'contain' }} />
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 800, color: L ? '#000000' : '#ffffff', letterSpacing: '-0.3px' }}>
+                  CYPR ViAM Cinema Lounge
+                </div>
+                <div style={{ fontSize: 11.5, color: L ? '#64748b' : '#a1a1aa' }}>
+                  Synchronized 4K streaming &amp; private encrypted communication deck
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <span style={{
+                display: 'inline-flex', alignItems: 'center', gap: 5,
+                fontSize: 11, fontWeight: 700,
+                color: '#22c55e', background: 'rgba(34,197,94,0.1)',
+                padding: '4px 10px', borderRadius: 20, border: '1px solid rgba(34,197,94,0.25)'
+              }}>
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#22c55e', boxShadow: '0 0 6px #22c55e' }} />
+                Sync Engine Online
+              </span>
+              <span style={{
+                display: 'inline-flex', alignItems: 'center', gap: 5,
+                fontSize: 11, fontWeight: 700,
+                color: '#a855f7', background: 'rgba(168,85,247,0.1)',
+                padding: '4px 10px', borderRadius: 20, border: '1px solid rgba(168,85,247,0.25)'
+              }}>
+                Groq 70B AI Active
+              </span>
+            </div>
+          </div>
+
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 12,
+            fontSize: 12,
+            color: L ? '#64748b' : '#71717a',
+            paddingBottom: '16px'
+          }}>
+            <div>&copy; {new Date().getFullYear()} CYPR ViAM. All rights reserved.</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+              <button
+                type="button"
+                onClick={onOpenCinema}
+                style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 'inherit', fontWeight: 600, padding: 0 }}
+              >
+                Cinema
+              </button>
+              <button
+                type="button"
+                onClick={onOpenChat}
+                style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 'inherit', fontWeight: 600, padding: 0 }}
+              >
+                Lounge
+              </button>
+              <button
+                type="button"
+                onClick={onOpenAI}
+                style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 'inherit', fontWeight: 600, padding: 0 }}
+              >
+                ViAM AI
+              </button>
+              {onOpenRooms && (
+                <button
+                  type="button"
+                  onClick={onOpenRooms}
+                  style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 'inherit', fontWeight: 600, padding: 0 }}
+                >
+                  Rooms
+                </button>
+              )}
+            </div>
+          </div>
+        </footer>
 
       </main>
     </div>

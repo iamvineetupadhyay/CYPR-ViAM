@@ -150,6 +150,7 @@ export default function VoiceAssistant({ onCommand, onSearchMovie, onGlobalVoice
     <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
       <button
         onClick={toggleListen}
+        className="voice-assistant-btn"
         style={{
           height: '34px',
           padding: showLabel ? '0 12px' : '0',
@@ -173,7 +174,7 @@ export default function VoiceAssistant({ onCommand, onSearchMovie, onGlobalVoice
         title="ViAM AI Voice Assistant (Speak: 'Play <movie>', 'Open Cinema', 'Open AI')"
       >
         <Mic size={14} color={isListening ? '#ef4444' : (T.isLight ? '#7e22ce' : '#c084fc')} />
-        {showLabel && <span>{isListening ? 'Listening...' : 'Voice AI'}</span>}
+        {showLabel && <span className="mobile-text-hidden">{isListening ? 'Listening...' : 'Voice AI'}</span>}
       </button>
 
       {/* Floating feedback notification toast */}

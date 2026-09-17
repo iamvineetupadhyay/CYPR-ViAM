@@ -37,7 +37,8 @@ export function getT(theme = 'light') {
     accentBlushBorder: L ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 161, 138, 0.3)',
 
     // ── SURFACES ──
-    surface1: L ? '#FFA18A' : 'rgba(24, 16, 14, 0.95)',          // Header / Top Bar
+    // ── SURFACES ──
+    surface1: L ? 'rgba(255, 255, 255, 0.95)' : 'rgba(24, 16, 14, 0.95)',          // Header / Top Bar
     surface2: L ? '#FFFFFF' : 'rgba(30, 20, 18, 0.92)',          // Primary Cards
     surface3: L ? '#FFEFEA' : 'rgba(40, 26, 23, 0.85)',          // Secondary Tiles / Bento
     surface4: L ? 'rgba(255, 239, 234, 0.75)' : 'rgba(20, 14, 12, 0.65)',
@@ -69,7 +70,7 @@ export function getT(theme = 'light') {
     textMuted4: L ? '#555555' : '#A88981',
 
     // ── HEADER ──
-    headerBg: L ? '#FFA18A' : 'rgba(18, 12, 11, 0.95)',
+    headerBg: L ? 'rgba(255, 255, 255, 0.92)' : 'rgba(18, 12, 11, 0.95)',
     headerBorder: L ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 161, 138, 0.22)',
 
     // ── PILL / NAV BUTTONS ──
@@ -97,7 +98,7 @@ export function getT(theme = 'light') {
     // ── CHAT PAGE SPECIFICS ──
     chatBg: L ? '#FFEFEA' : '#0E0B0A',
     chatSidebarBg: L ? '#FFFFFF' : 'rgba(18, 12, 11, 0.98)',
-    chatHeaderBg: L ? '#FFA18A' : 'rgba(24, 16, 14, 0.95)',
+    chatHeaderBg: L ? 'rgba(255, 255, 255, 0.92)' : 'rgba(24, 16, 14, 0.95)',
     chatSearchBg: L ? '#FFEFEA' : 'rgba(34, 23, 20, 0.75)',
     chatSearchInputBg: L ? '#FFFFFF' : 'rgba(40, 27, 24, 0.85)',
     chatFooterBg: L ? '#FFFFFF' : 'rgba(20, 14, 12, 0.95)',
@@ -134,7 +135,7 @@ export function getT(theme = 'light') {
     cinemaBg: L ? '#FFEFEA' : '#0E0B0A',
     cinemaToolbarBg: L ? '#FFFFFF' : 'rgba(22, 15, 13, 0.92)',
     cinemaSidebarBg: L ? '#FFFFFF' : 'rgba(22, 15, 13, 0.95)',
-    cinemaHeaderBg: L ? '#FFA18A' : 'rgba(22, 15, 13, 0.95)',
+    cinemaHeaderBg: L ? 'rgba(255, 255, 255, 0.92)' : 'rgba(22, 15, 13, 0.95)',
 
     // ── CONNECT PAGE ──
     connectBg: L ? '#FFEFEA' : 'linear-gradient(145deg, #0E0B0A 0%, #1A1210 100%)',
@@ -143,7 +144,7 @@ export function getT(theme = 'light') {
     // ── PROFILE PAGE ──
     profileBg: L ? '#FFEFEA' : '#0E0B0A',
     profileCardBg: L ? '#FFFFFF' : 'rgba(28, 18, 16, 0.85)',
-    profileHeaderBg: L ? '#FFA18A' : 'rgba(32, 21, 18, 0.95)',
+    profileHeaderBg: L ? 'rgba(255, 255, 255, 0.92)' : 'rgba(32, 21, 18, 0.95)',
     profileChipBg: L ? '#FFEFEA' : 'rgba(255, 161, 138, 0.15)',
     profileChipBorder: L ? '1.5px solid #000000' : 'rgba(255, 161, 138, 0.3)',
 

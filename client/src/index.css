@@ -3309,12 +3309,49 @@ body.light-theme .whatsapp-chat-bg {
   display: none !important;
 }
 
+/* Global Mobile Bottom Navigation Dock Visibility */
+.cypr-mobile-bottom-nav {
+  display: none !important;
+}
+
+@keyframes cyprPulse {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7);
+  }
+  70% {
+    transform: scale(1.18);
+    box-shadow: 0 0 0 7px rgba(34, 197, 94, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0);
+  }
+}
+
 /* Mobile & Touch Devices (< 768px) */
 @media (max-width: 768px) {
   body, html {
     overflow-x: hidden;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Show floating bottom navigation dock on mobile */
+  .cypr-mobile-bottom-nav {
+    display: flex !important;
+  }
+
+  /* Ensure page content has bottom clearance above floating nav dock */
+  .page-mobile-padded,
+  .mobile-content-container {
+    padding-bottom: calc(max(16px, env(safe-area-inset-bottom)) + 80px) !important;
+  }
+
+  /* Hide desktop-only nav pills from top header on mobile */
+  .desktop-only-nav,
+  .desktop-nav-pills {
+    display: none !important;
   }
 
   .mobile-back-btn {
@@ -4536,5 +4573,293 @@ body.dark-theme .pof-hero-sticker {
 @media (max-width: 1100px) {
   .pof-hero-sticker {
     display: none;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   CYPR VIAM — MOBILE-FIRST LUXURY RESPONSIVE DESIGN SYSTEM
+   - Compliant with UI/UX Pro Max standards
+   - Floating Glassmorphic Mobile Navigation Dock
+   - Safe-area inset clearance for iOS / Android Home Indicators
+   - Touch Target size >= 48px
+   ══════════════════════════════════════════════════════════════════ */
+
+/* Mobile Bottom Navigation Visibility */
+@media (min-width: 769px) {
+  .cypr-mobile-bottom-nav {
+    display: none !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .cypr-mobile-bottom-nav {
+    display: flex !important;
+  }
+
+  /* Desktop-only pills hidden on mobile top bars */
+  .desktop-only-nav {
+    display: none !important;
+  }
+
+  /* Page main bottom clearance so content isn't covered by bottom dock */
+  .page-mobile-padded {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom)) !important;
+  }
+
+  /* Cinema theater clearance on mobile */
+  .cinema-theater-container {
+    padding-bottom: calc(74px + env(safe-area-inset-bottom)) !important;
+  }
+
+  /* AI page omnibar positioning on mobile */
+  .ai-omnibar-container {
+    bottom: calc(72px + env(safe-area-inset-bottom)) !important;
+    padding: 6px 10px 8px !important;
+  }
+
+  .ai-omnibar-disclaimer {
+    display: none !important;
+  }
+
+  .ai-messages-scroll-area {
+    padding: 16px 14px calc(150px + env(safe-area-inset-bottom)) !important;
+  }
+
+  /* Home hero card mobile sizing */
+  .home-hero-card {
+    padding: 20px 18px !important;
+    border-radius: 18px !important;
+  }
+
+  /* Header compact spacing */
+  .mobile-compact-header {
+    padding: 0 12px !important;
+    height: 54px !important;
+  }
+
+  /* Hide elements on mobile */
+  .hidden-on-mobile,
+  .mobile-text-hidden {
+    display: none !important;
+  }
+
+  .desktop-bullet {
+    display: none !important;
+  }
+}
+
+/* POF Bento Grid Responsive Rules (Screenshot 4 Fix) */
+.pof-bento-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 24px;
+}
+
+.pof-bento-card-wide {
+  grid-column: span 2;
+}
+
+@media (max-width: 768px) {
+  .pof-bento-grid {
+    grid-template-columns: 1fr !important;
+    gap: 16px !important;
+  }
+  .pof-bento-card-wide {
+    grid-column: span 1 !important;
+  }
+  .pof-bento-grid .pof-card {
+    padding: 22px 18px !important;
+    min-height: auto !important;
+  }
+
+  /* ConnectPage Action Dock Mobile Fit (Screenshot 2 Fix) */
+  .pof-action-dock {
+    border-radius: 22px !important;
+    padding: 12px 14px !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    max-width: 360px !important;
+    gap: 12px !important;
+    box-sizing: border-box !important;
+  }
+  .pof-action-dock > button {
+    width: 100% !important;
+    border-radius: 14px !important;
+    padding: 14px 20px !important;
+    justify-content: center !important;
+  }
+  .pof-action-dock form {
+    width: 100% !important;
+    display: flex !important;
+    gap: 8px !important;
+  }
+  .pof-action-dock form input {
+    flex: 1 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  /* SourcePicker Modal Mobile Responsive Rules (Screenshot 3 Fix) */
+  .source-picker-modal {
+    padding: 14px 12px !important;
+    max-height: calc(92dvh) !important;
+  }
+  .source-picker-banner {
+    padding: 10px 14px !important;
+    margin-bottom: 12px !important;
+  }
+  .source-picker-tabs {
+    overflow-x: auto !important;
+    white-space: nowrap !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+  .source-picker-tab-btn {
+    flex-shrink: 0 !important;
+    flex: initial !important;
+  }
+}
+
+@media (min-width: 769px) {
+  .mobile-only-nav {
+    display: none !important;
+  }
+}
+
+/* Hide mobile bottom dock when actively chatting inside a thread */
+body.mobile-chat-open .cypr-mobile-bottom-nav {
+  display: none !important;
+}
+
+/* RoomsPage Mobile Responsive Fixes (Screenshots 2 & 3) */
+@media (max-width: 640px) {
+  .rooms-metrics-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 10px !important;
+  }
+  .rooms-policy-banner {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 12px !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .rooms-main-grid {
+    grid-template-columns: 1fr !important;
+    gap: 16px !important;
+  }
+}
+
+/* Live Pulse Animation for Cinema Tab */
+@keyframes cyprPulse {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7);
+  }
+  70% {
+    transform: scale(1.15);
+    box-shadow: 0 0 0 7px rgba(34, 197, 94, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0);
+  }
+}
+
+/* Ultra small mobile screen brand title hide to avoid crowding */
+@media (max-width: 440px) {
+  .mobile-brand-title {
+    display: none !important;
+  }
+}
+
+/* Embedded In-Page Cinema SourcePicker */
+.source-picker-inline {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  border-radius: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  box-sizing: border-box !important;
+}
+
+/* ========================================================================= */
+/* JIOHOTSTAR CINEMA PLAYER DESIGN SYSTEM */
+/* ========================================================================= */
+.hotstar-theater-container {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.hotstar-theater-container video {
+  max-height: 100%;
+  max-width: 100%;
+}
+
+.hotstar-fullscreen {
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: 100vw !important;
+  max-height: 100vh !important;
+  border-radius: 0 !important;
+}
+
+.hotstar-scrubber-wrapper:hover .hotstar-scrubber-thumb {
+  transform: translateX(-50%) scale(1.4) !important;
+  box-shadow: 0 0 18px #00d2ff, 0 0 6px #ffffff !important;
+}
+
+/* Sleek Hotstar Dual-Ring Glowing Spinner */
+.hotstar-spinner {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 3px solid rgba(0, 210, 255, 0.15);
+  border-top-color: #00d2ff;
+  border-right-color: #0c58d0;
+  animation: hotstarSpin 0.9s cubic-bezier(0.55, 0.15, 0.45, 0.85) infinite;
+  box-shadow: 0 0 25px rgba(0, 210, 255, 0.4);
+}
+
+@keyframes hotstarSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* Double-Tap 10s Skip Ripple Pulse */
+@keyframes hotstarRipple {
+  0% {
+    opacity: 0;
+    transform: translateY(-50%) scale(0.6);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-50%) scale(1.08);
+  }
+  70% {
+    opacity: 0.9;
+    transform: translateY(-50%) scale(1.0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-50%) scale(1.2);
+  }
+}
+
+/* Center Play/Pause Splash Ripple */
+@keyframes hotstarPlaySplash {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.5);
+  }
+  40% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.35);
   }
 }

@@ -91,6 +91,20 @@ export function useWebRTC(socket, roomId, user) {
 
   // Initialize Local Media Stream (Camera + Mic) ON DEMAND
   const initLocalMedia = useCallback(async (isVideo = true, withAudio = true) => {
+    // Check if mediaDevices and getUserMedia are supported in the current context
+    const hasMediaDevices = typeof navigator !== 'undefined' && !!navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function';
+
+    if (!hasMediaDevices) {
+      console.warn('[WebRTC] Note: Camera/Mic requires HTTPS or localhost in mobile browsers. Using synthetic stream for signaling.');
+      const synthStream = createSyntheticStream();
+      localStreamRef.current = synthStream;
+      setLocalStream(synthStream);
+      if (pcRef.current) {
+        attachLocalTracks(pcRef.current);
+      }
+      return synthStream;
+    }
+
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: isVideo ? {
@@ -111,8 +125,8 @@ export function useWebRTC(socket, roomId, user) {
       }
       return stream;
     } catch (err) {
-      console.warn('[WebRTC] Camera/Mic access failed, checking fallback options:', err);
-      if (withAudio) {
+      console.warn('[WebRTC] Camera/Mic access note, checking audio-only or synthetic fallback:', err?.message || err);
+      if (withAudio && navigator.mediaDevices?.getUserMedia) {
         try {
           const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
           localStreamRef.current = audioStream;

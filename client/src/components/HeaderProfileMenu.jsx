@@ -69,7 +69,7 @@ export default function HeaderProfileMenu({ userAccount, onOpenProfile, onOpenHi
           }} />
         </div>
 
-        <span style={{
+        <span className="mobile-text-hidden" style={{
           fontSize: '12.5px', fontWeight: '800', color: T.textPrimary,
           fontFamily: 'Plus Jakarta Sans, sans-serif', maxWidth: '90px',
           overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'

@@ -11,6 +11,7 @@ import RoomsPage from './pages/RoomsPage';
 import FloatingCallWindow from './components/FloatingCallWindow';
 import GlobalIncomingCallModal from './components/GlobalIncomingCallModal';
 import RoomPasscodeModal from './components/RoomPasscodeModal';
+import MobileBottomNav from './components/MobileBottomNav';
 import { useWebRTC } from './hooks/useWebRTC';
 import { SERVER_URL } from './utils/apiUrl';
 
@@ -59,6 +60,25 @@ export default function App() {
   });
 
   const [theme, setTheme] = useState(() => localStorage.getItem('cypr_theme') || 'light');
+  const [unreadChatCount, setUnreadChatCount] = useState(0);
+
+  // Track unread messages for mobile bottom navigation dock badge
+  useEffect(() => {
+    if (!socket) return;
+    const handleIncomingChatMessage = () => {
+      if (page !== 'chat') {
+        setUnreadChatCount((prev) => prev + 1);
+      }
+    };
+    socket.on('chat-message-received', handleIncomingChatMessage);
+    return () => socket.off('chat-message-received', handleIncomingChatMessage);
+  }, [socket, page]);
+
+  useEffect(() => {
+    if (page === 'chat') {
+      setUnreadChatCount(0);
+    }
+  }, [page]);
 
   // Handle Theme switching on root element
   useEffect(() => {
@@ -596,6 +616,17 @@ export default function App() {
           onOpenProfile={() => setPage('profile')}
           onOpenCall={handleOpenCall}
           onLeave={handleLeave}
+        />
+      )}
+
+      {/* Luxury Floating Glassmorphic Mobile Bottom Navigation Dock */}
+      {page !== 'connect' && page !== 'call' && (
+        <MobileBottomNav
+          activePage={page}
+          onNavigate={(targetPage) => setPage(targetPage)}
+          mediaState={mediaState}
+          unreadCount={unreadChatCount}
+          theme={theme}
         />
       )}
 

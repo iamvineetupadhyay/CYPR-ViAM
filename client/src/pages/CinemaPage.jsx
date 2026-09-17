@@ -84,6 +84,7 @@ export default function CinemaPage({
       const decrypted = await decryptPayload(data, roomId);
       if (decrypted) {
         setMediaState(decrypted);
+        if (decrypted.url) setShowSourcePicker(false);
         onMediaChange?.(decrypted);
       }
     });
@@ -93,6 +94,7 @@ export default function CinemaPage({
         const decrypted = await decryptPayload(data, roomId);
         if (decrypted) {
           setMediaState(decrypted);
+          if (decrypted.url) setShowSourcePicker(false);
           onMediaChange?.(decrypted);
         }
       }
@@ -209,14 +211,19 @@ export default function CinemaPage({
   }, [socket, roomId, onMediaChange, startLocalCall, createOfferAndSend, stopLocalMedia]);
 
   const handleSelectMedia = async (newMedia) => {
+    const isLocal = Boolean(newMedia?.isLocalSharedStream || newMedia?.localBlobUrl);
     const updated = {
-      ...mediaState,
       ...newMedia,
+      localBlobUrl: isLocal ? newMedia.localBlobUrl : null,
+      isLocalSharedStream: isLocal,
+      streamId: isLocal ? (newMedia.streamId || null) : null,
       currentTime: 0,
       isPlaying: true,
       senderSocketId: socket?.id
     };
     setMediaState(updated);
+    setShowSourcePicker(false);
+    setInitialQuery('');
     onMediaChange?.(updated);
 
     socket?.emit('media-change', updated);
@@ -351,7 +358,7 @@ export default function CinemaPage({
                 objectFit: 'contain'
               }}
             />
-            <span style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '-0.03em', color: T.isLight ? '#000000' : '#FFFFFF' }}>
+            <span className="mobile-brand-title" style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '-0.03em', color: T.isLight ? '#000000' : '#FFFFFF' }}>
               CYPR ViAM
             </span>
           </div>
@@ -379,16 +386,22 @@ export default function CinemaPage({
         {/* Right Toolbar: Exact Clean "4 Pills + 1 Mic" Layout */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
 
-          {/* Pill 1: Choose Movie */}
+          {/* Pill 1: Choose Movie / Back to Player */}
           <button
             className="cinema-header-pill"
-            onClick={() => setShowSourcePicker(true)}
+            onClick={() => {
+              if (mediaState?.url) {
+                setShowSourcePicker(prev => !prev);
+              } else {
+                setShowSourcePicker(true);
+              }
+            }}
             style={{
               display: 'flex', alignItems: 'center', gap: '8px',
               height: '36px', padding: '0 14px', borderRadius: '20px',
-              background: T.pillBg,
-              border: `1px solid ${T.pillBorder}`,
-              color: T.pillText, fontSize: '13px', fontWeight: '700',
+              background: (showSourcePicker && mediaState?.url) ? 'rgba(255, 85, 0, 0.15)' : T.pillBg,
+              border: (showSourcePicker && mediaState?.url) ? '1.5px solid #ff5500' : `1px solid ${T.pillBorder}`,
+              color: (showSourcePicker && mediaState?.url) ? '#ff5500' : T.pillText, fontSize: '13px', fontWeight: '700',
               cursor: 'pointer', transition: 'all 0.15s ease'
             }}
             onMouseEnter={e => {
@@ -397,19 +410,21 @@ export default function CinemaPage({
               e.currentTarget.style.color = '#ff7733';
             }}
             onMouseLeave={e => {
-              e.currentTarget.style.background = T.pillBg;
-              e.currentTarget.style.borderColor = T.pillBorder;
-              e.currentTarget.style.color = T.pillText;
+              e.currentTarget.style.background = (showSourcePicker && mediaState?.url) ? 'rgba(255, 85, 0, 0.15)' : T.pillBg;
+              e.currentTarget.style.borderColor = (showSourcePicker && mediaState?.url) ? '1.5px solid #ff5500' : T.pillBorder;
+              e.currentTarget.style.color = (showSourcePicker && mediaState?.url) ? '#ff5500' : T.pillText;
             }}
-            title="Browse & Choose Movies"
+            title={showSourcePicker && mediaState?.url ? "Return to Cinema Video Screen" : "Browse & Choose Movies"}
           >
-            <Film size={15} color="#ff7733" />
-            <span className="cinema-pill-text">Choose Movie</span>
+            <Film size={15} color={showSourcePicker && mediaState?.url ? "#ff5500" : "#ff7733"} />
+            <span className="cinema-pill-text">
+              {showSourcePicker && mediaState?.url ? "Back to Player" : "Choose Movie"}
+            </span>
           </button>
 
           {/* Pill 2: Lounge Chat */}
           <button
-            className="cinema-header-pill"
+            className="cinema-header-pill desktop-only-nav"
             onClick={() => {
               setUnreadCount(0);
               onOpenChat?.();
@@ -452,7 +467,7 @@ export default function CinemaPage({
 
           {/* Pill 3: ViAM AI Navigation */}
           <button
-            className="cinema-header-pill"
+            className="cinema-header-pill desktop-only-nav"
             onClick={onOpenAI}
             style={{
               display: 'flex', alignItems: 'center', gap: '8px',
@@ -479,7 +494,7 @@ export default function CinemaPage({
           </button>
 
           {/* Vertical Divider */}
-          <div style={{ width: '1px', height: '20px', background: T.border2, margin: '0 2px' }} />
+          <div className="desktop-only-nav" style={{ width: '1px', height: '20px', background: T.border2, margin: '0 2px' }} />
 
           {/* Pill 4: User Profile Menu */}
           <HeaderProfileMenu
@@ -497,31 +512,49 @@ export default function CinemaPage({
       {/* ========================================================================= */}
       <div style={{ flex: 1, display: 'flex', overflow: 'hidden', position: 'relative' }}>
 
-        {/* CENTER COLUMN: 4K CINEMA SCREEN & PLAYBACK */}
-        <div style={{ flex: 1, background: '#000', display: 'flex', flexDirection: 'column', position: 'relative', overflow: 'hidden' }}>
-          <CinemaPlayer
-            mediaState={mediaState}
-            socket={socket}
-            currentUser={currentUser}
-            roomId={roomId}
-            onOpenSourcePicker={() => setShowSourcePicker(true)}
-            onMediaChange={handleSelectMedia}
-          >
-            {/* Floating WebRTC Duo Webcams (Face-to-Face Live Overlay on Player ONLY IF Sidebar is Closed) */}
-            {!showChatSidebar && isVideoActive && (
-              <VideoCall
-                layoutMode="floating"
-                localStream={localStream}
-                remoteStream={remoteStream}
-                isCamOff={isCamOff}
-                toggleCam={toggleCam}
-                isCallConnected={isCallConnected}
-                peerName={peerName}
-                currentUser={currentUser}
-                audioEnabled={false}
-              />
-            )}
-          </CinemaPlayer>
+        {/* CENTER COLUMN: 4K CINEMA SCREEN & PLAYBACK OR INLINE MOVIE PICKER */}
+        <div className="cinema-theater-container" style={{ flex: 1, background: '#000', display: 'flex', flexDirection: 'column', position: 'relative', overflow: 'hidden' }}>
+          {(!mediaState?.url || showSourcePicker) ? (
+            <SourcePicker
+              inline={true}
+              isOpen={true}
+              onClose={() => {
+                if (mediaState?.url) {
+                  setShowSourcePicker(false);
+                  setInitialQuery('');
+                }
+              }}
+              onSelectMedia={handleSelectMedia}
+              initialQuery={initialQuery}
+              theme={theme}
+              roomId={roomId}
+              currentlyPlaying={mediaState?.url ? mediaState : null}
+            />
+          ) : (
+            <CinemaPlayer
+              mediaState={mediaState}
+              socket={socket}
+              currentUser={currentUser}
+              roomId={roomId}
+              onOpenSourcePicker={() => setShowSourcePicker(true)}
+              onMediaChange={handleSelectMedia}
+            >
+              {/* Floating WebRTC Duo Webcams (Face-to-Face Live Overlay on Player ONLY IF Sidebar is Closed) */}
+              {!showChatSidebar && isVideoActive && (
+                <VideoCall
+                  layoutMode="floating"
+                  localStream={localStream}
+                  remoteStream={remoteStream}
+                  isCamOff={isCamOff}
+                  toggleCam={toggleCam}
+                  isCallConnected={isCallConnected}
+                  peerName={peerName}
+                  currentUser={currentUser}
+                  audioEnabled={false}
+                />
+              )}
+            </CinemaPlayer>
+          )}
 
           {/* 🌟 FLOATING ICON-ONLY TOGGLE BUTTON TO RE-OPEN CHAT WHEN CUT/COLLAPSED */}
           {!showChatSidebar && (
@@ -811,14 +844,6 @@ export default function CinemaPage({
 
       </div>
 
-      {/* Source Picker Modal */}
-      <SourcePicker
-        isOpen={showSourcePicker}
-        onClose={() => { setShowSourcePicker(false); setInitialQuery(''); }}
-        onSelectMedia={handleSelectMedia}
-        initialQuery={initialQuery}
-        theme={theme}
-      />
 
       {/* Groq AI Cinema Companion Floating Drawer */}
       <AiCinemaCompanion

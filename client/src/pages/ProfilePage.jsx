@@ -225,7 +225,7 @@ export default function ProfilePage({ userAccount, onBack, onRejoinRoom, onPlayS
 
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
             <img src="/viam_logo.png" alt="CYPR ViAM" style={{ height: "30px", objectFit: "contain" }} />
-            <span style={{ fontSize: "19px", fontWeight: 800, letterSpacing: "-0.03em", color: T.isLight ? "#000000" : "#FFFFFF" }}>
+            <span className="mobile-brand-title" style={{ fontSize: "19px", fontWeight: 800, letterSpacing: "-0.03em", color: T.isLight ? "#000000" : "#FFFFFF" }}>
               CYPR ViAM
             </span>
           </div>
@@ -244,7 +244,7 @@ export default function ProfilePage({ userAccount, onBack, onRejoinRoom, onPlayS
         </div>
       </header>
 
-      <main style={{ flex: 1, maxWidth: "1280px", width: "100%", margin: "0 auto", padding: "32px 32px 60px", display: "grid", gridTemplateColumns: "280px 1fr", gap: "28px" }}>
+      <main className="page-mobile-padded" style={{ flex: 1, maxWidth: "1280px", width: "100%", margin: "0 auto", padding: "clamp(16px, 3vw, 32px) clamp(14px, 3vw, 32px) 60px", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: "28px" }}>
         <aside style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
           <div style={{ background: T.profileCardBg, border: `1px solid ${T.profileBorder}`, borderRadius: "16px", padding: "24px", textAlign: "center", boxShadow: T.isLight ? '0 4px 18px rgba(0,0,0,0.05)' : 'none' }}>
             <img src={displayAvatar} alt={user?.name || "User"} onError={e => { e.target.src = AVATAR_PRESETS[0]; }} style={{ width: "88px", height: "88px", borderRadius: "50%", objectFit: "cover", border: "3px solid #ff5500", display: "block", margin: "0 auto 14px" }} />
