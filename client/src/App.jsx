@@ -245,8 +245,29 @@ export default function App() {
       setPage('create-room');
       return;
     }
+    if (page === 'cinema' && target === 'home' && window.history.state?.loungePage === 'cinema') {
+      window.history.back();
+      return;
+    }
     setPage(target);
   };
+
+  useEffect(() => {
+    if (page === 'cinema' && roomId && currentUser && window.history.state?.loungePage !== 'cinema') {
+      const base = '/?room=' + encodeURIComponent(roomId);
+      window.history.replaceState({ loungePage: 'home', roomId }, '', base + '&page=home');
+      window.history.pushState({ loungePage: 'cinema', roomId }, '', base + '&page=cinema');
+    }
+    const onBack = event => {
+      if (!currentUser || !roomId || event.state?.roomId !== roomId) return;
+      const target = event.state.loungePage;
+      if (['home','cinema','chat','rooms','ai','call','profile','connect'].includes(target)) {
+        setPage(target === 'connect' ? 'home' : target);
+      }
+    };
+    window.addEventListener('popstate', onBack);
+    return () => window.removeEventListener('popstate', onBack);
+  }, [currentUser, roomId, page]);
 
   const handleAuthenticated = (user) => {
     if (!user) return;
@@ -586,7 +607,13 @@ export default function App() {
     });
 
     newSocket.on('initial-media-state', (state) => { if (state) setMediaState(state); });
-    newSocket.on('media-changed', (state) => setMediaState(state));
+    newSocket.on('media-changed', state => {
+      setMediaState(state);
+      if (state?.isLocalSharedStream && state.senderSocketId !== newSocket.id &&
+          sessionStorage.getItem('cypr_active_room')) {
+        setPage(previous => previous === 'home' ? 'cinema' : previous);
+      }
+    });
 
     // Security Knock & Approval Handlers
     newSocket.on('knock-pending', () => {
@@ -1019,7 +1046,10 @@ export default function App() {
           onNavigate={navigateTo}
           {...sharedProps}
           mediaState={mediaState}
-          onBack={() => setPage('home')}
+          onBack={() => {
+            if (window.history.state?.loungePage === 'cinema') window.history.back();
+            else setPage('home');
+          }}
           onLeave={handleLeave}
           onOpenChat={() => navigateTo('chat')}
           onOpenAI={() => navigateTo('ai')}

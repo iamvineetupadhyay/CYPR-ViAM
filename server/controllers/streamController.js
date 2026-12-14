@@ -1,3 +1,4 @@
+const { Readable, pipeline } = require('node:stream');
 const fs = require('fs');
 const path = require('path');
 const StreamManager = require('../services/streamManager');
@@ -101,16 +102,20 @@ class StreamController {
           existing.fileName !== fileName || existing.mimeType !== mimeType || existing.totalChunks !== totalChunks)) {
         return res.status(409).json({ error: 'This upload ID cannot be used for a different file.' });
       }
+      if (!existing && room.hostOnlyControl && !room.users.has(room.hostSocketId)) return res.status(403).json({ error: 'Wait for the host to join.' });
+      if (!existing && room.hostOnlyControl && room.users.get(room.hostSocketId)?.id !== req.user.id) {
+        return res.status(403).json({ error: 'Only the host can change the movie in this room.' });
+      }
       if (!existing && chunkIndex === 0) {
         const reserved = DBService.reserveUploadQuota(email, streamId);
-        const quota = DBService.getUserQuota(email);
         if (!reserved) {
+          const quota = DBService.getUserQuota(email);
           if (quota.isExhausted) {
             return res.status(429).json({ code: 'UPLOAD_QUOTA_EXHAUSTED', error: 'Your video upload allowance is used up.', quota });
           }
           return res.status(409).json({ error: 'This upload could not be started. Select the video again to retry.' });
         }
-      } else if (!existing || !DBService.hasUploadQuotaReservation(email, streamId)) {
+      } else if (!existing || existing.ownerEmail !== email) {
         return res.status(403).json({ error: 'Start the upload with its first chunk.' });
       }
       const result = StreamManager.writeChunk({
@@ -133,7 +138,7 @@ class StreamController {
         percent: result.percent,
         receivedBytes: result.receivedBytes,
         fileSize: result.fileSize,
-        quota: DBService.getUserQuota(email),
+        complete: result.chunksReceived === totalChunks,
       });
     } catch (err) {
       console.error('[StreamController uploadChunk Error]', err);
@@ -179,79 +184,41 @@ class StreamController {
         return res.status(404).json({ error: 'Stream not found or expired' });
       }
 
-      const stat = fs.statSync(stream.filePath);
-      const totalSize = stream.fileSize || stat.size;
-
-      // Mark playback active (cancels 30m idle trap, starts 5-hour co-watching clock)
-
-      // Ensure we have at least some data written
-      if (stat.size === 0 && totalSize === 0) {
-        return res.status(503).json({ error: 'Stream buffer initializing...' });
-      }
-
+      const total = stream.fileSize;
       const range = req.headers.range;
-      const mimeType = stream.mimeType || 'video/mp4';
-      const trackDeliveredBytes = (fileStream) => {
-        StreamManager.endResponseAtExpiry(stream, fileStream, res);
-        let delivered = 0;
-        fileStream.on('data', (chunk) => { delivered += chunk.length; });
-        res.on('finish', () => { if (delivered > 0) DBService.recordAnalytics('streamed_bytes', delivered); });
-      };
-
+      let start = 0;
+      let end = total - 1;
       if (range) {
-        // Parse HTTP Range: bytes=start-end
-        const parts = range.replace(/bytes=/, '').split('-');
-        const start = parseInt(parts[0], 10);
-        let end = parts[1] ? parseInt(parts[1], 10) : totalSize - 1;
-
-        // If client asks for end beyond what is currently written on disk, clamp to current written size - 1
-        if (end >= stat.size) {
-          end = stat.size - 1;
+        const parts = /^bytes=(\d*)-(\d*)$/i.exec(range);
+        if (parts && !parts[1]) start = Math.max(0, total - Number(parts[2]));
+        else if (parts) {
+          start = Number(parts[1]);
+          if (parts[2]) end = Math.min(Number(parts[2]), end);
         }
-
-        if (start > end || start >= totalSize) {
-          res.setHeader('Content-Range', `bytes */${totalSize}`);
-          return res.status(416).end();
+        if (!parts || !Number.isSafeInteger(start) || start > end) {
+          return res.status(416).set('Content-Range', 'bytes */' + total).end();
         }
-
-        const chunkSize = (end - start) + 1;
-        const fileStream = fs.createReadStream(stream.filePath, { start, end });
-        trackDeliveredBytes(fileStream);
-
-        res.writeHead(206, {
-          'Content-Range': `bytes ${start}-${end}/${totalSize}`,
-          'Accept-Ranges': 'bytes',
-          'Content-Length': chunkSize,
-          'Content-Type': mimeType,
-          'Cache-Control': 'no-cache, no-store, must-revalidate',
-          'Access-Control-Allow-Origin': '*',
-          'X-Content-Type-Options': 'nosniff'
-        });
-
-        // Clean up file descriptor if client disconnects or aborts
-        req.on('close', () => {
-          fileStream.destroy();
-        });
-
-        fileStream.pipe(res);
-      } else {
-        // Full content request (initial probe or metadata fetch)
-        res.writeHead(200, {
-          'Content-Length': stat.size,
-          'Content-Type': mimeType,
-          'Accept-Ranges': 'bytes',
-          'Cache-Control': 'no-cache, no-store, must-revalidate',
-          'Access-Control-Allow-Origin': '*',
-          'X-Content-Type-Options': 'nosniff'
-        });
-
-        const fileStream = fs.createReadStream(stream.filePath);
-        trackDeliveredBytes(fileStream);
-        req.on('close', () => {
-          fileStream.destroy();
-        });
-        fileStream.pipe(res);
+        res.status(206).set('Content-Range', `bytes ${start}-${end}/${total}`);
       }
+      res.set({
+        'Content-Type': stream.mimeType || 'video/mp4',
+        'Content-Length': String(end - start + 1),
+        'Accept-Ranges': 'bytes',
+        'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff'
+      });
+      if (req.method === 'HEAD') return res.end();
+      const controller = new AbortController();
+      res.once('close', () => controller.abort());
+      const source = stream.uploadedAt
+        ? fs.createReadStream(stream.filePath, { start, end, highWaterMark: 256 * 1024 })
+        : Readable.from(StreamManager.readRange(stream, start, end, controller.signal), { objectMode: false });
+      StreamManager.endResponseAtExpiry(stream, source, res);
+      let delivered = 0;
+      source.on('data', chunk => { delivered += chunk.length; });
+      pipeline(source, res, () => {
+        if (delivered) DBService.recordAnalytics('streamed_bytes', delivered);
+      });
     } catch (err) {
       console.error('[StreamController streamVideo Error]', err);
       if (!res.headersSent) {

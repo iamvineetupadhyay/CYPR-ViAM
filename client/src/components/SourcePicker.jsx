@@ -6,7 +6,7 @@ import {
 import { CURATED_COUPLE_PICKS, HDHUB4U_TOP_PICKS, detectSourceType, extractYouTubeId } from '../utils/movieSources';
 import { SERVER_URL } from '../utils/apiUrl';
 import { getT } from '../utils/themeTokens';
-import { startLocalStream } from '../utils/localStreamer';
+import { startLocalStream, getRoomUpload, getActiveStream } from '../utils/localStreamer';
 
 const FEATURED_CINEMA_MOVIES = [
   {
@@ -169,6 +169,7 @@ export default function SourcePicker({
   isOpen,
   onClose,
   onSelectMedia,
+  accountId,
   initialQuery = '',
   theme,
   roomId,
@@ -208,6 +209,28 @@ export default function SourcePicker({
   const [confirmUploadOpen, setConfirmUploadOpen] = useState(false);
   const [dockUpload, setDockUpload] = useState(null); // { status: 'uploading' | 'ready', percent: number, fileName: string, streamInstance: object, mediaPayload: object }
   const dockFileInputRef = useRef(null);
+  const observeUpload = tx => {
+    const streamInstance = {
+      streamId: tx.streamId, fileSize: tx.fileSize, mimeType: tx.mimeType, cancel: () => tx.abort()
+    };
+    const update = progress => setDockUpload({
+      status: progress?.error ? 'error' : progress?.isComplete ? 'ready' : 'uploading',
+      playable: progress?.isReady, percent: progress?.percent || 0, fileName: tx.fileName,
+      streamInstance, streamUrl: tx.streamUrl, error: progress?.error,
+      code: progress?.code, resetAt: progress?.resetAt
+    });
+    update(tx.progress);
+    tx.onProgress = update;
+  };
+
+  useEffect(() => {
+    const tx = getRoomUpload(roomId, accountId);
+    if (tx) observeUpload(tx);
+    return () => {
+      const current = getRoomUpload(roomId, accountId);
+      if (current) current.onProgress = null;
+    };
+  }, [roomId, accountId]);
 
   // AI Recommendation & Watch History state
   const [aiPrompt, setAiPrompt] = useState('');
@@ -618,18 +641,8 @@ export default function SourcePicker({
 
   const proceedWithLocalStream = (file) => {
     setCodecWarning(null);
-    const streamInstance = startLocalStream(file, roomId, (progress) => {
-      setDockUpload(current => current?.streamInstance !== streamInstance ? current : {
-        ...current,
-        status: progress.error ? 'error' : progress.isComplete ? 'ready' : 'uploading',
-        error: progress.error,
-        code: progress.code,
-        resetAt: progress.resetAt,
-        percent: progress.percent ?? current.percent,
-        streamUrl: progress.streamUrl
-      });
-    });
-    setDockUpload({ status: 'uploading', percent: 0, fileName: file.name, streamInstance });
+    const { streamId } = startLocalStream(file, roomId, null, accountId);
+    observeUpload(getActiveStream(streamId));
     setLocalFileName(file.name);
   };
 
@@ -662,11 +675,14 @@ export default function SourcePicker({
     setLocalFileName('');
   };
 
-  const handleDockPlayUploaded = () => {
+  const handleDockPlayUploaded = async () => {
     const { streamInstance, streamUrl, fileName } = dockUpload;
-    onSelectMedia({ sourceType: 'local', url: streamUrl, localBlobUrl: streamInstance.localBlobUrl,
+    const accepted = await onSelectMedia({ sourceType: 'local', url: streamUrl,
       isLocalSharedStream: true, streamId: streamInstance.streamId, title: fileName,
       fileSize: streamInstance.fileSize, mimeType: streamInstance.mimeType });
+    if (accepted === false) return;
+    const tx = getActiveStream(streamInstance.streamId);
+    if (tx) { tx.shared = true; tx.onProgress = null; }
     saveToWatchHistory({ title: fileName, sourceType: 'local' });
     setDockUpload(null);
     onClose();
@@ -2322,7 +2338,7 @@ export default function SourcePicker({
               </div>
             </div>
 
-            {dockUpload.status === 'ready' ? (
+            {dockUpload.playable && (
               <button
                 type="button"
                 className="viam-spotlight-action"
@@ -2332,7 +2348,8 @@ export default function SourcePicker({
                 <Play size={13} strokeWidth={1.5} />
                 <span>Play</span>
               </button>
-            ) : (
+            )}
+            {dockUpload.status !== 'ready' && (
               <button
                 type="button"
                 className="viam-command-dock-trigger"

@@ -36,8 +36,6 @@ export class LocalStreamTransmitter {
     this.chunkSize = 4 * 1024 * 1024;
     this.totalChunks = Math.max(1, Math.ceil(this.fileSize / this.chunkSize));
 
-    // Instant local zero-delay blob URL for host
-    this.localBlobUrl = file instanceof Blob ? URL.createObjectURL(file) : '';
 
     // Remote HTTP range stream URL accessible to all peers on any network
     this.streamUrl = `${SERVER_URL}/api/stream/video/${this.streamId}`;
@@ -101,7 +99,7 @@ export class LocalStreamTransmitter {
       if (uploadResult?.accessToken) {
         this.streamUrl = `${SERVER_URL}/api/stream/video/${this.streamId}?token=${encodeURIComponent(uploadResult.accessToken)}`;
       }
-      if (typeof window !== 'undefined' && uploadResult?.quota && chunkIndex === 0) {
+      if (typeof window !== 'undefined' && chunkIndex === 0) {
         window.dispatchEvent(new Event('user-quota-updated'));
       }
 
@@ -145,6 +143,7 @@ export class LocalStreamTransmitter {
   }
 
   notifyProgress(data) {
+    this.progress = data;
     if (this.onProgress) {
       try {
         this.onProgress(data);
@@ -183,6 +182,8 @@ export class LocalStreamTransmitter {
       remainingIndices.push(i);
     }
 
+    // MP4 indexes often live at the end of the file.
+    if (remainingIndices.length > 2) remainingIndices.splice(1, 0, remainingIndices.pop());
     const CONCURRENCY = 3;
     const retries = new Map();
     const worker = async () => {
@@ -197,7 +198,7 @@ export class LocalStreamTransmitter {
             if (err.retryable === false || attempts >= 3) throw err;
             retries.set(nextIndex, attempts);
             console.warn(`[LocalStreamer] Chunk ${nextIndex} failed, re-queueing:`, err.message);
-            remainingIndices.push(nextIndex);
+            remainingIndices.unshift(nextIndex);
             // Brief pause before retry
             await new Promise(r => setTimeout(r, 800));
           }
@@ -206,7 +207,8 @@ export class LocalStreamTransmitter {
     };
 
     const workers = [];
-    for (let w = 0; w < Math.min(CONCURRENCY, remainingIndices.length); w++) {
+    const count = Math.min(CONCURRENCY, remainingIndices.length);
+    for (let w = 0; w < count; w++) {
       workers.push(worker());
     }
 
@@ -236,11 +238,6 @@ export class LocalStreamTransmitter {
       } catch (e) {}
     }
     this.activeControllers.clear();
-    if (this.localBlobUrl) {
-      try {
-        URL.revokeObjectURL(this.localBlobUrl);
-      } catch (e) {}
-    }
     activeTransmitters.delete(this.streamId);
     console.log(`🛑 [LocalStreamer] Stream ${this.streamId} aborted.`);
   }
@@ -249,7 +246,7 @@ export class LocalStreamTransmitter {
 /**
  * Initiates local file streaming to room members across any network.
  */
-export function startLocalStream(file, roomId, onProgress) {
+export function startLocalStream(file, roomId, onProgress, accountId) {
   // Abort any existing stream for this room to conserve bandwidth
   for (const [id, tx] of activeTransmitters.entries()) {
     if (tx.roomId === (roomId || 'default').toLowerCase().trim()) {
@@ -258,10 +255,11 @@ export function startLocalStream(file, roomId, onProgress) {
   }
 
   const transmitter = new LocalStreamTransmitter(file, roomId, onProgress);
+  transmitter.accountId = accountId;
   activeTransmitters.set(transmitter.streamId, transmitter);
 
   // Run upload in background (non-blocking)
-  transmitter.start().catch((err) => {
+  transmitter.start().then(() => { transmitter.file = null; transmitter.onProgress = null; }).catch((err) => {
     if (transmitter.aborted) return;
     transmitter.abort();
     transmitter.notifyProgress({
@@ -277,12 +275,19 @@ export function startLocalStream(file, roomId, onProgress) {
   return {
     streamId: transmitter.streamId,
     streamUrl: transmitter.streamUrl,
-    localBlobUrl: transmitter.localBlobUrl,
+
     fileName: transmitter.fileName,
     fileSize: transmitter.fileSize,
     mimeType: transmitter.mimeType,
     cancel: () => transmitter.abort()
   };
+}
+
+export function getRoomUpload(roomId, accountId) {
+  if (!roomId || !accountId) return null;
+  return [...activeTransmitters.values()].find(tx =>
+    tx.roomId === roomId && tx.accountId === accountId && !tx.aborted && !tx.shared
+  );
 }
 
 export function getActiveStream(streamId) {

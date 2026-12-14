@@ -165,6 +165,11 @@ export default function CinemaPlayer({
   const normalizedSrcUrl = normalizeVideoUrl(mediaState.url);
   const [privateVideo, setPrivateVideo] = useState(null);
   const streamId = isLocalStream ? mediaState.streamId : null;
+  const pendingPlayback = useRef(null);
+  useEffect(() => {
+    pendingPlayback.current = null;
+    setStreamProgress(null);
+  }, [streamId]);
   useEffect(() => {
     if (!streamId) return;
     const controller = new AbortController();
@@ -596,15 +601,19 @@ export default function CinemaPlayer({
     if (!video || isYouTube) return;
 
     const handleLoadedMetadata = () => {
+      const playback = isLocalStream && pendingPlayback.current || mediaState;
+      pendingPlayback.current = null;
+      if (isLocalStream) setIsPlaying(Boolean(playback.isPlaying));
       video.volume = volume;
       video.muted = isMuted;
       video.playbackRate = playbackSpeed;
       setDuration(video.duration || 0);
       setIsConnectingBuffer(false);
-      if (mediaState.currentTime) {
-        video.currentTime = mediaState.currentTime;
+      if (playback.currentTime || (isLocalStream && playback.currentTime === 0 && video.currentTime > 0.5)) {
+        video.currentTime = playback.currentTime;
       }
-      if (mediaState.isPlaying) {
+      if (isLocalStream && !playback.isPlaying) video.pause();
+      if (playback.isPlaying) {
         video.play().catch((err) => {
           if (err.name === 'NotAllowedError') {
             setAutoplayBlocked(true);
@@ -616,35 +625,40 @@ export default function CinemaPlayer({
     };
 
     const handlePlay = () => {
-      if (isBlockedBySync()) return;
       setIsPlaying(true);
+      if (isLocalStream || isBlockedBySync()) return;
       socket?.emit('media-play', { currentTime: video.currentTime || 0 });
     };
 
     const handlePause = () => {
-      if (isBlockedBySync()) return;
       setIsPlaying(false);
+      if (isLocalStream || isBlockedBySync()) return;
       socket?.emit('media-pause', { currentTime: video.currentTime || 0 });
     };
 
     const handleSeeked = () => {
-      if (isBlockedBySync()) return;
+      if (isLocalStream || isBlockedBySync()) return;
       socket?.emit('media-seek', { currentTime: video.currentTime || 0 });
     };
 
+    const handleEnded = () => {
+      if (isLocalStream && isSyncMaster) socket?.emit('media-pause', { currentTime: video.currentTime });
+    };
     const handleWaiting = () => {
       setIsStalled(true);
     };
 
     const handlePlaying = () => {
       setIsStalled(false);
-      setAutoplayBlocked(false);
+      if (!video.muted) setAutoplayBlocked(false);
     };
 
+    if (isLocalStream && video.readyState >= 1) handleLoadedMetadata();
     video.addEventListener('loadedmetadata', handleLoadedMetadata);
     video.addEventListener('play', handlePlay);
     video.addEventListener('pause', handlePause);
     video.addEventListener('seeked', handleSeeked);
+    video.addEventListener('ended', handleEnded);
     video.addEventListener('waiting', handleWaiting);
     video.addEventListener('playing', handlePlaying);
 
@@ -653,6 +667,7 @@ export default function CinemaPlayer({
       video.removeEventListener('play', handlePlay);
       video.removeEventListener('pause', handlePause);
       video.removeEventListener('seeked', handleSeeked);
+      video.removeEventListener('ended', handleEnded);
       video.removeEventListener('waiting', handleWaiting);
       video.removeEventListener('playing', handlePlaying);
     };
@@ -664,7 +679,14 @@ export default function CinemaPlayer({
   useEffect(() => {
     if (!socket) return;
 
+    const rememberWhileLoading = changes => {
+      if (!isLocalStream || videoRef.current?.readyState >= 1) return false;
+      pendingPlayback.current = { ...(pendingPlayback.current || mediaState), ...changes };
+      return true;
+    };
+
     const onMediaPlayed = (data) => {
+      if (rememberWhileLoading({ isPlaying: true, currentTime: data?.currentTime })) return;
       const t = typeof data?.currentTime === 'number' ? data.currentTime : 0;
       blockOutgoingSync(1400);
       setIsPlaying(true);
@@ -688,6 +710,7 @@ export default function CinemaPlayer({
     };
 
     const onMediaPaused = (data) => {
+      if (rememberWhileLoading({ isPlaying: false, currentTime: data?.currentTime })) return;
       const t = typeof data?.currentTime === 'number' ? data.currentTime : undefined;
       blockOutgoingSync(1400);
       setIsPlaying(false);
@@ -705,6 +728,7 @@ export default function CinemaPlayer({
     };
 
     const onMediaSeeked = (data) => {
+      if (rememberWhileLoading({ currentTime: data?.currentTime })) return;
       const t = typeof data?.currentTime === 'number' ? data.currentTime : 0;
       blockOutgoingSync(1400);
       setCurrentTime(t);
@@ -783,7 +807,7 @@ export default function CinemaPlayer({
       socket.off('media-seeked', onMediaSeeked);
       socket.off('media-heartbeat', onMediaHeartbeat);
     };
-  }, [socket, isYouTube, isSyncMaster, playbackSpeed]);
+  }, [socket, isYouTube, isSyncMaster, playbackSpeed, streamId, mediaState]);
 
   // Periodic heartbeat emitted ONLY by the designated Master Clock
   useEffect(() => {
@@ -818,6 +842,13 @@ export default function CinemaPlayer({
     } else {
       const video = videoRef.current;
       if (!video) return;
+      if (isLocalStream) {
+        const play = video.paused;
+        const send = () => socket?.emit(play ? 'media-play' : 'media-pause', { currentTime: video.currentTime });
+        if (play) video.play().then(send).catch(() => setAutoplayBlocked(true));
+        else { video.pause(); send(); }
+        return;
+      }
       if (!video.paused) video.pause();
       else video.play().catch(error => {
         if (error.name === 'NotAllowedError') setAutoplayBlocked(true);
@@ -843,7 +874,7 @@ export default function CinemaPlayer({
       videoRef.current.currentTime = target;
     }
 
-    if (isYouTube) socket?.emit('media-seek', { currentTime: target });
+    if (isYouTube || isLocalStream) socket?.emit('media-seek', { currentTime: target });
   };
 
   // Screen Click / Double Click Handler (Left double-tap = -10s, Right double-tap = +10s)
@@ -981,7 +1012,7 @@ export default function CinemaPlayer({
     } else if (videoRef.current) {
       videoRef.current.currentTime = targetTime;
     }
-    if (isYouTube) socket?.emit('media-seek', { currentTime: targetTime });
+    if (isYouTube || isLocalStream) socket?.emit('media-seek', { currentTime: targetTime });
   };
 
   const handleSubtitleUpload = (e) => {
@@ -1010,7 +1041,7 @@ export default function CinemaPlayer({
 
   // Force video reload whenever active source changes
   useEffect(() => {
-    if (videoRef.current && activeSrc && !isYouTube && !isEmbed) {
+    if (videoRef.current && activeSrc && !isLocalStream && !isYouTube && !isEmbed) {
       videoRef.current.load();
       if (mediaState.isPlaying) {
         videoRef.current.play().catch(() => {});
@@ -1323,8 +1354,7 @@ export default function CinemaPlayer({
               left: '50%',
               transform: 'translateX(-50%)',
               zIndex: 50,
-              background: 'linear-gradient(135deg, #00d2ff 0%, #0c58d0 100%)',
-              boxShadow: '0 4px 25px rgba(0, 210, 255, 0.55)',
+              background: 'rgba(20,20,20,0.9)',
               color: '#ffffff',
               border: 'none',
               borderRadius: '24px',
@@ -1338,7 +1368,7 @@ export default function CinemaPlayer({
             }}
           >
             <Volume2 size={16} />
-            <span>🔊 Tap to Unmute & Sync Sound</span>
+            <span>Tap to enable sound</span>
           </button>
         )}
 
@@ -1436,7 +1466,9 @@ export default function CinemaPlayer({
       <div className="lounge-player-bar lounge-titlebar" data-visible={isEmbed || showControls || !isPlaying}>
         {onOpenSourcePicker && <button onClick={onOpenSourcePicker} aria-label="Open movie library"><ChevronLeft size={16}/><span>Library</span></button>}
         <strong title={mediaState.title}>{mediaState.title || 'Cinema'}</strong>
-        <small>{isSyncMaster ? 'Host' : syncStatus === 'gliding' ? 'Syncing' : ''}</small>
+        <small>{streamId && streamProgress?.streamId === streamId && !streamProgress.isComplete
+          ? streamProgress.error || 'Uploading ' + streamProgress.percent + '%'
+          : isSyncMaster ? 'Host' : syncStatus === 'gliding' ? 'Syncing' : ''}</small>
         {!!mediaState.servers?.length && <select aria-label="Playback server" value={mediaState.servers.findIndex(s => s.url === mediaState.url)}
           onChange={e => { const i = Number(e.target.value); handleSwitchServer(mediaState.servers[i], i); }}>
           {mediaState.servers.every(s => s.url !== mediaState.url) && <option value="-1">Current source</option>}

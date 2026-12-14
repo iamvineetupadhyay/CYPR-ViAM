@@ -30,7 +30,7 @@ const quickAiPrompts = [
 ───────────────────────────────────────── */
 export default function ChatPage({
   currentUser, roomId, socket, roomUsers = [],
-  roomPhoto, mediaState, onMediaChange, onOpenHome, onOpenCinema, onOpenAI, onOpenRooms, onOpenProfile, onOpenCall, onLeave,
+  roomPhoto, mediaState, onOpenHome, onOpenCinema, onOpenAI, onOpenRooms, onOpenProfile, onOpenCall, onLeave,
   onToggleTheme,
   onGlobalVoiceAction,
   theme = 'light'
@@ -232,12 +232,6 @@ export default function ChatPage({
       }
     });
 
-    socket.on('media-changed', (newMedia) => {
-      if (newMedia) {
-        onMediaChange?.(newMedia);
-      }
-    });
-
     return () => {
       socket.off('initial-chat-history');
       socket.off('chat-message-received');
@@ -249,7 +243,6 @@ export default function ChatPage({
       socket.off('partner-typing');
       socket.off('partner-typing-stop');
       socket.off('user-left');
-      socket.off('media-changed');
     };
   }, [socket, roomId]);
 

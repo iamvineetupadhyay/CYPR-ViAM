@@ -1,3 +1,4 @@
+const { EventEmitter, once } = require('node:events');
 const fs = require('fs');
 const path = require('path');
 const r2Storage = require('./r2StorageService');
@@ -52,6 +53,7 @@ class StreamManager {
       filePath,
       receivedBytes: 0,
       chunksReceived: new Set(),
+      arrivals: new EventEmitter(),
       ready: false,
       r2UploadStarted: false,
       status: 'IDLE_UNWATCHED', // 'IDLE_UNWATCHED' | 'PLAYING' | 'EXPIRED'
@@ -72,7 +74,7 @@ class StreamManager {
    */
   static onPlaybackStarted(streamId) {
     const stream = this.getStream(streamId);
-    if (!stream?.uploadedAt) return null;
+    if (!stream?.ready) return null;
 
     stream.lastAccessedAt = Date.now();
 
@@ -80,8 +82,8 @@ class StreamManager {
       const now = Date.now();
       stream.status = 'PLAYING';
       stream.firstPlayedAt = now;
-      stream.watchExpiresAt = stream.uploadedAt + 5 * 3600000;
-      if (r2Storage.isConfigured()) DBService.saveStoredStream(stream);
+      stream.watchExpiresAt = (stream.uploadedAt || stream.createdAt) + 5 * 3600000;
+      if (stream.persisted) DBService.saveStoredStream(stream);
       console.log(`[StreamManager] 🎬 Playback started for stream ${streamId}. 5-Hour Watch Timer activated (Expires at: ${new Date(stream.watchExpiresAt).toLocaleTimeString()})`);
     }
 
@@ -105,11 +107,17 @@ class StreamManager {
       });
     }
 
+    if (chunkIndex === 0) stream.chunkSize = chunkBuffer.length;
     const offset = Math.max(0, Number(startByte) || 0);
     if (!stream.chunksReceived.has(chunkIndex)) {
       const fd = fs.openSync(stream.filePath, 'r+');
       try {
-        fs.writeSync(fd, chunkBuffer, 0, chunkBuffer.length, offset);
+        let written = 0;
+        while (written < chunkBuffer.length) {
+          const count = fs.writeSync(fd, chunkBuffer, written, chunkBuffer.length - written, offset + written);
+          if (!count) throw new Error('Could not write video data.');
+          written += count;
+        }
       } finally {
         fs.closeSync(fd);
       }
@@ -117,6 +125,7 @@ class StreamManager {
 
     const newChunk = chunkIndex === undefined || !stream.chunksReceived.has(Number(chunkIndex));
     if (chunkIndex !== undefined) stream.chunksReceived.add(Number(chunkIndex));
+    if (newChunk) stream.arrivals.emit(String(chunkIndex));
     if (newChunk) stream.receivedBytes = Math.min(stream.fileSize, stream.receivedBytes + chunkBuffer.length);
     stream.lastAccessedAt = Date.now();
 
@@ -128,11 +137,16 @@ class StreamManager {
     if (stream.receivedBytes >= stream.fileSize && !stream.uploadedAt) {
       stream.uploadedAt = Date.now();
       stream.idleExpiresAt = stream.uploadedAt + 2 * 3600000;
+      if (stream.firstPlayedAt) stream.watchExpiresAt = stream.uploadedAt + 5 * 3600000;
+      try {
+        DBService.saveVideoUsage(stream, stream.uploadedAt);
+        if (stream.pendingWatchMs) DBService.addVideoWatchTime(streamId, stream.pendingWatchMs);
+      } catch (error) { console.warn('[Video history]', error.code || error.name); }
     }
     if (stream.uploadedAt && r2Storage.isConfigured() && !stream.r2UploadStarted) {
       stream.r2UploadStarted = true;
       stream.remoteUpload = r2Storage.uploadStream(stream.streamId, stream.filePath, stream.fileName, stream.mimeType, stream.fileSize)
-        .then(() => DBService.saveStoredStream(stream))
+        .then(() => { stream.persisted = true; DBService.saveStoredStream(stream); })
         .catch((err) => { stream.r2UploadStarted = false; console.warn('[StreamManager] R2 upload failed:', err.message); });
     }
 
@@ -162,6 +176,30 @@ class StreamManager {
     return DBService.getStoredStream(streamId);
   }
 
+  // Concurrent writes can create sparse files. Only read confirmed chunks.
+  static async *readRange(stream, start, end, signal) {
+    const file = await fs.promises.open(stream.filePath, 'r');
+    try {
+      for (let offset = start; offset <= end;) {
+        signal.throwIfAborted();
+        const index = Math.floor(offset / stream.chunkSize);
+        if (!stream.chunksReceived.has(index)) {
+          await once(stream.arrivals, String(index), {
+            signal: AbortSignal.any([signal, AbortSignal.timeout(120000)])
+          });
+        }
+        const limit = Math.min(end + 1, (index + 1) * stream.chunkSize);
+        const buffer = Buffer.allocUnsafe(Math.min(limit - offset, 256 * 1024));
+        const { bytesRead } = await file.read(buffer, 0, buffer.length, offset);
+        if (!bytesRead) throw new Error('Video data unavailable.');
+        offset += bytesRead;
+        yield buffer.subarray(0, bytesRead);
+      }
+    } finally {
+      await file.close();
+    }
+  }
+
   static expiry(stream) {
     return stream.expiresAt || stream.watchExpiresAt || stream.idleExpiresAt;
   }
@@ -173,9 +211,16 @@ class StreamManager {
 
   static trackRoomPlayback(streamId, playing) {
     const stream = activeStreams.get(streamId);
-    if (!stream?.uploadedAt) return;
+    if (!stream?.ready) return;
     const now = Math.min(Date.now(), this.expiry(stream));
-    if (stream.playingSince) DBService.addVideoWatchTime(streamId, Math.max(0, now - stream.playingSince));
+    if (stream.playingSince) {
+      const elapsed = Math.max(0, now - stream.playingSince);
+      if (!stream.uploadedAt) stream.pendingWatchMs = (stream.pendingWatchMs || 0) + elapsed;
+      else {
+        try { DBService.addVideoWatchTime(streamId, elapsed); }
+        catch (error) { console.warn('[Watch time]', error.code || error.name); }
+      }
+    }
     stream.playingSince = playing && now < this.expiry(stream) ? now : null;
   }
 

@@ -13,22 +13,22 @@ function sanitizeTime(time) {
 const DBService = require('../services/dbService');
 
 function registerMediaHandlers(io, socket, state) {
-  socket.on('media-change', (newMedia) => {
-    if (!state.currentRoom) return;
-    const room = RoomStore.getRoom(state.currentRoom);
-    if (!room || !room.users.has(socket.id)) return;
+  socket.on('media-change', (newMedia, ack) => {
+    const respond = result => { if (typeof ack === 'function') ack(result); };
+    const room = state.currentRoom && RoomStore.getRoom(state.currentRoom);
+    if (!room?.users.has(socket.id)) return respond({ error: 'Reconnect to the room and try again.' });
+    if (room.hostOnlyControl && room.hostSocketId !== socket.id) return respond({ error: 'Only the host can change the movie.' });
+    if (!mediaControlLimiter(socket.id)) return respond({ error: 'Wait a moment and try again.' });
 
-    if (room.hostOnlyControl && room.hostSocketId !== socket.id) return;
-    if (!mediaControlLimiter(socket.id)) return;
-
-    // Clean up old local stream if replaced by another stream or an online movie
-    const isLocal = Boolean(newMedia?.isLocalSharedStream || newMedia?.localBlobUrl);
+    const isLocal = Boolean(newMedia?.isLocalSharedStream || newMedia?.sourceType === 'local' || newMedia?.localBlobUrl);
+    const stream = isLocal && StreamManager.getStream(newMedia.streamId);
+    if (isLocal && (!stream || !(stream.ready || stream.expiresAt) || stream.roomId !== state.currentRoom)) {
+      return respond({ error: 'This upload is not available in this room.' });
+    }
     if (room.mediaState?.streamId && (!isLocal || room.mediaState.streamId !== newMedia?.streamId)) {
       StreamManager.trackRoomPlayback(room.mediaState.streamId, false);
     }
 
-    const stream = isLocal && StreamManager.getStream(newMedia.streamId);
-    if (isLocal && (!stream?.uploadedAt || stream.roomId !== state.currentRoom)) return;
     if (stream) {
       StreamManager.onPlaybackStarted(stream.streamId);
       StreamManager.trackRoomPlayback(stream.streamId, true);
@@ -37,7 +37,8 @@ function registerMediaHandlers(io, socket, state) {
       ...newMedia,
       hostOnlyControl: Boolean(room.hostOnlyControl),
       hostSocketId: room.hostSocketId,
-      localBlobUrl: isLocal ? newMedia.localBlobUrl : null,
+      localBlobUrl: null,
+      url: isLocal ? '/api/stream/video/' + stream.streamId : newMedia.url,
       isLocalSharedStream: isLocal,
       streamId: isLocal ? (newMedia.streamId || null) : null,
       currentTime: 0,
@@ -47,17 +48,18 @@ function registerMediaHandlers(io, socket, state) {
       updatedAt: Date.now()
     };
 
+    io.to(state.currentRoom).emit('media-changed', room.mediaState);
+    respond({ success: true });
     // Log watch activity to DB for AI personalization & memory
     if (newMedia && newMedia.title && newMedia.title !== 'No movie selected') {
       DBService.logActivity(state.currentUser?.email, state.currentUser?.name, state.currentRoom, 'watch', newMedia.title);
       DBService.recordAnalytics('movies_played');
       DBService.recordSystemEvent({ category: 'playback', action: 'movie_started', actorId: state.currentUser?.id, targetId: state.currentRoom, details: { sourceType: String(newMedia.sourceType || 'unknown').slice(0, 32) } });
       if (state.currentUser?.email) {
-        DBService.addWatchHistory({ userEmail: state.currentUser.email, roomId: state.currentRoom, movieTitle: newMedia.title, moviePoster: newMedia.poster, sourceType: newMedia.sourceType, url: newMedia.url });
+        try { DBService.addWatchHistory({ userEmail: state.currentUser.email, roomId: state.currentRoom, movieTitle: newMedia.title, moviePoster: newMedia.poster, sourceType: newMedia.sourceType, url: room.mediaState.url }); }
+        catch (err) { console.warn('[Watch history]', err.code || err.name); }
       }
     }
-
-    io.to(state.currentRoom).emit('media-changed', room.mediaState);
   });
 
   socket.on('media-play', (payload) => {
@@ -189,7 +191,7 @@ function registerMediaHandlers(io, socket, state) {
   socket.on('media-sync-request', () => {
     if (!state.currentRoom) return;
     const room = RoomStore.getRoom(state.currentRoom);
-    if (room && room.mediaState) {
+    if (room?.users.has(socket.id) && room.mediaState) {
       // Calculate real-time elapsed position if stream was playing
       let currentPosition = room.mediaState.currentTime || 0;
       if (room.mediaState.isPlaying && room.mediaState.updatedAt) {

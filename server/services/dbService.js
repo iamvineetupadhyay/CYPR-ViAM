@@ -614,7 +614,7 @@ class DBService {
     }
   }
 
-  static getUserQuota(email) {
+  static getUserQuota(email, uploadOnly = false) {
     const cleanEmail = String(email || '').trim().toLowerCase();
     const now = Date.now();
     // Conditional rollover prevents a second worker resetting a newly spent credit.
@@ -630,6 +630,7 @@ class DBService {
     const diffMs = Math.max(0, resetAt - now);
     const resetsInDays = Math.max(1, Math.ceil(diffMs / (24 * 60 * 60 * 1000)));
 
+    if (uploadOnly) return { maxAllowed, isExhausted: remaining <= 0 };
     const balance = db.prepare('SELECT * FROM ai_message_balance WHERE userId=?').get(user.id);
     // Legacy counters lack a last-spend timestamp. Honour their existing expiry once.
     const legacyWeek = !balance && db.prepare('SELECT * FROM ai_credit_usage WHERE userId=? AND resetAt>?').get(user.id, now);
@@ -707,7 +708,7 @@ class DBService {
     try {
       const reserve = db.transaction(() => {
         if (db.prepare('SELECT 1 FROM upload_quota_reservations WHERE streamId=? LIMIT 1').get(cleanStreamId)) return false;
-        const quota = this.getUserQuota(cleanEmail);
+        const quota = this.getUserQuota(cleanEmail, true);
         if (quota.isExhausted) return false;
         const update = db.prepare(`
           UPDATE users SET weeklyUploadsUsed = weeklyUploadsUsed + 1

@@ -49,6 +49,7 @@ export default function CinemaPage({
   const [showSourcePicker, setShowSourcePicker] = useState(!initialMedia?.url);
   const [showAiCompanion, setShowAiCompanion] = useState(false);
   const [initialQuery, setInitialQuery] = useState('');
+  const [mediaError, setMediaError] = useState('');
   const [copied, setCopied] = useState(false);
   const [messages, setMessages] = useState([]);
   const [urlInput, setUrlInput] = useState('');
@@ -83,25 +84,16 @@ export default function CinemaPage({
   useEffect(() => {
     if (!socket) return;
 
-    socket.on('media-changed', async (data) => {
-      const decrypted = await decryptPayload(data, roomId);
-      if (decrypted) {
-        setMediaState(decrypted);
-        if (decrypted.url) setShowSourcePicker(false);
-        onMediaChange?.(decrypted);
-      }
-    });
-
-    socket.on('initial-media-state', async (data) => {
-      if (data) {
-        const decrypted = await decryptPayload(data, roomId);
-        if (decrypted) {
-          setMediaState(decrypted);
-          if (decrypted.url) setShowSourcePicker(false);
-          onMediaChange?.(decrypted);
-        }
-      }
-    });
+    const receiveMedia = async data => {
+      if (!data) return;
+      const next = await decryptPayload(data, roomId);
+      if (!next) return;
+      setMediaState(next);
+      if (next.url) setShowSourcePicker(false);
+      setMediaError('');
+    };
+    socket.on('media-changed', receiveMedia);
+    socket.on('initial-media-state', receiveMedia);
 
     socket.on('initial-chat-history', async (history) => {
       if (Array.isArray(history) && history.length > 0) {
@@ -199,8 +191,8 @@ export default function CinemaPage({
     });
 
     return () => {
-      socket.off('media-changed');
-      socket.off('initial-media-state');
+      socket.off('media-changed', receiveMedia);
+      socket.off('initial-media-state', receiveMedia);
       socket.off('initial-chat-history');
       socket.off('chat-message-received');
       socket.off('message-status-update');
@@ -224,6 +216,17 @@ export default function CinemaPage({
       isPlaying: true,
       senderSocketId: socket?.id
     };
+    if (isLocal) {
+      try {
+        if (!socket?.connected) throw new Error();
+        const result = await socket.timeout(20000).emitWithAck('media-change', updated);
+        if (result?.success) return true;
+        setMediaError(result?.error || 'Could not start playback. Try again.');
+      } catch {
+        setMediaError('Playback was not confirmed. Check your connection and try again.');
+      }
+      return false;
+    }
     setMediaState(updated);
     setShowSourcePicker(false);
     setInitialQuery('');
@@ -372,6 +375,7 @@ export default function CinemaPage({
             overflow: 'hidden'
           }}
         >
+          {mediaError && <p role="alert">{mediaError}</p>}
           {webrtc?.mediaError && <p role="alert">{webrtc.mediaError}</p>}
           {(!mediaState?.url || showSourcePicker) ? (
             <SourcePicker
@@ -383,6 +387,7 @@ export default function CinemaPage({
                   setInitialQuery('');
                 }
               }}
+              accountId={currentUser?.id}
               onSelectMedia={handleSelectMedia}
               onToggleChat={() => {
                 setShowChatSidebar((v) => !v);
