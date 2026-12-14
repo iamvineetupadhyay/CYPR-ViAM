@@ -737,9 +737,8 @@ class DBService {
         @deviceId, @signupIp, @handle, @discoverable, @tier, @weeklyUploadsUsed, @quotaResetAt,
         @createdAt, @updatedAt, @settingsJson
       ${otp !== undefined ? 'WHERE EXISTS (SELECT 1 FROM otps WHERE email=@email AND otp=@otp AND expiresAt>@now)' : ''}
-      RETURNING *
     `);
-    return stmt.get({
+    const result = stmt.run({
       id: user.id,
       name: user.name,
       email: user.email.toLowerCase(),
@@ -767,6 +766,10 @@ class DBService {
       settingsJson: JSON.stringify(otp === undefined ? {} : { findme: user.discoverable ? 'friends' : 'nobody', inviteme: 'friends' }),
       ...(otp !== undefined ? { otp, now: Date.now() } : {})
     });
+    const created = this.getUserByEmail(user.email);
+    if (created?.id === user.id) return created;
+    if (!result.changes) return null;
+    throw new Error('Could not confirm the new account after writing it.');
   }
 
   static updateUserProfile(email, profileData) {
