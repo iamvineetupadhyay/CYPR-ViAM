@@ -713,7 +713,9 @@ class DBService {
   }
 
   static createVerifiedUser(user, otp) {
-    const created = this.createUser(user, otp);
+    const verification = this.getOtp(user.email);
+    if (!verification || verification.otp !== otp || Number(verification.expiresAt) <= Date.now()) return null;
+    const created = this.createUser(user, { findme: user.discoverable ? 'friends' : 'nobody', inviteme: 'friends' });
     if (!created) return null;
     try {
       db.prepare('DELETE FROM otps WHERE email=? AND otp=?').run(user.email, otp);
@@ -723,22 +725,8 @@ class DBService {
     return created;
   }
 
-  static createUser(user, otp) {
-    const stmt = db.prepare(`
-      INSERT INTO users (
-        id, name, email, password, gender, phone, dob, favoriteGenre, bio, avatar,
-        preferredQuality, preferredLanguage, subtitlesEnabled, autoPlayNext, theme,
-        deviceId, signupIp, handle, discoverable, tier, weeklyUploadsUsed, quotaResetAt,
-        createdAt, updatedAt, settingsJson
-      )
-      SELECT
-        @id, @name, @email, @password, @gender, @phone, @dob, @favoriteGenre, @bio, @avatar,
-        @preferredQuality, @preferredLanguage, @subtitlesEnabled, @autoPlayNext, @theme,
-        @deviceId, @signupIp, @handle, @discoverable, @tier, @weeklyUploadsUsed, @quotaResetAt,
-        @createdAt, @updatedAt, @settingsJson
-      ${otp !== undefined ? 'WHERE EXISTS (SELECT 1 FROM otps WHERE email=@email AND otp=@otp AND expiresAt>@now)' : ''}
-    `);
-    const result = stmt.run({
+  static createUser(user, settings = {}) {
+    const fields = {
       id: user.id,
       name: user.name,
       email: user.email.toLowerCase(),
@@ -763,12 +751,13 @@ class DBService {
       quotaResetAt: Number(user.quotaResetAt) || (Date.now() + 7 * 24 * 60 * 60 * 1000),
       createdAt: user.createdAt || new Date().toISOString(),
       updatedAt: user.updatedAt || new Date().toISOString(),
-      settingsJson: JSON.stringify(otp === undefined ? {} : { findme: user.discoverable ? 'friends' : 'nobody', inviteme: 'friends' }),
-      ...(otp !== undefined ? { otp, now: Date.now() } : {})
-    });
+      settingsJson: JSON.stringify(settings)
+    };
+    const columns = Object.keys(fields);
+    db.prepare(`INSERT INTO users (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`)
+      .run(...Object.values(fields));
     const created = this.getUserByEmail(user.email);
     if (created?.id === user.id) return created;
-    if (!result.changes) return null;
     throw new Error('Could not confirm the new account after writing it.');
   }
 
