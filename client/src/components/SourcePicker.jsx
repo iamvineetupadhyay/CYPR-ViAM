@@ -4,7 +4,7 @@ import {
   Sparkles, ExternalLink, RefreshCw, Zap, Tag, ThumbsUp, Check, Sliders, Tv, AlertCircle, Plus, MessageSquare
 } from 'lucide-react';
 import { CURATED_COUPLE_PICKS, HDHUB4U_TOP_PICKS, detectSourceType, extractYouTubeId } from '../utils/movieSources';
-import { SERVER_URL } from '../utils/apiUrl';
+import { SERVER_URL, searchRequest } from '../utils/apiUrl';
 import { getT } from '../utils/themeTokens';
 import { startLocalStream, getRoomUpload, getActiveStream } from '../utils/localStreamer';
 
@@ -263,7 +263,7 @@ export default function SourcePicker({
     }
   }, [isOpen]);
 
-  const searchRequest = useRef(null);
+  const searchController = useRef(null);
   const searchTimer = useRef(null);
   const [searchError, setSearchError] = useState('');
   const isLinkQuery = (q) => {
@@ -328,7 +328,7 @@ export default function SourcePicker({
     if (shouldSearch) searchTimer.current = setTimeout(() => performSearch(searchQuery), 350);
     return () => {
       clearTimeout(searchTimer.current);
-      searchRequest.current?.abort();
+      searchController.current?.abort();
     };
   }, [searchQuery, activeCategory, activeTab, isOpen, aiChatMode]);
 
@@ -413,16 +413,16 @@ export default function SourcePicker({
 
   const performSearch = async (query) => {
     clearTimeout(searchTimer.current);
-    searchRequest.current?.abort();
+    searchController.current?.abort();
     const providers = { hdhub4u: 'hdhub4u', watchanimeworld: 'watchanimeworld', neural: 'neural' };
     const source = providers[activeCategory] || 'all';
     if (!query.trim() && !['hdhub4u', 'watchanimeworld'].includes(source)) return;
     const request = new AbortController();
-    searchRequest.current = request;
+    searchController.current = request;
     setIsSearching(true);
     setSearchError('');
     try {
-      const response = await fetch(SERVER_URL + '/api/search/' + source + '?q=' + encodeURIComponent(query.trim()), { signal: request.signal, headers: { Authorization: 'Bearer ' + (sessionStorage.getItem('cypr_auth_token') || localStorage.getItem('cypr_auth_token') || '') } });
+      const response = await searchRequest(source + '?q=' + encodeURIComponent(query.trim()), request.signal);
       if (!response.ok) throw new Error();
       const data = await response.json();
       if (request.signal.aborted) return;
@@ -443,7 +443,7 @@ export default function SourcePicker({
     setResolvingMovieId(anime.url || anime.id || anime.title);
 
     try {
-      const res = await fetch(`${SERVER_URL}/api/search/watchanimeworld/resolve?url=${encodeURIComponent(anime.url || '')}&title=${encodeURIComponent(anime.title || '')}`);
+      const res = await searchRequest(`watchanimeworld/resolve?url=${encodeURIComponent(anime.url || '')}&title=${encodeURIComponent(anime.title || '')}`);
       const data = await res.json();
 
       if (data && data.servers && data.servers.length > 0) {
@@ -518,7 +518,7 @@ export default function SourcePicker({
     // 4. Auto-resolve external embed movie
     setResolvingMovieId(item.id || item.url);
     try {
-      const res = await fetch(`${SERVER_URL}/api/search/hdhub4u/resolve?title=${encodeURIComponent(item.title)}`);
+      const res = await searchRequest(`hdhub4u/resolve?title=${encodeURIComponent(item.title)}`);
       let data = null;
       try { data = await res.json(); } catch (e) {}
       if (data && data.servers && data.servers.length > 0) {
@@ -557,7 +557,7 @@ export default function SourcePicker({
     saveToWatchHistory({ title: m.title, sourceType: 'hdhub4u', url: m.url });
     setResolvingMovieId(m.url);
     try {
-      const res = await fetch(`${SERVER_URL}/api/search/hdhub4u/resolve?url=${encodeURIComponent(m.url)}`);
+      const res = await searchRequest(`hdhub4u/resolve?url=${encodeURIComponent(m.url)}`);
       let data = null;
       try { data = await res.json(); } catch (e) {}
       if (data && data.servers && data.servers.length > 0) {
@@ -589,7 +589,7 @@ export default function SourcePicker({
     // Fallback if direct extraction fails: search TMDB to get universal stream servers
     try {
       const cleanT = (m.title || '').replace(/\b(download|watch|online|free|full|movie|hindi|dubbed|480p|720p|1080p|2160p|4k|hdr|web dl|webrip|bluray|esub|hevc)\b/gi, '').trim();
-      const tmdbRes = await fetch(`${SERVER_URL}/api/search/movies?q=${encodeURIComponent(cleanT || m.title)}`);
+      const tmdbRes = await searchRequest(`movies?q=${encodeURIComponent(cleanT || m.title)}`);
       const tmdbData = await tmdbRes.json();
       if (tmdbData.results && tmdbData.results.length > 0) {
         const top = tmdbData.results[0];

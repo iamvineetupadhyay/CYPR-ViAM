@@ -51,7 +51,7 @@ class RoomStore {
     if (!roomsDB.has(cleanId)) {
       const cap = isPublic ? 100 : Math.min(Math.max(parseInt(maxCapacity) || 2, 2), 100);
       const savedMessages = DBService.getRoomMessages(cleanId) || [];
-      const hostKey = hostUser ? String(hostUser.email || hostUser.id || '').toLowerCase().trim() : '';
+      const hostKey = hostUser ? String(hostUser.id || hostUser.email || '').toLowerCase().trim() : '';
       const initialApproved = new Set();
       if (hostKey) initialApproved.add(hostKey);
 
@@ -74,7 +74,6 @@ class RoomStore {
             id: 'act_' + Date.now(),
             type: 'create',
             userName: hostUser?.name || 'Host',
-            userEmail: hostUser?.email || '',
             avatar: hostUser?.avatar || '',
             timestamp: Date.now()
           }
@@ -106,7 +105,7 @@ class RoomStore {
   }
 
   static visibleMessages(room, socket) {
-    if (!room?.users.has(socket.id)) return [];
+    if (!room?.users.has(socket.id) || room.chatEnabled === false) return [];
     const userId = socket.data.jwtUser?.id;
     return (room.messages || []).filter(message => {
       if (message.historyExpiresAt && message.historyExpiresAt <= Date.now()) return false;
@@ -140,13 +139,8 @@ class RoomStore {
 
     if (!room.messages) room.messages = [];
     const targetId = String(messageId);
-    let msg = room.messages.find(m => String(m.id || m.timestamp) === targetId || String(m.id) === targetId || String(m.timestamp) === targetId);
-
-    if (!msg) {
-      msg = { id: targetId, reactions: {}, userReactions: {} };
-      room.messages.push(msg);
-    }
-
+    const msg = room.messages.find(m => String(m.id) === targetId);
+    if (!msg) return {};
     if (!msg.userReactions) msg.userReactions = {};
     const uKey = String(userId || 'anon');
 
@@ -174,9 +168,7 @@ class RoomStore {
     if (!room || !room.messages) return null;
 
     const targetId = String(messageId);
-    const msg = room.messages.find(
-      m => String(m.id || m.timestamp) === targetId || String(m.id) === targetId || String(m.timestamp) === targetId
-    );
+    const msg = room.messages.find(m => String(m.id) === targetId);
     if (!msg || !Array.isArray(msg.pollOptions)) return null;
 
     const voterId = String(voter?.userId || voter?.name || 'anon');
@@ -211,6 +203,10 @@ class RoomStore {
     room.waitingUsers.delete(socketId);
 
     if (!user) return null;
+    if (![...room.users.values()].some(member => member.id === user.id)) {
+      for (const response of room.videoResponses?.get(user.id) || []) response.destroy();
+      room.videoResponses?.delete(user.id);
+    }
     if (room.hostSocketId === socketId && !room.users.size) room.hostSocketId = null;
 
     // Re-assign host if host left
@@ -228,6 +224,7 @@ class RoomStore {
       room.cleanupTimer = setTimeout(() => {
         if (roomsDB.has(cleanId) && roomsDB.get(cleanId).users.size === 0) {
           roomsDB.delete(cleanId);
+          require('./streamManager').cleanRoomStreams(cleanId);
           DBService.deleteRoomReservation(cleanId);
           try {
             DBService.deleteRoomMessages(cleanId);
@@ -251,7 +248,6 @@ class RoomStore {
       id: 'act_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
       type: event.type || 'info', // 'create' | 'join' | 'leave' | 'kicked'
       userName: event.userName || 'Member',
-      userEmail: event.userEmail || '',
       avatar: event.avatar || '',
       by: event.by || null,
       timestamp: event.timestamp || Date.now()
@@ -261,6 +257,12 @@ class RoomStore {
     return logItem;
   }
 
+  static publicMember(user) {
+    if (!user) return null;
+    const { id, name, socketId, avatar, handle } = user;
+    return { id, name, socketId, avatar, handle };
+  }
+
   static getRoomDetails(roomId) {
     const cleanId = (roomId || '').toLowerCase().trim();
     const room = roomsDB.get(cleanId);
@@ -268,12 +270,12 @@ class RoomStore {
     return {
       roomId: room.roomId,
       hostSocketId: room.hostSocketId,
-      hostUser: room.hostUser,
+      hostUser: this.publicMember(room.hostUser),
       originalHostName: room.originalHostName,
       isPublic: room.isPublic,
       hasPasscode: !!room.passcodeHash,
       maxCapacity: room.maxCapacity,
-      onlineUsers: Array.from(room.users.values()),
+      onlineUsers: Array.from(room.users.values(), this.publicMember),
       waitingCount: room.waitingUsers?.size || 0,
       activityLogs: room.activityLogs || [],
       messageCount: room.messages?.length || 0,
@@ -282,14 +284,12 @@ class RoomStore {
     };
   }
 
-  static getUserRoomsSummary(userEmail, accountId) {
-    const cleanEmail = (userEmail || '').toLowerCase().trim();
+  static getUserRoomsSummary(accountId) {
     const activeRooms = [];
     for (const [id, room] of roomsDB.entries()) {
-      const isHost = (room.hostUser?.email && room.hostUser.email.toLowerCase() === cleanEmail) ||
-                     (room.originalHostEmail && room.originalHostEmail.toLowerCase() === cleanEmail);
-      const isMember = Array.from(room.users.values()).some(u => (u.email && u.email.toLowerCase() === cleanEmail));
-      const isApproved = room.approvedMembers && (room.approvedMembers.has(cleanEmail));
+      const isHost = room.hostUser?.id === accountId || room.originalHostUserId === accountId;
+      const isMember = Array.from(room.users.values()).some(user => user.id === accountId);
+      const isApproved = room.approvedMembers?.has(String(accountId).toLowerCase());
 
       if (!isHost && !isMember && !isApproved) continue;
       if (room.reserved && !room.users.size && room.inviteExpiresAt && room.inviteExpiresAt <= Date.now()) continue;

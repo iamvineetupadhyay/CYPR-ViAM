@@ -178,7 +178,7 @@ export default function CreateRoomPage({
       isCreateMode: true,
       passcode: accessType === 'pass' ? password.trim() : '',
       maxCapacity: Number(maxCapacity),
-      options: { createOnly: true, name: roomName.trim(), photo, accessType, expiresIn, hostOnlySeek, startsAt, invitee: invitee.trim() }
+      options: { createOnly: true, chatEnabled, avEnabled, name: roomName.trim(), photo, accessType, expiresIn, hostOnlySeek, startsAt, invitee: invitee.trim() }
     };
     const key = JSON.stringify(payload);
     if (pending.current?.key !== key) {

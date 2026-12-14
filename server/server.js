@@ -252,7 +252,6 @@ io.on('connection', (socket) => {
       catch (error) { console.warn('[Platform session metrics]', error.code || error.name); }
     });
   }
-  console.log(`⚡ [Socket Connected] ID: ${socket.id} (Auth: ${socket.data?.isAuthenticated ? socket.data.jwtUser?.email : 'Guest'})`);
 
   const state = {
     currentRoom: null,

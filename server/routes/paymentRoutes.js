@@ -5,6 +5,13 @@ const PaymentController = require('../controllers/paymentController');
 // GET /api/payments/config - Retrieve UPI Merchant VPA & Pricing Plans
 router.get('/config', PaymentController.getConfig);
 
+router.use(require('../middleware/authMiddleware').authenticateToken);
+router.use((req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  next();
+});
+router.get('/status', PaymentController.getStatus);
+
 // POST /api/payments/submit - Submit 12-digit UTR Payment Verification
 router.post('/submit', PaymentController.submitPayment);
 

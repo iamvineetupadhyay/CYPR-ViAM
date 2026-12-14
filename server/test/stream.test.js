@@ -51,6 +51,12 @@ test('private progressive playback waits for missing chunks and charges once', a
   const read = range => fetch(url, { headers: { cookie, range }, signal: AbortSignal.timeout(4000) });
   assert.equal((await read('bytes=196608-')).status, 416);
   assert.equal(await (await read('bytes=-1')).text(), String.fromCharCode(3));
+  const interrupted = await read('bytes=0-');
+  const pending = assert.rejects(interrupted.arrayBuffer(), error => error.name === 'TypeError');
+  RoomStore.removeUserFromRoom(room.roomId, 'guest');
+  await pending;
+  assert.equal((await read('bytes=0-')).status, 403);
+  room.users.set('guest', { id: 'guest' });
   const response = await read('bytes=65535-131072');
   assert.equal(response.status, 206);
   const data = response.arrayBuffer();
@@ -58,6 +64,6 @@ test('private progressive playback waits for missing chunks and charges once', a
   assert.equal((await chunk(1)).status, 200);
   assert.deepEqual(Buffer.from(await data), Buffer.concat([Buffer.of(1), Buffer.alloc(65536, 2), Buffer.of(3)]));
   assert.equal(db.getVideoUsage('host@example.test')[0].uploadedBytes, 196608);
-  room.users.delete('guest');
+  RoomStore.removeUserFromRoom(room.roomId, 'guest');
   assert.equal((await read('bytes=0-')).status, 403);
 });

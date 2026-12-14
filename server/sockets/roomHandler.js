@@ -10,15 +10,49 @@ function generateRoomId() {
 const inviteLimiter = createSocketRateLimiter(4, 60000);
 
 function registerRoomHandlers(io, socket, state) {
+  // Waiting for approval never grants room membership.
+  socket.data.roomState = state;
+  function cancelKnock() {
+    if (state.pendingRoom) RoomStore.getRoom(state.pendingRoom)?.waitingUsers.delete(socket.id);
+    state.pendingRoom = null;
+  }
+  const roomEvents = new Set(['join-room', 'leave-room', 'get-my-rooms', 'get-room-details',
+    'invite-user-by-handle', 'knock-accept', 'knock-deny', 'kick-user']);
+  socket.use(([event, payload], next) => {
+    if (typeof event !== 'string') return;
+    if (socket.data.jwtUser?.exp && socket.data.jwtUser.exp * 1000 <= Date.now()) {
+      socket.emit('auth-error', { message: 'Session expired. Sign in again.' });
+      socket.disconnect(true);
+      return;
+    }
+    if (roomEvents.has(event)) {
+      if (payload && typeof payload === 'object' && !Array.isArray(payload)) next();
+      return;
+    }
+    const room = state.currentRoom && RoomStore.getRoom(state.currentRoom);
+    if (!room?.users.has(socket.id)) {
+      if (event === 'media-change') return next();
+      return;
+    }
+    if (/^(call-|cinema-cam-|webrtc-|peer-ready)/.test(event)) {
+      if (room.avEnabled === false) return;
+    } else if (!/^(media-|host-control-toggle)/.test(event) && room.chatEnabled === false) return;
+    if (/^(get-chat-history|message-|poll-vote|call-invite|webrtc-|player-playback-error)/.test(event)
+        && (!payload || typeof payload !== 'object' || Array.isArray(payload))) return;
+    next();
+  });
 
   socket.on('invite-user-by-handle', async ({ handle } = {}) => {
     const room = RoomStore.getRoom(state.currentRoom);
     if (!room || !room.users.has(socket.id) || !state.currentUser?.id) return socket.emit('room-invitation-result', { success: false, error: 'Join a room before inviting someone.' });
-    if (!inviteLimiter(socket.id)) return socket.emit('room-invitation-result', { success: false, error: 'Wait a minute before sending another invitation.' });
+    if (!inviteLimiter(state.currentUser.id)) return socket.emit('room-invitation-result', { success: false, error: 'Wait a minute before sending another invitation.' });
     const target = DBService.getUserByHandle(handle, socket.data.jwtUser?.email, true);
     if (!target) return socket.emit('room-invitation-result', { success: false, error: 'That username is not available for invitations.' });
     if (target.id === state.currentUser.id) return socket.emit('room-invitation-result', { success: false, error: 'You cannot invite your own account.' });
 
+    if (room.inviteeId && room.inviteeId !== target.id) {
+      return socket.emit('room-invitation-result', { success: false, error: 'This invitation is limited to the original guest.' });
+    }
     const sockets = await io.fetchSockets();
     const recipients = sockets.filter((client) => client.data?.jwtUser?.id === target.id);
     if (!recipients.length) return socket.emit('room-invitation-result', { success: false, error: 'That account is offline. Ask them to join with the room code.' });
@@ -29,7 +63,7 @@ function registerRoomHandlers(io, socket, state) {
   });
 
   socket.on('join-room', async (payload, acknowledge) => {
-    const { roomId, user, passcode, maxCapacity, isCreateMode } = payload || {};
+    const { roomId, passcode, maxCapacity, isCreateMode } = payload || {};
     const options = payload?.options || {};
     const creating = options.createOnly === true;
     const reply = creating && typeof acknowledge === 'function';
@@ -54,31 +88,34 @@ function registerRoomHandlers(io, socket, state) {
           return acknowledge({ roomId: saved.roomId, startsAt: saved.startsAt, delivery: saved.inviteeId ? 'unknown' : null });
         }
       }
-      const cleanRoomId = requestId ? generateRoomId() : String(roomId || '').toLowerCase().trim();
+      const cleanRoomId = creating ? generateRoomId() : String(roomId || '').toLowerCase().trim();
       if (!/^[a-z0-9-]{4,40}$/.test(cleanRoomId)) return reject('INVALID_ROOM', 'Check the room code and try again.');
-      const suppliedUser = user || {};
+      if (!creating) {
+        cancelKnock();
+        if (state.currentRoom && state.currentRoom !== cleanRoomId) leaveRoom(state.currentRoom);
+      }
       state.currentUser = {
-        avatar: suppliedUser.avatar || '',
+        avatar: account.avatar || '',
         id: verifiedUser?.id || null,
         email: verifiedUser?.email || '',
         name: account.name,
-        handle: verifiedUser?.handle || suppliedUser.handle || '',
+        handle: account.handle || '',
         socketId: socket.id
       };
 
       // Get room state
       let room = RoomStore.getRoom(cleanRoomId);
-      if (!room && !requestId) {
+      if (!room && !creating) {
         const saved = DBService.getRoomReservation(cleanRoomId);
         if (saved) room = Object.assign(RoomStore.createOrGetRoom(cleanRoomId, { maxCapacity: saved.maxCapacity }), saved);
       }
       if (options.createOnly && room) return reject('ROOM_EXISTS', 'This room already exists.');
 
       if (!room) {
-        if (!isCreateMode) return reject('ROOM_NOT_FOUND', 'This room is unavailable. Ask the host for a current invite.');
-        const access = options.accessType || (!creating && (passcode ? 'pass' : 'approve'));
+        if (!isCreateMode || !creating) return reject('ROOM_NOT_FOUND', 'This room is unavailable. Ask the host for a current invite.');
+        const access = options.accessType;
         if (!['invite', 'approve', 'pass'].includes(access)) return reject('INVALID_ACCESS', 'Choose a room access mode.');
-        if (creating && (typeof options.name !== 'string' || options.name.trim().length < 3 || options.name.trim().length > 60)) {
+        if (typeof options.name !== 'string' || options.name.trim().length < 3 || options.name.trim().length > 60) {
           return reject('INVALID_NAME', 'Use 3 to 60 characters for the room name.');
         }
         if (access === 'pass' && (typeof passcode !== 'string' || passcode.trim().length < 4 || Buffer.byteLength(passcode.trim()) > 72)) {
@@ -88,7 +125,7 @@ function registerRoomHandlers(io, socket, state) {
           return reject('INVALID_EXPIRY', 'Choose a valid invitation duration.');
         }
         const startsAt = options.startsAt == null ? null : Number(options.startsAt);
-        if (startsAt !== null && (!creating || !Number.isFinite(startsAt) || startsAt <= Date.now() || startsAt > Date.now() + 365 * 86400000)) {
+        if (startsAt !== null && (!Number.isFinite(startsAt) || startsAt <= Date.now() || startsAt > Date.now() + 365 * 86400000)) {
           return reject('INVALID_START', 'Choose a future start within the next year.');
         }
         const inviteOnly = access === 'invite';
@@ -99,7 +136,7 @@ function registerRoomHandlers(io, socket, state) {
         if (tier === 'FREE' && RoomStore.countOwnedRooms(verifiedUser.id) >= 2) {
           return reject('ROOM_LIMIT', 'Free accounts can have up to two rooms. Join an existing room or wait for one to close.');
         }
-        const photo = isCreateMode ? options?.photo : null;
+        const photo = options.photo;
         if (photo && (typeof photo !== 'string' || photo.length > 350000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(photo))) {
           return reject('INVALID_ROOM_PHOTO', 'Choose a JPG, PNG or WebP room photo up to 256 KB.');
         }
@@ -119,6 +156,8 @@ function registerRoomHandlers(io, socket, state) {
         room.startsAt = startsAt;
         room.inviteeId = target?.id || null;
         room.requestId = requestId;
+        room.chatEnabled = options.chatEnabled !== false;
+        room.avEnabled = options.avEnabled !== false;
         room.requiresApproval = access === 'approve';
         room.emptyPolicy = prefs.empty || '1h';
         const expiry = options?.expiresIn || prefs.exp || '24h';
@@ -128,44 +167,38 @@ function registerRoomHandlers(io, socket, state) {
           DBService.recordAnalytics('rooms_created');
           DBService.recordSystemEvent({ category: 'room', action: 'room_created', actorId: verifiedUser.id, targetId: cleanRoomId });
         };
-        if (creating) {
-          room.hostSocketId = null;
-          room.reserved = true;
-          try { DBService.saveRoomReservation(room); }
-          catch {
-            roomsDB.delete(cleanRoomId);
-            return reject('SAVE_FAILED', 'Could not save the room. Try again.');
-          }
-          acknowledge({ roomId: cleanRoomId, startsAt, delivery: target ? 'pending' : null });
-          recordCreation();
-          let delivery = null;
-          if (target) {
-            try {
-              const online = (await io.fetchSockets()).filter(client => client.data?.jwtUser?.id === target.id);
-              if (online.length) {
-                for (const client of online) client.emit('room-invitation', { roomId: cleanRoomId, from: verifiedUser.name, startsAt });
-                delivery = 'notification';
-              } else {
-                const url = new URL('/', process.env.APP_URL || process.env.RENDER_EXTERNAL_URL);
-                if (!['https:', 'http:'].includes(url.protocol)) throw new Error('Invalid app origin');
-                url.searchParams.set('room', cleanRoomId);
-                const safeUrl = url.href.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
-                const result = await require('../services/mailerService').sendEmail(DBService.getAccountEmail(target.id),
-                  'Your CYPR VIAM room invitation', `<p>You have a private room invitation.</p>${startsAt ? `<p>Starts ${new Date(startsAt).toISOString()} (UTC).</p>` : ''}<p><a href="${safeUrl}">Open invitation</a></p>`);
-                delivery = result.simulated || result.previewUrl ? 'failed' : 'email';
-              }
-            } catch { delivery = 'failed'; }
-          }
-          if (target) socket.emit('room-create-delivery', { roomId: cleanRoomId, delivery });
-          return;
+        room.hostSocketId = null;
+        room.reserved = true;
+        try { DBService.saveRoomReservation(room); }
+        catch {
+          roomsDB.delete(cleanRoomId);
+          return reject('SAVE_FAILED', 'Could not save the room. Try again.');
         }
+        acknowledge({ roomId: cleanRoomId, startsAt, delivery: target ? 'pending' : null });
         recordCreation();
+        let delivery = null;
+        if (target) {
+          try {
+            const online = (await io.fetchSockets()).filter(client => client.data?.jwtUser?.id === target.id);
+            if (online.length) {
+              for (const client of online) client.emit('room-invitation', { roomId: cleanRoomId, from: verifiedUser.name, startsAt });
+              delivery = 'notification';
+            } else {
+              const url = new URL('/', process.env.APP_URL || process.env.RENDER_EXTERNAL_URL);
+              if (!['https:', 'http:'].includes(url.protocol)) throw new Error('Invalid app origin');
+              url.searchParams.set('room', cleanRoomId);
+              const safeUrl = url.href.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+              const result = await require('../services/mailerService').sendEmail(DBService.getAccountEmail(target.id),
+                'Your CYPR VIAM room invitation', `<p>You have a private room invitation.</p>${startsAt ? `<p>Starts ${new Date(startsAt).toISOString()} (UTC).</p>` : ''}<p><a href="${safeUrl}">Open invitation</a></p>`);
+              delivery = result.simulated || result.previewUrl ? 'failed' : 'email';
+            }
+          } catch { delivery = 'failed'; }
+        }
+        if (target) socket.emit('room-create-delivery', { roomId: cleanRoomId, delivery });
+        return;
       }
 
-      const isHost = room.hostSocketId === socket.id || Boolean(verifiedUser && (
-        (room.originalHostUserId && room.originalHostUserId === verifiedUser.id) ||
-        (room.originalHostEmail && room.originalHostEmail.toLowerCase() === String(verifiedUser.email || '').toLowerCase())
-      ));
+      const isHost = room.hostSocketId === socket.id || room.originalHostUserId === verifiedUser.id;
 
       // Check if user is already an approved member (reconnecting/refreshing without needing to re-knock)
       const userKey = String(verifiedUser?.id || verifiedUser?.email || socket.id).toLowerCase().trim();
@@ -197,7 +230,7 @@ function registerRoomHandlers(io, socket, state) {
         console.log(`🚪 [Knock Request] User "${state.currentUser.name}" is knocking to enter private room ${cleanRoomId}`);
 
         // Store in waiting queue
-        state.currentRoom = cleanRoomId;
+        state.pendingRoom = cleanRoomId;
         room.waitingUsers.set(socket.id, {
           socketId: socket.id,
           user: state.currentUser,
@@ -213,7 +246,7 @@ function registerRoomHandlers(io, socket, state) {
         // Notify host to approve or deny
         io.to(room.hostSocketId).emit('knock-request', {
           requestId: socket.id,
-          user: state.currentUser,
+          user: RoomStore.publicMember(state.currentUser),
           roomId: cleanRoomId
         });
 
@@ -221,7 +254,6 @@ function registerRoomHandlers(io, socket, state) {
       }
 
       // Direct entry for Host, public room, or pre-approved users
-      state.currentRoom = cleanRoomId;
       completeUserJoin(io, socket, room, state.currentUser, isHost);
     } catch (error) {
       console.error('[Room request failed]', error.code || error.name);
@@ -238,7 +270,8 @@ function registerRoomHandlers(io, socket, state) {
     if (waiting) {
       room.waitingUsers.delete(targetSocketId);
       const targetSocket = io.sockets.sockets.get(targetSocketId);
-      if (targetSocket) {
+      if (targetSocket?.data.roomState?.pendingRoom === room.roomId) {
+        targetSocket.data.roomState.pendingRoom = null;
         if (room.inviteExpiresAt && room.inviteExpiresAt <= Date.now()) {
           return targetSocket.emit('room-error', { code: 'INVITE_EXPIRED', message: 'The invitation expired while you were waiting.' });
         }
@@ -262,7 +295,8 @@ function registerRoomHandlers(io, socket, state) {
     if (waiting) {
       room.waitingUsers.delete(targetSocketId);
       const targetSocket = io.sockets.sockets.get(targetSocketId);
-      if (targetSocket) {
+      if (targetSocket?.data.roomState?.pendingRoom === room.roomId) {
+        targetSocket.data.roomState.pendingRoom = null;
         targetSocket.emit('knock-rejected', {
           message: 'The Room Host declined your request to join this private lounge.'
         });
@@ -273,9 +307,12 @@ function registerRoomHandlers(io, socket, state) {
 
   // Explicit Leave Room Handler
   socket.on('leave-room', ({ roomId }) => {
-    const cleanRoomId = (roomId || state.currentRoom || '').toLowerCase().trim();
-    if (!cleanRoomId) return;
+    const id = String(roomId || state.pendingRoom || state.currentRoom || '').toLowerCase().trim();
+    if (id === state.pendingRoom) cancelKnock();
+    if (id && id === state.currentRoom) leaveRoom(id);
+  });
 
+  function leaveRoom(cleanRoomId) {
     socket.leave(cleanRoomId);
     state.currentRoom = null;
 
@@ -305,7 +342,7 @@ function registerRoomHandlers(io, socket, state) {
         });
       }
 
-      const userList = Array.from(room.users.values());
+      const userList = Array.from(room.users.values(), RoomStore.publicMember);
       io.to(cleanRoomId).emit('room-users-update', {
         users: userList,
         hostSocketId: room.hostSocketId,
@@ -318,31 +355,28 @@ function registerRoomHandlers(io, socket, state) {
       });
       console.log(`👋 [User Left] ${user?.name || socket.id} left room ${cleanRoomId}`);
     }
-  });
+  }
 
   // Host Kicks / Throws User Out of Room
-  socket.on('kick-user', ({ roomId, targetSocketId, targetUserName }) => {
-    const cleanRoomId = (roomId || state.currentRoom || '').toLowerCase().trim();
+  socket.on('kick-user', ({ roomId, targetSocketId }) => {
+    const cleanRoomId = String(roomId || state.currentRoom || '').toLowerCase().trim();
     const room = RoomStore.getRoom(cleanRoomId);
     if (!room) return;
 
-    const verifiedUser = socket.data.jwtUser || null;
-    const isHost = room.hostSocketId === socket.id || Boolean(verifiedUser && (
-      (room.originalHostUserId && room.originalHostUserId === verifiedUser.id) ||
-      (room.originalHostEmail && room.originalHostEmail.toLowerCase() === String(verifiedUser.email || '').toLowerCase())
-    ));
-
+    const isHost = state.currentRoom === cleanRoomId && room.users.has(socket.id) && room.hostSocketId === socket.id;
     if (!isHost) {
       return socket.emit('room-error', { code: 'UNAUTHORIZED', message: 'Only the Room Host can throw/kick users.' });
     }
 
     const targetSocket = targetSocketId ? io.sockets.sockets.get(targetSocketId) : null;
     const targetUser = targetSocketId ? room.users.get(targetSocketId) : null;
-    const kickedName = targetUser?.name || targetUserName || 'Member';
+    if (!targetUser || targetSocketId === socket.id) return;
+    const kickedName = targetUser.name;
 
     if (targetSocketId) {
       RoomStore.removeUserFromRoom(cleanRoomId, targetSocketId);
       if (targetSocket) {
+        targetSocket.data.roomState.currentRoom = null;
         targetSocket.leave(cleanRoomId);
         targetSocket.emit('kicked-from-room', {
           roomId: cleanRoomId,
@@ -369,7 +403,7 @@ function registerRoomHandlers(io, socket, state) {
     });
 
     // Broadcast user update & activity update
-    const userList = Array.from(room.users.values());
+    const userList = Array.from(room.users.values(), RoomStore.publicMember);
     io.to(cleanRoomId).emit('room-users-update', {
       users: userList,
       hostSocketId: room.hostSocketId,
@@ -381,6 +415,7 @@ function registerRoomHandlers(io, socket, state) {
       activities: room.activityLogs || []
     });
 
+    if (room.chatEnabled === false) return;
     // Announce kick in chat
     const kickNotice = {
       id: 'sys_' + Date.now(),
@@ -399,7 +434,7 @@ function registerRoomHandlers(io, socket, state) {
 
   // Query Room Details & Member Logs (for RoomsPage)
   socket.on('get-room-details', ({ roomId }) => {
-    const targetRoomId = (roomId || state.currentRoom || '').toLowerCase().trim();
+    const targetRoomId = String(roomId || state.currentRoom || '').toLowerCase().trim();
     const room = RoomStore.getRoom(targetRoomId);
     if (!room || !room.users.has(socket.id)) return;
     const details = RoomStore.getRoomDetails(targetRoomId);
@@ -415,7 +450,7 @@ function registerRoomHandlers(io, socket, state) {
       socket.emit('my-rooms-response', { activeRooms: [], pastHistory: [] });
       return;
     }
-    const activeRooms = RoomStore.getUserRoomsSummary(cleanEmail, socket.data.jwtUser.id);
+    const activeRooms = RoomStore.getUserRoomsSummary(socket.data.jwtUser.id);
     const dbHistory = cleanEmail ? (DBService.getRoomHistory(cleanEmail, 30) || []) : [];
     socket.emit('my-rooms-response', {
       activeRooms,
@@ -425,6 +460,7 @@ function registerRoomHandlers(io, socket, state) {
 
   // Disconnection handler
   socket.on('disconnect', () => {
+    cancelKnock();
     if (state.currentRoom) {
       const room = RoomStore.getRoom(state.currentRoom);
       const user = RoomStore.removeUserFromRoom(state.currentRoom, socket.id);
@@ -444,7 +480,7 @@ function registerRoomHandlers(io, socket, state) {
         });
 
         // Update remaining users about host change / user count
-        const userList = Array.from(room.users.values());
+        const userList = Array.from(room.users.values(), RoomStore.publicMember);
         io.to(state.currentRoom).emit('room-users-update', {
           users: userList,
           hostSocketId: room.hostSocketId,
@@ -474,6 +510,7 @@ function completeUserJoin(io, socket, room, user, isHost = false) {
     room.hostSocketId = socket.id;
     room.hostUser = user;
   }
+  socket.data.roomState.currentRoom = room.roomId;
   socket.join(room.roomId);
   room.users.set(socket.id, user);
   DBService.recordSystemEvent({ category: 'room', action: 'member_joined', actorId: user.id, targetId: room.roomId });
@@ -489,6 +526,8 @@ function completeUserJoin(io, socket, room, user, isHost = false) {
     roomId: room.roomId,
     isHost: room.hostSocketId === socket.id,
     photo: room.photo || null,
+    chatEnabled: room.chatEnabled !== false,
+    avEnabled: room.avEnabled !== false,
     maxCapacity: room.maxCapacity,
     isPublic: room.isPublic
   });
@@ -521,10 +560,10 @@ function completeUserJoin(io, socket, room, user, isHost = false) {
   }
 
   // Notify all users in the room about current participants and capacity
-  const userList = Array.from(room.users.values());
+  const userList = Array.from(room.users.values(), RoomStore.publicMember);
   io.to(room.roomId).emit('room-users-update', {
     users: userList,
-    newUser: user,
+    newUser: RoomStore.publicMember(user),
     hostSocketId: room.hostSocketId,
     maxCapacity: room.maxCapacity,
     isPublic: room.isPublic

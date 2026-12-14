@@ -306,16 +306,17 @@ export default function ChatPage({
 
   // Filter messages for current active thread
   const threadMessages = messages.filter(m => {
-    if (activeChat.type === 'group') {
-      return m.chatId === 'group' || (!m.chatId && !m.recipientSocketId) || m.target === 'group';
-    } else if (activeChat.type === 'direct') {
-      const partnerSocketId = activeChat.id;
-      return (
-        (m.senderId === partnerSocketId && (m.recipientSocketId === socket?.id || m.recipientSocketId === 'direct')) ||
-        (m.senderId === socket?.id && m.recipientSocketId === partnerSocketId) ||
-        m.chatId === `dm_${partnerSocketId}` ||
-        m.chatId === `dm_${socket?.id}`
-      );
+    if (activeChat.type === 'group') return !m.recipientSocketId || m.recipientSocketId === 'group';
+    if (activeChat.type === 'direct') {
+      const partner = activeChat.id;
+      const account = roomUsers.find(member => member.socketId === partner)?.id;
+      if (account && m.authorAccountId && m.recipientAccountId) {
+        return (m.authorAccountId === currentUser.id && m.recipientAccountId === account) ||
+          (m.recipientAccountId === currentUser.id && m.authorAccountId === account);
+      }
+      return (m.senderId === partner && m.recipientSocketId === socket?.id) ||
+        (m.senderId === socket?.id && m.recipientSocketId === partner) ||
+        (partner === 'viam-ai-bot' && m.chatId === 'dm_viam-ai-bot');
     }
     return true;
   });

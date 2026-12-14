@@ -161,9 +161,19 @@ class StreamController {
       if (!account || account.id !== viewer.accountId || String(account.status || 'ACTIVE').toUpperCase() !== 'ACTIVE' ||
           account.sessionVersion !== viewer.accountSession || !StreamController.canWatch(stream, account.id)) return res.sendStatus(403);
 
+      const room = RoomStore.getRoom(stream.roomId);
+      room.videoResponses ??= new Map();
+      const responses = room.videoResponses.get(account.id) || new Set();
+      responses.add(res);
+      room.videoResponses.set(account.id, responses);
+      res.once('close', () => {
+        responses.delete(res);
+        if (!responses.size && room.videoResponses.get(account.id) === responses) room.videoResponses.delete(account.id);
+      });
       res.locals.viewerId = account.id;
       if (stream && (!stream.filePath || !fs.existsSync(stream.filePath)) && r2Storage.isConfigured()) {
         const remote = await r2Storage.getStream(streamId, stream.fileName, req.headers.range);
+        if (res.destroyed) { remote?.Body?.destroy(); return; }
         if (!remote) return res.status(404).json({ error: 'Stream not found or expired' });
         res.status(remote.$metadata?.httpStatusCode || 200);
         res.setHeader('Content-Type', stream.mimeType || remote.ContentType || 'application/octet-stream');
@@ -176,7 +186,7 @@ class StreamController {
         let sentBytes = 0;
         remote.Body.on('data', (chunk) => { sentBytes += chunk.length; });
         res.once('finish', () => { if (sentBytes) DBService.recordAnalytics('streamed_bytes', sentBytes); });
-        remote.Body.pipe(res);
+        pipeline(remote.Body, res, () => {});
         return;
       }
 

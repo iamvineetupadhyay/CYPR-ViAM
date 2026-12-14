@@ -23,7 +23,7 @@ import CreateRoomPage from './pages/CreateRoomPage';
 import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
 import { useWebRTC } from './hooks/useWebRTC';
-import { SERVER_URL } from './utils/apiUrl';
+import { SERVER_URL, searchRequest } from './utils/apiUrl';
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -90,7 +90,7 @@ import UsagePage from './pages/UsagePage';
 export default function App() {
   const pendingRoomJoin = useRef(null);
   const [socket, setSocket] = useState(null);
-  const [joinedRoomPhoto, setJoinedRoomPhoto] = useState(null);
+  const [joinedRoom, setJoinedRoom] = useState(null);
   const [currentUser, setCurrentUser] = useState(() => {
     try {
       const userStr = localStorage.getItem('cypr_user_account');
@@ -229,7 +229,16 @@ export default function App() {
   const pendingServiceRef = useRef(null);
   const pendingDestinationRef = useRef(null);
 
+  const permissions = joinedRoom?.roomId === roomId ? joinedRoom : null;
+  const chatEnabled = permissions?.chatEnabled !== false;
+  const avEnabled = permissions?.avEnabled !== false;
+  const unavailable = target => (target === 'chat' && !chatEnabled) || (target === 'call' && !avEnabled);
+
   const navigateTo = (target) => {
+    if (unavailable(target)) {
+      setNotice({ text: target === 'chat' ? 'Chat is off in this room.' : 'Voice and video are off in this room.' });
+      return;
+    }
     const roomServices = ['cinema', 'chat', 'ai', 'call'];
     const accountPages = [...roomServices, 'rooms', 'profile', 'upgrade', 'pricing', 'usage'];
     if (accountPages.includes(target) && !currentUser) {
@@ -321,6 +330,17 @@ export default function App() {
   }, [page, currentUser, roomId]);
 
   const [notice, setNotice] = useState(null);
+  useEffect(() => {
+    if ((page === 'chat' && !chatEnabled) || (page === 'call' && !avEnabled)) {
+      setPage('home');
+    }
+  }, [page, chatEnabled, avEnabled]);
+  useEffect(() => {
+    setRoomUsers([]);
+    setIncomingCall(null);
+    setIsCallActive(false);
+    setMediaState({ sourceType: 'none', url: '', title: 'No movie selected', currentTime: 0, isPlaying: false });
+  }, [roomId]);
   useEffect(() => {
     if (!socket || !currentUser) return;
     let timeout;
@@ -469,10 +489,10 @@ export default function App() {
         try {
           const isAnime = /anime|naruto|doraemon|solo leveling|one piece|dragon ball|pokemon|beyblade|jujutsu|bleach|attack on titan/i.test(parsed.query);
           const endpoint = isAnime
-            ? `${SERVER_URL}/api/search/watchanimeworld/resolve?title=${encodeURIComponent(parsed.query)}`
-            : `${SERVER_URL}/api/search/all?q=${encodeURIComponent(parsed.query)}`;
+            ? `watchanimeworld/resolve?title=${encodeURIComponent(parsed.query)}`
+            : `all?q=${encodeURIComponent(parsed.query)}`;
 
-          const res = await fetch(endpoint);
+          const res = await searchRequest(endpoint);
           const data = await res.json();
 
           if (isAnime && data.servers && data.servers.length > 0) {
@@ -483,8 +503,7 @@ export default function App() {
               servers: data.servers,
               isPlaying: true
             };
-            setMediaState(newMedia);
-            if (socket) socket.emit('change-media', newMedia);
+            socket?.emit('media-change', newMedia);
           } else if (data.movies && data.movies.length > 0) {
             const top = data.movies[0];
             const newMedia = {
@@ -494,8 +513,7 @@ export default function App() {
               servers: top.servers,
               isPlaying: true
             };
-            setMediaState(newMedia);
-            if (socket) socket.emit('change-media', newMedia);
+            socket?.emit('media-change', newMedia);
           } else if (data.youtube && data.youtube.length > 0) {
             const yt = data.youtube[0];
             const newMedia = {
@@ -504,8 +522,7 @@ export default function App() {
               title: yt.title,
               isPlaying: true
             };
-            setMediaState(newMedia);
-            if (socket) socket.emit('change-media', newMedia);
+            socket?.emit('media-change', newMedia);
           }
         } catch (err) {
           console.error('[Voice Play Error]', err);
@@ -592,8 +609,8 @@ export default function App() {
       setPage((prevPage) => (prevPage === 'connect' ? (savedPage && savedPage !== 'connect' ? savedPage : 'home') : prevPage));
     });
 
-    newSocket.on('room-joined', ({ roomId, isHost, photo }) => {
-      setJoinedRoomPhoto({ roomId, photo });
+    newSocket.on('room-joined', ({ roomId, photo, chatEnabled, avEnabled }) => {
+      setJoinedRoom({ roomId, photo, chatEnabled, avEnabled });
       if (sessionStorage.getItem('cypr_active_room') === roomId) {
         const destination = pendingServiceRef.current || 'home';
         pendingServiceRef.current = null;
@@ -691,9 +708,10 @@ export default function App() {
       sessionStorage.removeItem('cypr_active_page');
       if (roomId) sessionStorage.removeItem(`cypr_passcode_${roomId}`);
       alert(`⛔ ${message || 'You have been kicked from the lounge by the Host.'}`);
-      setPage('connect');
+      setPage('home');
       setRoomId('');
-      setCurrentUser(null);
+      setIsCallActive(false);
+      setIncomingCall(null);
       setRoomUsers([]);
       window.history.pushState({}, '', window.location.pathname);
     });
@@ -860,6 +878,7 @@ export default function App() {
   };
 
   const handleOpenCall = (isVideo = true, isInitiator = true) => {
+    if (!permissions || !avEnabled) return navigateTo('call');
     setCallIsVideo(isVideo);
     setCallIsInitiator(isInitiator);
     setIsCallActive(true);
@@ -1043,6 +1062,9 @@ export default function App() {
 
       {page === 'cinema' && (
         <CinemaPage
+          key={roomId}
+          chatEnabled={chatEnabled}
+          avEnabled={avEnabled}
           onNavigate={navigateTo}
           {...sharedProps}
           mediaState={mediaState}
@@ -1073,7 +1095,7 @@ export default function App() {
         />
       )}
 
-      {page === 'call' && (
+      {page === 'call' && permissions && avEnabled && (
         <CallPage
           {...sharedProps}
           webrtc={webrtc}
@@ -1095,9 +1117,10 @@ export default function App() {
         />
       )}
 
-      {page === 'chat' && (
+      {page === 'chat' && chatEnabled && (
         <ChatPage
-          roomPhoto={joinedRoomPhoto?.roomId === roomId ? joinedRoomPhoto?.photo : null}
+          key={roomId}
+          roomPhoto={joinedRoom?.roomId === roomId ? joinedRoom?.photo : null}
           {...sharedProps}
           mediaState={mediaState}
           onMediaChange={setMediaState}

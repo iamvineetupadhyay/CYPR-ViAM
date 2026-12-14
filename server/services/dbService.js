@@ -260,7 +260,7 @@ initDatabase();
 
 class DBService {
   static saveRoomReservation(room) {
-    const keys = ['roomId','requestId','createdAt','name','startsAt','inviteeId','inviteExpiresAt','photo','originalHostUserId','originalHostEmail','originalHostName','requiresApproval','hostOnlyControl','emptyPolicy','maxCapacity','passcodeHash','reserved'];
+    const keys = ['roomId','requestId','chatEnabled','avEnabled','createdAt','name','startsAt','inviteeId','inviteExpiresAt','photo','originalHostUserId','originalHostEmail','originalHostName','requiresApproval','hostOnlyControl','emptyPolicy','maxCapacity','passcodeHash','reserved'];
     const metadata = Object.fromEntries(keys.map(key => [key, room[key]]));
     db.prepare('INSERT INTO room_reservations VALUES (?,?,?)').run(room.roomId, JSON.stringify(metadata), room.inviteExpiresAt);
   }
@@ -544,6 +544,9 @@ class DBService {
       for (const table of ['watch_history', 'room_history', 'user_activities', 'upload_quota_reservations']) {
         db.prepare('DELETE FROM ' + table + ' WHERE userEmail = ?').run(user.email);
       }
+      db.prepare(`UPDATE payments SET userEmail=?, userName=NULL, deviceFingerprint=NULL,
+        status=CASE WHEN status='PENDING' THEN 'REJECTED' ELSE status END WHERE userEmail=?`)
+        .run('deleted:' + user.id, user.email);
       this.deleteOtp(user.email);
       this.deleteOtp('login:' + user.id);
       db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
@@ -881,7 +884,7 @@ class DBService {
     const cleanRoomId = roomId.trim().toLowerCase();
     const id = msg.id || ('msg_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7));
     const stmt = db.prepare(`
-      INSERT OR REPLACE INTO room_messages (
+      INSERT OR IGNORE INTO room_messages (
         id, roomId, senderId, senderName, recipientSocketId, recipientName,
         target, chatId, type, text, content, isAI, avatar, timestamp, data
       )
@@ -910,11 +913,16 @@ class DBService {
     });
   }
 
+  static deleteOwnMessage(roomId, messageId, userId) {
+    db.prepare(`DELETE FROM room_messages WHERE roomId=? AND id=? AND json_valid(data)
+      AND json_extract(data,'$.authorAccountId')=?`).run(roomId, messageId, userId);
+  }
+
   static getRoomMessages(roomId, limit = 200) {
     if (!roomId) return [];
     const cleanRoomId = roomId.trim().toLowerCase();
-    const stmt = db.prepare('SELECT * FROM room_messages WHERE roomId = ? ORDER BY timestamp ASC LIMIT ?');
-    const rows = stmt.all(cleanRoomId, limit);
+    const stmt = db.prepare('SELECT * FROM room_messages WHERE roomId = ? ORDER BY timestamp DESC, rowid DESC LIMIT ?');
+    const rows = stmt.all(cleanRoomId, limit).reverse();
     return rows.map(r => {
       try {
         if (r.data) {
@@ -1062,7 +1070,7 @@ class DBService {
     if (!utrNumber) return null;
     try {
       const cleanUtr = String(utrNumber).trim();
-      const stmt = db.prepare('SELECT * FROM payments WHERE utrNumber = ?');
+      const stmt = db.prepare('SELECT * FROM payments WHERE utrNumber = ? COLLATE NOCASE');
       return stmt.get(cleanUtr);
     } catch (err) {
       console.warn('[DB getPaymentByUtr Error]:', err.message);
@@ -1070,11 +1078,15 @@ class DBService {
     }
   }
 
+  static getPaymentStatus(email, id) {
+    return db.prepare('SELECT status FROM payments WHERE userEmail=? AND id=?').get(email, id)?.status;
+  }
+
   static getUserPayments(userEmail) {
     if (!userEmail) return [];
     try {
       const cleanEmail = String(userEmail).trim().toLowerCase();
-      const stmt = db.prepare('SELECT * FROM payments WHERE userEmail = ? ORDER BY submittedAt DESC LIMIT 20');
+      const stmt = db.prepare('SELECT id,planId,planName,tier,amount,utrNumber,status,submittedAt,reviewedAt FROM payments WHERE userEmail = ? ORDER BY submittedAt DESC LIMIT 20');
       return stmt.all(cleanEmail);
     } catch (err) {
       console.warn('[DB getUserPayments Error]:', err.message);
@@ -1084,7 +1096,7 @@ class DBService {
 
   static getAllPayments(limit = 100) {
     try {
-      const stmt = db.prepare(`SELECT p.id,u.id AS accountId,p.planName,p.amount,p.status,p.submittedAt,p.reviewedAt
+      const stmt = db.prepare(`SELECT p.id,u.id AS accountId,p.utrNumber,p.planName,p.amount,p.status,p.submittedAt,p.reviewedAt
         FROM payments p LEFT JOIN users u ON u.email=p.userEmail ORDER BY p.submittedAt DESC LIMIT ?`);
       return stmt.all(limit);
     } catch (err) {

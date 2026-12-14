@@ -16,11 +16,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { getT } from '../utils/themeTokens';
-import { getDeviceFingerprint } from '../utils/fingerprint';
-
-const SERVER_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-  ? 'http://localhost:4000'
-  : '';
+import { SERVER_URL, accountHeaders } from '../utils/apiUrl';
 
 export default function UpiPaymentModal({
   isOpen,
@@ -88,7 +84,6 @@ export default function UpiPaymentModal({
   const [payeeName, setPayeeName] = useState('Vineet Upadhyay');
   const [copied, setCopied] = useState(false);
   const [userEmail, setUserEmail] = useState('');
-  const [userName, setUserName] = useState('');
   const [utrNumber, setUtrNumber] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -113,9 +108,8 @@ export default function UpiPaymentModal({
 
     // Retrieve logged-in user
     try {
-      const savedUser = JSON.parse(localStorage.getItem('cypr_user') || localStorage.getItem('cypr_user_account') || '{}');
+      const savedUser = JSON.parse(localStorage.getItem('cypr_user_account') || '{}');
       if (savedUser?.email) setUserEmail(savedUser.email);
-      if (savedUser?.name) setUserName(savedUser.name);
     } catch (e) {}
 
     // Fetch live UPI config from server
@@ -187,18 +181,11 @@ export default function UpiPaymentModal({
 
     setIsSubmitting(true);
     try {
-      const deviceFingerprint = await getDeviceFingerprint();
 
       const res = await fetch(`${SERVER_URL}/api/payments/submit`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: userEmail.trim().toLowerCase(),
-          userName: userName.trim() || 'Cinephile',
-          planId: activePlan.id,
-          utrNumber: cleanUtr,
-          deviceFingerprint
-        })
+        headers: { ...accountHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ planId: activePlan.id, utrNumber: cleanUtr })
       });
 
       const data = await res.json();
@@ -627,7 +614,7 @@ export default function UpiPaymentModal({
                     type="email"
                     required
                     value={userEmail}
-                    onChange={(e) => setUserEmail(e.target.value)}
+                    readOnly
                     placeholder="user@example.com"
                     style={{
                       width: '100%',

@@ -20,6 +20,9 @@ function registerMediaHandlers(io, socket, state) {
     if (room.hostOnlyControl && room.hostSocketId !== socket.id) return respond({ error: 'Only the host can change the movie.' });
     if (!mediaControlLimiter(socket.id)) return respond({ error: 'Wait a moment and try again.' });
 
+    if (!newMedia || typeof newMedia !== 'object' || Array.isArray(newMedia)) {
+      return respond({ error: 'Select a valid movie.' });
+    }
     const isLocal = Boolean(newMedia?.isLocalSharedStream || newMedia?.sourceType === 'local' || newMedia?.localBlobUrl);
     const stream = isLocal && StreamManager.getStream(newMedia.streamId);
     if (isLocal && (!stream || !(stream.ready || stream.expiresAt) || stream.roomId !== state.currentRoom)) {
@@ -138,6 +141,9 @@ function registerMediaHandlers(io, socket, state) {
     const room = RoomStore.getRoom(state.currentRoom);
     if (!room || !room.users.has(socket.id)) return;
 
+    if (room.hostOnlyControl && room.hostSocketId !== socket.id) return;
+    if (!room.mediaState?.isPlaying || !mediaControlLimiter(socket.id)) return;
+
     // Deduplicate: If another active member is the designated Sync Master, ignore heartbeats from non-masters
     const currentMaster = room.mediaState.syncMasterId || room.mediaState.senderSocketId;
     if (currentMaster && currentMaster !== socket.id) {
@@ -162,9 +168,6 @@ function registerMediaHandlers(io, socket, state) {
     const timeVal = payload?.currentTime !== undefined ? payload.currentTime : payload;
     const safeTime = sanitizeTime(timeVal);
     room.mediaState.currentTime = safeTime;
-    if (payload?.isPlaying !== undefined) {
-      room.mediaState.isPlaying = !!payload.isPlaying;
-    }
     room.mediaState.updatedAt = Date.now();
 
     socket.to(state.currentRoom).emit('media-heartbeat', {

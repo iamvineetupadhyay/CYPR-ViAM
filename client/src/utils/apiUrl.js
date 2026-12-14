@@ -11,3 +11,12 @@ export const SERVER_URL = (
   : (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:4000');
 
 export const getApiUrl = () => SERVER_URL;
+
+export function accountHeaders() {
+  const token = sessionStorage.getItem('cypr_auth_token') || localStorage.getItem('cypr_auth_token');
+  return { Authorization: 'Bearer ' + (token || '') };
+}
+
+export function searchRequest(path, signal) {
+  return fetch(SERVER_URL + '/api/search/' + path, { signal, headers: accountHeaders() });
+}

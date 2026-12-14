@@ -22,7 +22,6 @@ function socketAuthMiddleware(socket, next) {
       }
       socket.data.jwtUser = decoded;  // { id, email, name }
       socket.data.isAuthenticated = true;
-      console.log(`🔐 [Socket Auth] Authenticated: ${decoded.email} (${socket.id})`);
     } else {
       console.warn(`⚠️ [Socket Auth] Invalid token from ${socket.id} — allowing as guest`);
       socket.data.isAuthenticated = false;

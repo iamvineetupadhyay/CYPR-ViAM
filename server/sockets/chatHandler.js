@@ -123,10 +123,22 @@ async function resolveMovieForPlay(queryOrUrl, email) {
 }
 
 function registerChatHandlers(io, socket, state) {
+  function messageContext(id) {
+    const room = state.currentRoom && RoomStore.getRoom(state.currentRoom);
+    if (!room || !id) return null;
+    const message = RoomStore.visibleMessages(room, socket).find(m => String(m.id) === String(id));
+    if (!message) return null;
+    const direct = message.recipientSocketId && message.recipientSocketId !== 'group';
+    const targets = direct ? [...room.users.values()].filter(member =>
+      member.id === message.authorAccountId || member.id === message.recipientAccountId
+    ).map(member => member.socketId) : room.roomId;
+    return { room, message, audience: io.to(targets) };
+  }
+
   // Fetch Persistent Room Chat History on demand
   socket.on('get-chat-history', ({ roomId }) => {
-    const cleanRoomId = (roomId || state.currentRoom || '').toLowerCase().trim();
-    if (!cleanRoomId) return;
+    const cleanRoomId = String(roomId || state.currentRoom || '').toLowerCase().trim();
+    if (!cleanRoomId || cleanRoomId !== state.currentRoom) return;
     const room = RoomStore.getRoom(cleanRoomId);
     socket.emit('initial-chat-history', RoomStore.visibleMessages(room, socket));
   });
@@ -152,7 +164,9 @@ function registerChatHandlers(io, socket, state) {
     if (!cleanText && !isMedia) return;
 
     // Check for /play command (only for text messages)
-    if (cleanText && cleanText.toLowerCase().startsWith('/play')) {
+    const direct = msg.recipientSocketId && msg.recipientSocketId !== 'group';
+    if (!direct && cleanText && cleanText.toLowerCase().startsWith('/play')) {
+      if (room.hostOnlyControl && room.hostSocketId !== socket.id) return socket.emit('rate-limit-warning', { message: 'Only the host can change playback.' });
       const targetQuery = cleanText.replace(/^\/play\s*/i, '').trim();
 
       if (!targetQuery) {
@@ -173,12 +187,18 @@ function registerChatHandlers(io, socket, state) {
 
       const resolved = await resolveMovieForPlay(targetQuery, socket.data.jwtUser?.email);
 
+      if (state.currentRoom !== room.roomId || !room.users.has(socket.id) ||
+          (room.hostOnlyControl && room.hostSocketId !== socket.id)) return;
+      socket.emit('partner-typing-stop', { senderSocketId: 'viam-ai-bot' });
       if (resolved) {
         const newMedia = {
           ...resolved,
+          updatedAt: Date.now(), syncMasterId: socket.id, senderSocketId: socket.id,
+          hostOnlyControl: room.hostOnlyControl, hostSocketId: room.hostSocketId,
           currentTime: 0,
           isPlaying: true
         };
+        if (room.mediaState?.streamId) require('../services/streamManager').trackRoomPlayback(room.mediaState.streamId, false);
         room.mediaState = newMedia;
 
         // Broadcast media-changed to everyone in the room in 0ms sync
@@ -219,8 +239,13 @@ function registerChatHandlers(io, socket, state) {
     const media = room.mediaState;
     const elapsed = media?.isPlaying && media.updatedAt ? Math.max(0, (Date.now() - media.updatedAt) / 1000) : 0;
     const days = history === '7d' ? 7 : 30;
+    if (msg.id != null && (typeof msg.id !== 'string' && typeof msg.id !== 'number' || String(msg.id).length > 100)) return;
+    if (msg.id && room.messages.some(message => String(message.id) === String(msg.id))) return;
     const outMsg = {
       ...msg,
+      isAI: false, deleted: false, reactions: {}, userReactions: {},
+      target: msg.recipientSocketId && msg.recipientSocketId !== 'group' ? 'direct' : 'group',
+      chatId: msg.recipientSocketId && msg.recipientSocketId !== 'group' ? 'dm_' + msg.recipientSocketId : 'group',
       filmSeconds: preferences.tag && media?.url ? Math.floor((Number(media.currentTime) || 0) + elapsed) : null,
       authorAccountId: socket.data.jwtUser.id,
       recipientAccountId: room.users.get(msg.recipientSocketId)?.id || null,
@@ -242,7 +267,7 @@ function registerChatHandlers(io, socket, state) {
       duration: msg.duration ? sanitizeString(msg.duration, 50) : undefined,
       senderId: socket.id,
       senderName: state.currentUser?.name || msg.senderName || 'Anonymous',
-      timestamp: msg.timestamp || Date.now()
+      timestamp: Date.now()
     };
 
     if (msg.recipientSocketId && msg.recipientSocketId !== 'group') {
@@ -263,7 +288,7 @@ function registerChatHandlers(io, socket, state) {
     const lowerText = cleanText ? cleanText.toLowerCase() : '';
     const isAiMention = lowerText && (lowerText.startsWith('/ai') || lowerText.includes('@ai') || lowerText.includes('@viam') || lowerText.startsWith('ai ') || lowerText.startsWith('hey ai') || msg.recipientSocketId === 'viam-ai-bot');
 
-    if (isAiMention) {
+    if (isAiMention && (!direct || msg.recipientSocketId === 'viam-ai-bot')) {
       const email = socket.data.jwtUser?.email;
       if (!email || !DBService.reserveAiCredit(email)) {
         socket.emit('chat-message-received', { id: 'ai-limit-' + Date.now(), kind: 'quota', text: 'Free plan limit reached (10 AI messages per day, 70 per week).', senderId: 'viam-ai-bot', senderName: 'ViAM AI', timestamp: Date.now(), isAI: true, chatId: msg.recipientSocketId === 'viam-ai-bot' ? 'dm_viam-ai-bot' : 'group' });
@@ -288,6 +313,7 @@ function registerChatHandlers(io, socket, state) {
             room.mediaState
           );
 
+          if (state.currentRoom !== room.roomId || !room.users.has(socket.id)) return;
           const aiMsg = {
             id: 'ai_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
             text: aiReply,
@@ -305,7 +331,7 @@ function registerChatHandlers(io, socket, state) {
             io.to(state.currentRoom).emit('partner-typing-stop', { senderSocketId: 'viam-ai-bot' });
             const groupAiMsg = { ...aiMsg, target: 'group', chatId: 'group' };
             io.to(state.currentRoom).emit('chat-message-received', groupAiMsg);
-            RoomStore.addMessage(state.currentRoom, groupAiMsg);
+            if (history !== 'none') RoomStore.addMessage(room.roomId, groupAiMsg);
           }
         } catch (err) {
           console.error('[AI Chat Generation Error]:', err);
@@ -329,8 +355,13 @@ function registerChatHandlers(io, socket, state) {
     if (msg.recipientSocketId && msg.recipientSocketId !== 'group' && !room.users.has(msg.recipientSocketId)) return;
 
     const history = DBService.getUserSettings(state.currentUser.email).hist || '30d';
+    if (msg.id != null && (typeof msg.id !== 'string' && typeof msg.id !== 'number' || String(msg.id).length > 100)) return;
+    if (msg.id && room.messages.some(message => String(message.id) === String(msg.id))) return;
     const outMsg = {
       ...msg,
+      isAI: false, deleted: false, reactions: {}, userReactions: {},
+      target: msg.recipientSocketId && msg.recipientSocketId !== 'group' ? 'direct' : 'group',
+      chatId: msg.recipientSocketId && msg.recipientSocketId !== 'group' ? 'dm_' + msg.recipientSocketId : 'group',
       authorAccountId: socket.data.jwtUser.id,
       recipientAccountId: room.users.get(msg.recipientSocketId)?.id || null,
       historyExpiresAt: history === 'forever' ? null : Date.now() + (history === '7d' ? 7 : 30) * 86400000,
@@ -357,6 +388,7 @@ function registerChatHandlers(io, socket, state) {
     if (!state.currentRoom) return;
     const recipientSocketId = data?.recipientSocketId;
     if (recipientSocketId && recipientSocketId !== 'group') {
+      if (!RoomStore.getRoom(state.currentRoom)?.users.has(recipientSocketId)) return;
       io.to(recipientSocketId).emit('partner-typing', {
         senderName: state.currentUser?.name,
         senderSocketId: socket.id,
@@ -376,6 +408,7 @@ function registerChatHandlers(io, socket, state) {
     if (!state.currentRoom) return;
     const recipientSocketId = data?.recipientSocketId;
     if (recipientSocketId && recipientSocketId !== 'group') {
+      if (!RoomStore.getRoom(state.currentRoom)?.users.has(recipientSocketId)) return;
       io.to(recipientSocketId).emit('partner-typing-stop', {
         senderSocketId: socket.id
       });
@@ -398,10 +431,12 @@ function registerChatHandlers(io, socket, state) {
     const cleanEmoji = sanitizeString(emoji, 20);
     if (!cleanMsgId || !cleanEmoji) return;
 
-    const userId = state.currentUser?.name || state.currentUser?.email || socket.id;
+    const context = messageContext(cleanMsgId);
+    if (!context) return;
+    const userId = socket.data.jwtUser.id;
     const updatedReactions = RoomStore.toggleReaction(state.currentRoom, cleanMsgId, cleanEmoji, userId);
 
-    io.to(state.currentRoom).emit('message-reacted', {
+    context.audience.emit('message-reacted', {
       messageId: cleanMsgId,
       reactions: updatedReactions || {},
       emoji: cleanEmoji,
@@ -420,6 +455,8 @@ function registerChatHandlers(io, socket, state) {
     const cleanOptId = sanitizeString(String(optionId || ''), 40);
     if (!cleanMsgId || !cleanOptId) return;
 
+    const context = messageContext(cleanMsgId);
+    if (!context) return;
     const voter = {
       userId: socket.data.jwtUser?.id || state.currentUser?.email || socket.id,
       name: state.currentUser?.name || 'Guest',
@@ -428,7 +465,7 @@ function registerChatHandlers(io, socket, state) {
 
     const updatedOptions = RoomStore.togglePollVote(state.currentRoom, cleanMsgId, cleanOptId, voter);
     if (updatedOptions) {
-      io.to(state.currentRoom).emit('poll-updated', {
+      context.audience.emit('poll-updated', {
         messageId: cleanMsgId,
         pollOptions: updatedOptions
       });
@@ -452,19 +489,27 @@ function registerChatHandlers(io, socket, state) {
   // WhatsApp Read Receipts (Delivered & Seen Ticks)
   socket.on('message-delivered', ({ messageId }) => {
     if (!state.currentRoom || !messageId) return;
-    io.to(state.currentRoom).emit('message-status-update', { messageId, status: 'delivered' });
+    messageContext(messageId)?.audience.emit('message-status-update', { messageId, status: 'delivered' });
   });
 
   socket.on('message-seen', ({ messageId }) => {
     if (!socket.data.jwtUser || DBService.getUserSettings(socket.data.jwtUser.email).typing === false) return;
     if (!state.currentRoom || !messageId) return;
-    io.to(state.currentRoom).emit('message-status-update', { messageId, status: 'seen' });
+    messageContext(messageId)?.audience.emit('message-status-update', { messageId, status: 'seen' });
   });
 
   // Message Delete for Everyone
   socket.on('message-delete', ({ messageId }) => {
     if (!state.currentRoom || !messageId) return;
-    io.to(state.currentRoom).emit('message-deleted', { messageId });
+    const context = messageContext(messageId);
+    if (!context || context.message.authorAccountId !== socket.data.jwtUser.id) return;
+    try {
+      DBService.deleteOwnMessage(context.room.roomId, String(messageId), socket.data.jwtUser.id);
+    } catch {
+      return socket.emit('rate-limit-warning', { message: 'Could not delete the message. Try again.' });
+    }
+    context.room.messages = context.room.messages.filter(message => message !== context.message);
+    context.audience.emit('message-deleted', { messageId });
   });
 
 
@@ -495,7 +540,7 @@ function registerChatHandlers(io, socket, state) {
   });
 
   socket.on('call-ended', (data) => {
-    const targetRoom = data?.to || state.currentRoom;
+    const targetRoom = state.currentRoom;
     if (!targetRoom) return;
     socket.to(targetRoom).emit('call-ended', {
       fromSocketId: socket.id
@@ -504,7 +549,8 @@ function registerChatHandlers(io, socket, state) {
 
   // Video / Player 404 / Stream Playback Error Event
   socket.on('player-playback-error', ({ roomId, movieTitle, url, reason }) => {
-    const targetRoom = (roomId || state.currentRoom || '').toLowerCase().trim();
+    const targetRoom = state.currentRoom;
+    if (roomId && roomId !== targetRoom) return;
     if (!targetRoom) return;
 
     const title = movieTitle || 'Yeh Movie / Video';

@@ -14,7 +14,7 @@ import ChatInput from '../components/ChatInput';
 import RoomServiceHeader from '../components/RoomServiceHeader';
 import AiCinemaCompanion from '../components/AiCinemaCompanion';
 import { encryptPayload, decryptPayload } from '../utils/cryptoUtils';
-import { SERVER_URL } from '../utils/apiUrl';
+import { SERVER_URL, searchRequest } from '../utils/apiUrl';
 import { getT } from '../utils/themeTokens';
 
 
@@ -24,6 +24,8 @@ export default function CinemaPage({
   socket,
   roomUsers,
   webrtc,
+  chatEnabled = true,
+  avEnabled = true,
   onBack,
   onNavigate,
   onLeave,
@@ -284,7 +286,7 @@ export default function CinemaPage({
   const handleVoiceCommand = async (parsed) => {
     if (parsed.action === 'SEARCH_AND_PLAY') {
       try {
-        const res = await fetch(`${SERVER_URL}/api/search/all?q=${encodeURIComponent(parsed.query)}`);
+        const res = await searchRequest(`all?q=${encodeURIComponent(parsed.query)}`);
         const data = await res.json();
         if (data.movies?.length > 0) {
           handleSelectMedia({ sourceType: data.movies[0].type, url: data.movies[0].url, title: data.movies[0].title });
@@ -334,7 +336,7 @@ export default function CinemaPage({
         onLeave={onLeave || onBack}
         onToggleTheme={onToggleTheme}
         onNavigate={onNavigate}
-        pageAction={
+        pageAction={chatEnabled &&
           <button
             type="button"
             className="room-service-action"
@@ -389,10 +391,10 @@ export default function CinemaPage({
               }}
               accountId={currentUser?.id}
               onSelectMedia={handleSelectMedia}
-              onToggleChat={() => {
+              onToggleChat={chatEnabled && (() => {
                 setShowChatSidebar((v) => !v);
                 setUnreadCount(0);
-              }}
+              })}
               showChatSidebar={showChatSidebar}
               unreadChatCount={unreadCount}
               initialQuery={initialQuery}
@@ -427,7 +429,7 @@ export default function CinemaPage({
           )}
 
           {/* Floating frosted pill button to re-open chat when watching a movie */}
-          {!showChatSidebar && !showSourcePicker && mediaState?.url && (
+          {chatEnabled && !showChatSidebar && !showSourcePicker && mediaState?.url && (
             <button
               onClick={() => {
                 setShowChatSidebar(true);
@@ -581,7 +583,7 @@ export default function CinemaPage({
         </div>
 
         {/* RIGHT COLUMN: DETACHED FLOATING FROSTED GLASS LIVE CHAT DRAWER */}
-        {showChatSidebar && (
+        {chatEnabled && showChatSidebar && (
           <div
             className="cinema-mobile-chat-overlay"
             style={{
@@ -616,7 +618,7 @@ export default function CinemaPage({
 
               {/* 🌟 TOP REQUEST TO VIDEO CAMERA & MICROPHONE BUTTON */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                {!isVideoActive ? (
+                {!avEnabled ? null : !isVideoActive ? (
                   <button
                     onClick={handleRequestFaceCam}
                     style={{
@@ -698,7 +700,7 @@ export default function CinemaPage({
             {/* Messages Stream Area */}
             <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
               <ChatWindow
-                messages={messages}
+                messages={messages.filter(message => !message.recipientSocketId || message.recipientSocketId === 'group')}
                 setMessages={setMessages}
                 currentUser={currentUser}
                 socket={socket}

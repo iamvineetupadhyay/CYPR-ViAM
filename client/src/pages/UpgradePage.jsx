@@ -19,7 +19,7 @@ import {
   Crown,
   Film
 } from 'lucide-react';
-import { SERVER_URL } from '../utils/apiUrl';
+import { SERVER_URL, accountHeaders } from '../utils/apiUrl';
 import RoomServiceHeader from '../components/RoomServiceHeader';
 import Footer from '../components/Footer';
 
@@ -85,7 +85,6 @@ export default function UpgradePage({ onBack, onNavigate, currentUser, roomId, o
   const [payeeName, setPayeeName] = useState('Vineet Upadhyay');
   const [copied, setCopied] = useState(false);
   const [userEmail, setUserEmail] = useState('');
-  const [userName, setUserName] = useState('');
   const [utrNumber, setUtrNumber] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -101,7 +100,6 @@ export default function UpgradePage({ onBack, onNavigate, currentUser, roomId, o
     try {
       const savedUser = currentUser || JSON.parse(localStorage.getItem('cypr_user_account') || '{}');
       if (savedUser?.email) setUserEmail(savedUser.email);
-      if (savedUser?.name) setUserName(savedUser.name);
     } catch {}
 
     fetch(`${SERVER_URL}/api/payments/config`)
@@ -180,16 +178,8 @@ export default function UpgradePage({ onBack, onNavigate, currentUser, roomId, o
     try {
       const res = await fetch(`${SERVER_URL}/api/payments/submit`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          planId: activePlan.id,
-          planTitle: activePlan.name,
-          amount: activePlan.price,
-          utrNumber: cleanUtr,
-          userEmail: userEmail.trim().toLowerCase(),
-          userName: userName.trim() || userEmail.split('@')[0],
-          vpa: upiId
-        })
+        headers: { ...accountHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ planId: activePlan.id, utrNumber: cleanUtr })
       });
 
       const data = await res.json();
@@ -214,9 +204,10 @@ export default function UpgradePage({ onBack, onNavigate, currentUser, roomId, o
   };
 
   const handleCheckStatus = async () => {
-    if (!submittedPayment?.utr) return;
+    if (!submittedPayment?.paymentId) return;
     try {
-      const res = await fetch(`${SERVER_URL}/api/payments/status?utr=${encodeURIComponent(submittedPayment.utr)}`);
+      const res = await fetch(`${SERVER_URL}/api/payments/status?id=${encodeURIComponent(submittedPayment.paymentId)}`, { headers: accountHeaders() });
+      if (!res.ok) throw new Error();
       const data = await res.json();
       if (data.status) {
         setSubmittedPayment(prev => ({ ...prev, status: data.status }));
@@ -600,7 +591,7 @@ export default function UpgradePage({ onBack, onNavigate, currentUser, roomId, o
                         className="fld"
                         type="email"
                         value={userEmail}
-                        onChange={(e) => setUserEmail(e.target.value)}
+                        readOnly
                         placeholder="your-email@example.com"
                         required
                       />

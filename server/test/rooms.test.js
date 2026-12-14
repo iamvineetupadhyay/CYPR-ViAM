@@ -17,7 +17,13 @@ const { generateToken } = require('../utils/crypto');
 const register = require('../sockets/roomHandler');
 const server = new Server();
 server.use(require('../middleware/socketAuth').socketAuthMiddleware);
-server.on('connection', socket => register(server, socket, {}));
+server.on('connection', socket => {
+  const state = {};
+  register(server, socket, state);
+  require('../sockets/chatHandler')(server, socket, state);
+  require('../sockets/webrtcHandler')(server, socket, state);
+  require('../sockets/mediaHandler')(server, socket, state);
+});
 server.listen(0);
 const clients = [];
 test.after(async () => {
@@ -99,3 +105,85 @@ for (const accessType of ['invite', 'approve', 'pass']) {
     assert.equal((await reserve(host, { accessType, invitee }, password)).code, 'ROOM_LIMIT');
   });
 }
+
+async function history(client, roomId) {
+  const received = once(client, 'initial-chat-history', { signal: AbortSignal.timeout(3000) });
+  client.emit('get-chat-history', { roomId });
+  return (await received)[0];
+}
+
+async function sync(client) {
+  const response = once(client, 'initial-media-state', { signal: AbortSignal.timeout(3000) });
+  client.emit('media-sync-request');
+  return (await response)[0];
+}
+
+test('room switches remove prior membership, preserve disabled services and cancel old knocks', async () => {
+  const owner = await connect('owner_switch');
+  const guest = await connect('viewer_switch');
+  const first = await reserve(owner, { accessType: 'approve' });
+  const second = await reserve(owner, { accessType: 'pass', chatEnabled: false, avEnabled: false }, '2345');
+  roomsDB.delete(second.roomId);
+  await join(owner, first.roomId, 'room-joined');
+  await join(guest, first.roomId, 'knock-pending');
+  const guestState = server.sockets.sockets.get(guest.id).data.roomState;
+  assert.ok(!guestState.currentRoom);
+  const result = await join(guest, second.roomId, 'room-joined', '2345');
+  assert.equal(result.chatEnabled, false);
+  assert.equal(result.avEnabled, false);
+  const previous = roomsDB.get(first.roomId);
+  assert.equal(previous.waitingUsers.size, 0);
+  await join(owner, second.roomId, 'room-joined');
+  assert.equal(previous.users.size, 0);
+  assert.equal(server.sockets.sockets.get(owner.id).rooms.has(first.roomId), false);
+  const received = [];
+  for (const event of ['chat-message-received', 'call-invite', 'cinema-cam-request']) {
+    owner.on(event, () => received.push(event));
+  }
+  guest.emit('chat-message', { text: 'test' });
+  guest.emit('call-invite', { isVideo: false });
+  guest.emit('cinema-cam-request', {});
+  await sync(guest);
+  await sync(owner);
+  assert.deepEqual(received, []);
+  assert.equal(db.getRoomMessages(second.roomId).length, 0);
+});
+
+test('private messages stay private, only the author can delete, and kicks clear membership', async () => {
+  const owner = await connect('owner_chat');
+  const guest = await connect('viewer_chat');
+  const { roomId } = await reserve(owner, { accessType: 'pass', hostOnlySeek: true }, '1234');
+  await join(owner, roomId, 'room-joined');
+  await join(guest, roomId, 'room-joined', '1234');
+  const messageId = 'private-note';
+  const received = once(guest, 'chat-message-received', { signal: AbortSignal.timeout(3000) });
+  owner.emit('chat-message', { id: messageId, recipientSocketId: guest.id, text: '/play draft', isAI: true });
+  assert.equal((await received)[0].isAI, false);
+  guest.emit('message-delete', { messageId });
+  assert.equal((await history(guest, roomId)).length, 1);
+  assert.equal(db.getRoomMessages(roomId).length, 1);
+  assert.equal((await sync(owner)).url, '');
+  owner.emit('message-delete', { messageId });
+  assert.deepEqual(await history(owner, roomId), []);
+  assert.deepEqual(db.getRoomMessages(roomId), []);
+  const removed = once(guest, 'kicked-from-room', { signal: AbortSignal.timeout(3000) });
+  owner.emit('kick-user', { roomId, targetSocketId: guest.id });
+  await removed;
+  assert.equal(server.sockets.sockets.get(guest.id).data.roomState.currentRoom, null);
+  assert.equal(roomsDB.get(roomId).users.has(guest.id), false);
+});
+
+test('daily and weekly AI limits reset from the last credit spent', async t => {
+  await connect('credit_test');
+  const email = 'credit_test@example.test';
+  let clock = Date.now();
+  t.mock.method(Date, 'now', () => clock);
+  for (let day = 0; day < 7; day++) {
+    for (let i = 0; i < 10; i++) assert.equal(db.reserveAiCredit(email), true);
+    assert.equal(db.reserveAiCredit(email), false);
+    clock += 86400000;
+  }
+  assert.equal(db.reserveAiCredit(email), false);
+  clock += 6 * 86400000;
+  assert.equal(db.reserveAiCredit(email), true);
+});

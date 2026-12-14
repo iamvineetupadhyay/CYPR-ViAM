@@ -2,14 +2,14 @@ const { RoomStore } = require('../services/roomStore');
 
 function registerWebRTCHandlers(io, socket, state) {
   // WebRTC SDP Offer Relay
-  socket.on('webrtc-offer', ({ targetSocketId, offer, sender }) => {
+  socket.on('webrtc-offer', ({ targetSocketId, offer }) => {
     if (!state.currentRoom) return;
     const room = RoomStore.getRoom(state.currentRoom);
     if (room && targetSocketId && room.users.has(socket.id) && room.users.has(targetSocketId)) {
       socket.to(targetSocketId).emit('webrtc-offer', {
         offer,
         senderSocketId: socket.id,
-        sender
+        sender: { name: state.currentUser.name }
       });
     }
   });
@@ -44,7 +44,7 @@ function registerWebRTCHandlers(io, socket, state) {
     if (roomId !== state.currentRoom || !RoomStore.getRoom(roomId)?.users.has(socket.id)) return;
     socket.to(roomId).emit('peer-ready', {
       initiatorId: socket.id,
-      user: data?.user || { name: state.currentUser?.name || 'Peer', socketId: socket.id }
+      user: RoomStore.publicMember(state.currentUser)
     });
   });
 
@@ -52,7 +52,7 @@ function registerWebRTCHandlers(io, socket, state) {
   socket.on('cinema-cam-request', (data) => {
     if (!state.currentRoom) return;
     socket.to(state.currentRoom).emit('cinema-cam-request', {
-      from: data?.from || { name: 'Partner', socketId: socket.id },
+      from: RoomStore.publicMember(state.currentUser),
       senderSocketId: socket.id,
       isVideo: data?.isVideo !== false
     });
@@ -61,7 +61,7 @@ function registerWebRTCHandlers(io, socket, state) {
   socket.on('cinema-cam-accepted', (data) => {
     if (!state.currentRoom) return;
     socket.to(state.currentRoom).emit('cinema-cam-accepted', {
-      from: data?.from || { name: 'Partner', socketId: socket.id },
+      from: RoomStore.publicMember(state.currentUser),
       senderSocketId: socket.id
     });
   });
@@ -69,7 +69,7 @@ function registerWebRTCHandlers(io, socket, state) {
   socket.on('cinema-cam-declined', (data) => {
     if (!state.currentRoom) return;
     socket.to(state.currentRoom).emit('cinema-cam-declined', {
-      from: data?.from || { name: 'Partner', socketId: socket.id }
+      from: RoomStore.publicMember(state.currentUser)
     });
   });
 

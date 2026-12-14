@@ -81,17 +81,9 @@ class PaymentController {
   // POST /api/payments/submit
   static async submitPayment(req, res) {
     try {
-      const {
-        email,
-        userName,
-        planId,
-        utrNumber,
-        deviceFingerprint
-      } = req.body || {};
-
-      if (!email || !email.includes('@')) {
-        return res.status(400).json({ error: 'A valid email address is required.' });
-      }
+      const { planId, utrNumber } = req.body || {};
+      const { email, name } = req.user;
+      if (typeof utrNumber !== 'string') return res.status(400).json({ error: 'Enter a valid payment reference.' });
 
       if (!utrNumber || String(utrNumber).trim().length !== 12) {
         return res.status(400).json({
@@ -99,7 +91,7 @@ class PaymentController {
         });
       }
 
-      const cleanUtr = String(utrNumber).trim();
+      const cleanUtr = utrNumber.trim().toUpperCase();
       if (!/^[0-9A-Za-z]{12}$/.test(cleanUtr)) {
         return res.status(400).json({
           error: 'UTR must be exactly 12 alphanumeric characters.'
@@ -110,27 +102,29 @@ class PaymentController {
       const existing = DBService.getPaymentByUtr(cleanUtr);
       if (existing) {
         return res.status(409).json({
-          error: `UTR reference ${cleanUtr} has already been submitted (Status: ${existing.status}). Please check your transaction history.`
+          error: 'This reference was already submitted. Check your payment history.'
         });
       }
 
-      const selectedPlan = DEFAULT_PLANS.find(p => p.id === planId) || DEFAULT_PLANS[0];
+      const selectedPlan = DEFAULT_PLANS.find(p => p.id === planId);
+      if (!selectedPlan) return res.status(400).json({ error: 'Choose a valid plan.' });
       const upiId = process.env.UPI_VPA || '9506185689@upi';
 
       const payment = DBService.recordPaymentSubmission({
         userEmail: email.trim().toLowerCase(),
-        userName: userName ? String(userName).trim() : 'Cinephile',
+        userName: name || 'Cinephile',
         planId: selectedPlan.id,
         planName: selectedPlan.name,
         tier: selectedPlan.tier,
         amount: selectedPlan.price,
         upiId,
         utrNumber: cleanUtr,
-        deviceFingerprint: deviceFingerprint || null
+        deviceFingerprint: null
       });
 
       return res.json({
         success: true,
+        paymentId: payment.id,
         message: 'Payment submitted successfully! Your plan will be updated once verified.',
         payment
       });
@@ -140,15 +134,17 @@ class PaymentController {
     }
   }
 
-  // GET /api/payments/user?email=...
+  static getStatus(req, res) {
+    const id = req.query.id;
+    if (typeof id !== 'string' || !id || id.length > 100) return res.status(400).json({ error: 'Invalid payment ID.' });
+    const status = DBService.getPaymentStatus(req.user.email, id);
+    if (!status) return res.status(404).json({ error: 'Payment unavailable.' });
+    return res.json({ status });
+  }
+
   static async getUserPayments(req, res) {
     try {
-      const email = req.query.email || '';
-      if (!email) {
-        return res.status(400).json({ error: 'Email query parameter is required' });
-      }
-
-      const payments = DBService.getUserPayments(email);
+      const payments = DBService.getUserPayments(req.user.email);
       return res.json({ payments });
     } catch (err) {
       console.error('[PaymentController getUserPayments Error]:', err);
