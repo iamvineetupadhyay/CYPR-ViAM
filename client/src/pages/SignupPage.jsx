@@ -128,6 +128,7 @@ export default function SignupPage({
     try {
       const res = await fetch(`${SERVER_URL}/api/auth/signup`, {
         method: 'POST',
+        signal: AbortSignal.timeout(20000),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: trimmedName,
@@ -140,11 +141,14 @@ export default function SignupPage({
           theme: theme || 'dark'
         })
       });
-      const data = await res.json();
-      setLoading(false);
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
         setServerError(data.error || 'Registration failed. Please check your details.');
+        return;
+      }
+      if (!data.user?.id || !data.token) {
+        setServerError('Signup could not be confirmed. Try signing in with your email and password.');
         return;
       }
 
@@ -168,8 +172,11 @@ export default function SignupPage({
       onAuthenticated?.(data.user);
       onNavigate?.('home');
     } catch (err) {
+      setServerError(err.name === 'TimeoutError'
+        ? 'Signup took too long. Try signing in first in case your account was created.'
+        : 'Unable to complete signup. Check your connection and try again.');
+    } finally {
       setLoading(false);
-      setServerError('Unable to connect to the authentication server.');
     }
   };
 

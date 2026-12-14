@@ -7,7 +7,14 @@ const DBService = require('../services/dbService');
 
 router.post('/send-otp', otpRateLimiter, authController.sendOtp);
 router.post('/verify-otp', otpVerifyRateLimiter, authController.verifyOtp);
-router.post('/signup', authRateLimiter, authController.signup);
+router.post('/signup', authRateLimiter, (req, res) => {
+  authController.signup(req, res).catch(error => {
+    console.error('[Signup failed]', error.code || error.name);
+    if (!res.headersSent) res.status(503).json({
+      error: 'Could not finish signup. If your account was created, sign in with your email and password. Otherwise, try again.'
+    });
+  });
+});
 router.post('/login', authRateLimiter, authController.login);
 router.put('/profile', authenticateToken, authController.updateProfile);
 router.get('/profile', authenticateToken, authController.getProfile);
