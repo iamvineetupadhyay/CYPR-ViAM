@@ -713,33 +713,33 @@ class DBService {
   }
 
   static createVerifiedUser(user, otp) {
-    return db.transaction(() => {
-      const consume = db.prepare('DELETE FROM otps WHERE email=? AND otp=? AND expiresAt>?')
-        .run(user.email, otp, Date.now());
-      if (!consume.changes) return null;
-      this.createUser(user);
-      const settings = this.saveUserSettings(user.email, { findme: user.discoverable ? 'friends' : 'nobody', inviteme: 'friends' });
-      if (!settings) throw new Error('Could not initialize account settings.');
-      return this.getUserByEmail(user.email);
-    }).immediate();
+    const created = this.createUser(user, otp);
+    if (!created) return null;
+    try {
+      db.prepare('DELETE FROM otps WHERE email=? AND otp=?').run(user.email, otp);
+    } catch (error) {
+      console.warn('[Signup OTP cleanup]', error.code || error.name);
+    }
+    return created;
   }
 
-  static createUser(user) {
+  static createUser(user, otp) {
     const stmt = db.prepare(`
       INSERT INTO users (
         id, name, email, password, gender, phone, dob, favoriteGenre, bio, avatar,
         preferredQuality, preferredLanguage, subtitlesEnabled, autoPlayNext, theme,
         deviceId, signupIp, handle, discoverable, tier, weeklyUploadsUsed, quotaResetAt,
-        createdAt, updatedAt
+        createdAt, updatedAt, settingsJson
       )
-      VALUES (
+      SELECT
         @id, @name, @email, @password, @gender, @phone, @dob, @favoriteGenre, @bio, @avatar,
         @preferredQuality, @preferredLanguage, @subtitlesEnabled, @autoPlayNext, @theme,
         @deviceId, @signupIp, @handle, @discoverable, @tier, @weeklyUploadsUsed, @quotaResetAt,
-        @createdAt, @updatedAt
-      )
+        @createdAt, @updatedAt, @settingsJson
+      ${otp !== undefined ? 'WHERE EXISTS (SELECT 1 FROM otps WHERE email=@email AND otp=@otp AND expiresAt>@now)' : ''}
+      RETURNING *
     `);
-    stmt.run({
+    return stmt.get({
       id: user.id,
       name: user.name,
       email: user.email.toLowerCase(),
@@ -763,9 +763,10 @@ class DBService {
       weeklyUploadsUsed: Number(user.weeklyUploadsUsed) || 0,
       quotaResetAt: Number(user.quotaResetAt) || (Date.now() + 7 * 24 * 60 * 60 * 1000),
       createdAt: user.createdAt || new Date().toISOString(),
-      updatedAt: user.updatedAt || new Date().toISOString()
+      updatedAt: user.updatedAt || new Date().toISOString(),
+      settingsJson: JSON.stringify(otp === undefined ? {} : { findme: user.discoverable ? 'friends' : 'nobody', inviteme: 'friends' }),
+      ...(otp !== undefined ? { otp, now: Date.now() } : {})
     });
-    return this.getUserByEmail(user.email);
   }
 
   static updateUserProfile(email, profileData) {
