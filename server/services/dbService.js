@@ -260,7 +260,7 @@ initDatabase();
 
 class DBService {
   static saveRoomReservation(room) {
-    const keys = ['roomId','name','startsAt','inviteeId','inviteExpiresAt','photo','originalHostUserId','originalHostEmail','originalHostName','requiresApproval','hostOnlyControl','emptyPolicy','maxCapacity','passcodeHash','reserved'];
+    const keys = ['roomId','requestId','createdAt','name','startsAt','inviteeId','inviteExpiresAt','photo','originalHostUserId','originalHostEmail','originalHostName','requiresApproval','hostOnlyControl','emptyPolicy','maxCapacity','passcodeHash','reserved'];
     const metadata = Object.fromEntries(keys.map(key => [key, room[key]]));
     db.prepare('INSERT INTO room_reservations VALUES (?,?,?)').run(room.roomId, JSON.stringify(metadata), room.inviteExpiresAt);
   }
@@ -268,6 +268,19 @@ class DBService {
   static getRoomReservation(roomId) {
     const row = db.prepare('SELECT metadata FROM room_reservations WHERE roomId=? AND (expiresAt IS NULL OR expiresAt>?)').get(roomId, Date.now());
     return row && JSON.parse(row.metadata);
+  }
+
+  static findRoomRequest(accountId, requestId) {
+    const row = db.prepare(`SELECT metadata FROM room_reservations
+      WHERE json_extract(metadata,'$.originalHostUserId')=? AND json_extract(metadata,'$.requestId')=?`)
+      .get(accountId, requestId);
+    return row && JSON.parse(row.metadata);
+  }
+
+  static getOwnedReservations(accountId) {
+    return db.prepare(`SELECT metadata FROM room_reservations
+      WHERE json_extract(metadata,'$.originalHostUserId')=? AND (expiresAt IS NULL OR expiresAt>?)`)
+      .all(accountId, Date.now()).map(row => JSON.parse(row.metadata));
   }
 
   static countRoomReservations(accountId, liveIds) {

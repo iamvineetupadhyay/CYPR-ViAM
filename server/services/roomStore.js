@@ -210,6 +210,9 @@ class RoomStore {
     room.users.delete(socketId);
     room.waitingUsers.delete(socketId);
 
+    if (!user) return null;
+    if (room.hostSocketId === socketId && !room.users.size) room.hostSocketId = null;
+
     // Re-assign host if host left
     if (room.hostSocketId === socketId && room.users.size > 0) {
       const nextSocketId = room.users.keys().next().value;
@@ -279,7 +282,7 @@ class RoomStore {
     };
   }
 
-  static getUserRoomsSummary(userEmail) {
+  static getUserRoomsSummary(userEmail, accountId) {
     const cleanEmail = (userEmail || '').toLowerCase().trim();
     const activeRooms = [];
     for (const [id, room] of roomsDB.entries()) {
@@ -289,6 +292,7 @@ class RoomStore {
       const isApproved = room.approvedMembers && (room.approvedMembers.has(cleanEmail));
 
       if (!isHost && !isMember && !isApproved) continue;
+      if (room.reserved && !room.users.size && room.inviteExpiresAt && room.inviteExpiresAt <= Date.now()) continue;
       
       activeRooms.push({
         roomId: room.roomId,
@@ -304,6 +308,17 @@ class RoomStore {
         createdAt: room.createdAt || null,
         status: room.users.size > 0 ? 'active' : 'idle'
       });
+    }
+    if (accountId) {
+      for (const room of DBService.getOwnedReservations(accountId)) {
+        if (roomsDB.has(room.roomId)) continue;
+        activeRooms.push({
+          roomId: room.roomId, isHost: true, isMember: false, isApproved: true,
+          onlineCount: 0, maxCapacity: room.maxCapacity, hasPasscode: !!room.passcodeHash,
+          isPublic: false, hostName: room.originalHostName, messageCount: 0,
+          createdAt: room.createdAt || null, status: 'idle'
+        });
+      }
     }
     return activeRooms;
   }

@@ -6,15 +6,6 @@ import {
 import RoomServiceHeader from '../components/RoomServiceHeader';
 import Footer from '../components/Footer';
 
-function generateRandomCode() {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let result = '';
-  for (let i = 0; i < 6; i++) {
-    result += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return result;
-}
-
 export default function CreateRoomPage({
   currentUser,
   roomId,
@@ -56,7 +47,41 @@ export default function CreateRoomPage({
     return () => socket.off('room-create-delivery', updateDelivery);
   }, [socket]);
   const [copied, setCopied] = useState(false);
+  const [connected, setConnected] = useState(false);
+  useEffect(() => {
+    const update = () => setConnected(Boolean(socket?.connected));
+    const failed = () => setCreationError(socket.active
+      ? 'Connection interrupted. Reconnecting to the room service.'
+      : 'Your session could not be verified. Sign in again.');
+    const restored = () => {
+      update();
+      setCreationError('');
+    };
+    update();
+    socket?.on('connect_error', failed);
+    socket?.on('connect', restored);
+    socket?.on('disconnect', update);
+    return () => {
+      socket?.off('connect_error', failed);
+      socket?.off('connect', restored);
+      socket?.off('disconnect', update);
+    };
+  }, [socket]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const pending = useRef(null);
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    if (!createdRoom?.startsAt) return;
+    let timer;
+    const check = () => {
+      const remaining = createdRoom.startsAt - Date.now();
+      setWaiting(remaining > 0);
+      if (remaining > 0) timer = setTimeout(check, Math.min(remaining, 60000));
+    };
+    check();
+    return () => clearTimeout(timer);
+  }, [createdRoom?.startsAt]);
 
   const fileInputRef = useRef(null);
 
@@ -109,7 +134,10 @@ export default function CreateRoomPage({
     gap: '6px',
     cursor: 'pointer',
     transition: 'all 0.18s ease',
-    whiteSpace: 'nowrap'
+    minHeight: '44px',
+    whiteSpace: 'normal',
+    lineHeight: 1.25,
+    paddingInline: '4px'
   });
 
   const validate = () => {
@@ -124,7 +152,7 @@ export default function CreateRoomPage({
       }
     }
     if (accessType === 'pass') {
-      if (!password || password.length < 4) {
+      if (!password || password.trim().length < 4) {
         errs.password = 'Use at least 4 characters for the room password.';
       }
     }
@@ -139,40 +167,35 @@ export default function CreateRoomPage({
 
   const handleCreate = (e) => {
     e?.preventDefault();
-    if (readingPhoto || photoError) return;
+    if (isSubmitting || readingPhoto || photoError) return;
     if (!validate()) return;
     setCreationError('');
     if (!socket?.connected) { setCreationError('Connection unavailable. Reconnect and try again.'); return; }
 
     setIsSubmitting(true);
-    const code = generateRandomCode();
-    const finalRoomId = `viam-${code.toLowerCase()}`;
-
-    const newRoom = {
-      name: roomName.trim(),
-      code,
-      roomId: finalRoomId,
-      photo,
-      sourceType,
-      videoUrl: videoUrl.trim(),
-      accessType,
-      password: accessType === 'pass' ? password : '',
-      maxCapacity: parseInt(maxCapacity, 10) || 2,
-      scheduledTime: whenType === 'later' ? scheduledTime : null,
-      expiresIn,
-      chatEnabled,
-      avEnabled,
-      hostOnlySeek
+    const startsAt = whenType === 'later' ? new Date(scheduledTime).getTime() : null;
+    const payload = {
+      isCreateMode: true,
+      passcode: accessType === 'pass' ? password.trim() : '',
+      maxCapacity: Number(maxCapacity),
+      options: { createOnly: true, name: roomName.trim(), photo, accessType, expiresIn, hostOnlySeek, startsAt, invitee: invitee.trim() }
     };
-
-    const startsAt = newRoom.scheduledTime ? new Date(newRoom.scheduledTime).getTime() : null;
-    socket.timeout(30000).emit('join-room', {
-      roomId: finalRoomId, isCreateMode: true, passcode: newRoom.password, maxCapacity: newRoom.maxCapacity,
-      options: { createOnly: true, name: newRoom.name, photo, accessType, expiresIn, hostOnlySeek, startsAt, invitee: invitee.trim() }
-    }, (error, result) => {
+    const key = JSON.stringify(payload);
+    if (pending.current?.key !== key) {
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      pending.current = { key, requestId: Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('') };
+    }
+    payload.options.requestId = pending.current.requestId;
+    socket.timeout(30000).emit('join-room', payload, (error, result) => {
       setIsSubmitting(false);
-      if (error || result?.error) { setCreationError(result?.error || 'Room creation could not be confirmed. Check My rooms.'); return; }
-      setCreatedRoom({ ...newRoom, startsAt, delivery: result?.delivery });
+      if (error || !result?.roomId) {
+        setCreationError(result?.error || 'The connection was interrupted. Retry with the same details to recover your room.');
+        return;
+      }
+      pending.current = null;
+      setPassword('');
+      setWaiting(result.startsAt > Date.now());
+      setCreatedRoom({ ...payload.options, roomId: result.roomId, startsAt: result.startsAt, delivery: result.delivery });
     });
   };
 
@@ -206,15 +229,6 @@ export default function CreateRoomPage({
     onJoinRoom?.({
       name: userName,
       roomId: createdRoom.roomId,
-      passcode: createdRoom.password,
-      maxCapacity: createdRoom.maxCapacity,
-      isPublic: false,
-      options: {
-        hostOnlySeek: createdRoom.hostOnlySeek,
-        accessType: createdRoom.accessType,
-        expiresIn: createdRoom.expiresIn,
-        photo: createdRoom.photo
-      },
       isCreateMode: false
     });
   };
@@ -326,8 +340,9 @@ export default function CreateRoomPage({
           <div className="card room-invite-card">
             {createdRoom.photo && <img className="room-invite-cover" src={createdRoom.photo} alt="" />}
             <h2>{createdRoom.name}</h2>
-            <p className="room-invite-time">{createdRoom.startsAt ? 'Opens ' + new Date(createdRoom.startsAt).toLocaleString() : 'Ready to enter'}</p>
+            <p className="room-invite-time">{waiting ? 'Opens ' + new Date(createdRoom.startsAt).toLocaleString() : 'Ready to enter'}</p>
             <p className="room-invite-delivery" role="status">
+              {createdRoom.delivery === 'unknown' && 'Room recovered. Share the link if your guest did not receive an invitation.'}
               {createdRoom.delivery === 'pending' && 'Room created. Sending the invitation…'}
               {createdRoom.delivery === 'notification' && ' Invitation sent in-app.'}
               {createdRoom.delivery === 'email' && ' Invitation sent by email.'}
@@ -346,10 +361,11 @@ export default function CreateRoomPage({
               <button
                 type="button"
                 className="btn solid"
+                disabled={waiting}
                 onClick={handleEnterRoom}
                 style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
               >
-                <span>Enter room</span>
+                <span>{waiting ? 'Scheduled' : 'Enter room'}</span>
                 <ArrowUpRight size={15} strokeWidth={1.7} />
               </button>
               <button
@@ -364,14 +380,13 @@ export default function CreateRoomPage({
             </div>
 
             <p style={{ fontSize: '13px', color: mut, margin: '16px 0 0' }}>
-              Room code <b style={{ color: fg, letterSpacing: '0.06em' }}>{createdRoom.code}</b>
+              Room code <b style={{ color: fg, letterSpacing: '0.06em' }}>{createdRoom.roomId.toUpperCase()}</b>
             </p>
           </div>
         ) : (
           <div className="cr-studio-grid">
             {/* Left Column: Compact Frosted Glass Configuration Card */}
             <form id="cr-studio-form" noValidate onSubmit={handleCreate} style={{ ...cardGlass, borderRadius: '26px', padding: '24px' }}>
-              {creationError && <p role="alert">{creationError}</p>}
               {!currentUser && (
                 <div style={{ marginBottom: '16px' }}>
                   <label htmlFor="cr-hn" style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, color: fg, marginBottom: '6px' }}>
@@ -399,6 +414,7 @@ export default function CreateRoomPage({
                     type="text"
                     placeholder="Friday film night"
                     value={roomName}
+                    maxLength={60}
                     onChange={(e) => setRoomName(e.target.value)}
                     aria-invalid={!!errors.roomName}
                     aria-describedby={errors.roomName ? 'e-rn' : undefined}
@@ -790,10 +806,12 @@ export default function CreateRoomPage({
               </div>
 
               {/* Primary Create CTA */}
+              {creationError && <p role="alert" style={{ marginBottom: 12 }}>{creationError}</p>}
               <button
                 type="submit"
                 form="cr-studio-form"
-                disabled={isSubmitting}
+                aria-busy={isSubmitting}
+                disabled={isSubmitting || readingPhoto || !connected}
                 style={{
                   width: '100%',
                   marginTop: '18px',
@@ -812,7 +830,7 @@ export default function CreateRoomPage({
                   boxShadow: isLight ? '0 8px 20px rgba(29, 29, 31, 0.16)' : '0 8px 20px rgba(0, 0, 0, 0.30)'
                 }}
               >
-                <span>{isSubmitting ? 'Creating...' : 'Create room'}</span>
+                <span>{isSubmitting ? 'Creating...' : !connected ? 'Connecting...' : 'Create room'}</span>
                 <ArrowUpRight size={15} strokeWidth={1.8} />
               </button>
             </aside>

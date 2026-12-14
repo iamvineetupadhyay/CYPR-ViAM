@@ -254,12 +254,18 @@ export default function App() {
     if (user.theme === 'dark' || user.theme === 'light') setTheme(user.theme);
     localStorage.setItem('cypr_user_account', JSON.stringify(user));
     localStorage.setItem('cypr_user_name', user.name || '');
+    if (['/login', '/signup'].includes(window.location.pathname)) window.history.replaceState({}, '', '/');
     const pendingRoom = sessionStorage.getItem('cypr_pending_room');
     if (pendingRoom) {
       sessionStorage.removeItem('cypr_pending_room');
       setPage('home');
       handleConnect({ name: user.name || 'User', roomId: pendingRoom, maxCapacity: 2, isPublic: false, isCreateMode: false });
       return;
+    }
+    const token = sessionStorage.getItem('cypr_auth_token') || localStorage.getItem('cypr_auth_token');
+    if (socket && token && (socket.auth?.token !== token || !socket.connected)) {
+      socket.auth = { token };
+      socket.disconnect().connect();
     }
     if (pendingServiceRef.current) setPage('create-room');
     else setPage(pendingDestinationRef.current || 'home');
@@ -567,6 +573,12 @@ export default function App() {
 
     newSocket.on('room-joined', ({ roomId, isHost, photo }) => {
       setJoinedRoomPhoto({ roomId, photo });
+      if (sessionStorage.getItem('cypr_active_room') === roomId) {
+        const destination = pendingServiceRef.current || 'home';
+        pendingServiceRef.current = null;
+        pendingDestinationRef.current = null;
+        setPage(page => page === 'create-room' ? destination : page);
+      }
       setKnockPending(false);
       setPasscodeModal({ isOpen: false, roomId: '', error: '' });
       const savedPage = sessionStorage.getItem('cypr_active_page');
@@ -701,7 +713,7 @@ export default function App() {
         pendingRoomJoin.current = joinPayload;
       }
     }
-    const newUrl = `${window.location.pathname}?room=${encodeURIComponent(cleanId)}`;
+    const newUrl = `/?room=${encodeURIComponent(cleanId)}`;
     window.history.pushState({}, '', newUrl);
   };
 
@@ -753,8 +765,11 @@ export default function App() {
     setCurrentUser(null);
     setRoomUsers([]);
     setRoomId('');
-    if (socket && leavingRoom) {
-      socket.emit('leave-room', { roomId: leavingRoom });
+    pendingRoomJoin.current = null;
+    if (socket) {
+      if (leavingRoom) socket.emit('leave-room', { roomId: leavingRoom });
+      socket.auth = { token: '' };
+      socket.disconnect().connect();
     }
     window.history.pushState({}, '', window.location.pathname);
     setPage('connect');
