@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import Hls from 'hls.js';
 import { extractYouTubeId, normalizeVideoUrl, detectSourceType } from '../utils/movieSources';
+import { getActiveStream } from '../utils/localStreamer';
 import { SERVER_URL } from '../utils/apiUrl';
 import { encryptPayload, decryptPayload } from '../utils/cryptoUtils';
 
@@ -174,6 +175,11 @@ export default function CinemaPlayer({
     if (!streamId) return;
     const controller = new AbortController();
     let expiryTimer;
+    let localUrl;
+    const releaseFile = () => {
+      if (localUrl) URL.revokeObjectURL(localUrl);
+      localUrl = null;
+    };
     const url = SERVER_URL + '/api/stream/video/' + encodeURIComponent(streamId);
     const token = sessionStorage.getItem('cypr_auth_token') || localStorage.getItem('cypr_auth_token');
     fetch(url + '/access', { method: 'POST', credentials: 'include', signal: controller.signal,
@@ -182,17 +188,40 @@ export default function CinemaPlayer({
         if (!response.ok) throw new Error('This room video is unavailable or has expired.');
         const { expiresAt } = await response.json();
         if (controller.signal.aborted) return;
-        setPrivateVideo({ id: streamId, url });
-        expiryTimer = setTimeout(() => setPrivateVideo({ id: streamId, error: 'This room video has expired.' }),
-          Math.max(0, expiresAt - Date.now()));
+        // Use the uploader's original file only after the room access check.
+        // Keep this URL on this device and stable when the last chunk arrives.
+        const upload = getActiveStream(streamId);
+        if (upload?.file && !upload.aborted && upload.roomId === roomId &&
+            currentUser?.id && upload.accountId === currentUser.id) {
+          localUrl = URL.createObjectURL(upload.file);
+        }
+        setPrivateVideo({ id: streamId, url: localUrl || url });
+        expiryTimer = setTimeout(() => {
+          releaseFile();
+          setPrivateVideo({ id: streamId, error: 'This room video has expired.' });
+        }, Math.max(0, expiresAt - Date.now()));
       }).catch(error => {
         if (!controller.signal.aborted) setPrivateVideo({ id: streamId, error: error.message });
       });
-    return () => { controller.abort(); clearTimeout(expiryTimer); };
-  }, [streamId]);
+    return () => { controller.abort(); clearTimeout(expiryTimer); releaseFile(); };
+  }, [streamId, roomId, currentUser?.id]);
   const activeSrc = isLocalStream
     ? (privateVideo?.id === streamId ? privateVideo.url : undefined)
     : (isHls ? undefined : (useProxyStream ? `${SERVER_URL}/api/stream/proxy?url=${encodeURIComponent(normalizedSrcUrl)}` : normalizedSrcUrl));
+
+  const soundOff = isMuted || autoplayBlocked || volume === 0;
+  const playWithFallback = useCallback(async video => {
+    try {
+      await video.play();
+    } catch (error) {
+      if (video !== videoRef.current || error.name !== 'NotAllowedError') return;
+      if (!video.muted && video.volume > 0) {
+        setAutoplayBlocked(true);
+        video.muted = true;
+        try { await video.play(); } catch { setIsPlaying(false); }
+      }
+    }
+  }, []);
 
   const isSyncMaster = Boolean(
     (mediaState?.syncMasterId && mediaState?.syncMasterId === socket?.id) ||
@@ -202,6 +231,7 @@ export default function CinemaPlayer({
 
   useEffect(() => {
     setStreamError(null);
+    setAutoplayBlocked(false);
     setAutoSwitchCountdown(null);
     setDuration(0);
     setBufferedEnd(0);
@@ -613,15 +643,7 @@ export default function CinemaPlayer({
         video.currentTime = playback.currentTime;
       }
       if (isLocalStream && !playback.isPlaying) video.pause();
-      if (playback.isPlaying) {
-        video.play().catch((err) => {
-          if (err.name === 'NotAllowedError') {
-            setAutoplayBlocked(true);
-            video.muted = true;
-            video.play().catch(() => {});
-          }
-        });
-      }
+      if (playback.isPlaying) playWithFallback(video);
     };
 
     const handlePlay = () => {
@@ -703,13 +725,7 @@ export default function CinemaPlayer({
         if (Math.abs((videoRef.current.currentTime || 0) - t) > 0.4) {
           videoRef.current.currentTime = t;
         }
-        videoRef.current.play().catch((err) => {
-          if (err.name === 'NotAllowedError') {
-            setAutoplayBlocked(true);
-            videoRef.current.muted = true;
-            videoRef.current.play().catch(() => {});
-          }
-        });
+        playWithFallback(videoRef.current);
       }
     };
 
@@ -846,10 +862,13 @@ export default function CinemaPlayer({
     } else {
       const video = videoRef.current;
       if (!video) return;
+      if (video.paused && autoplayBlocked) enableSound();
       if (isLocalStream) {
         const play = video.paused;
         const send = () => socket?.emit(play ? 'media-play' : 'media-pause', { currentTime: video.currentTime });
-        if (play) video.play().then(send).catch(() => setAutoplayBlocked(true));
+        if (play) video.play().then(send).catch(error => {
+          if (error.name === 'NotAllowedError') setAutoplayBlocked(true);
+        });
         else { video.pause(); send(); }
         return;
       }
@@ -884,6 +903,10 @@ export default function CinemaPlayer({
   // Screen Click / Double Click Handler (Left double-tap = -10s, Right double-tap = +10s)
   const handleViewportClick = (e) => {
     handleUserActivity();
+    if (autoplayBlocked) {
+      enableSound();
+      return;
+    }
     const now = Date.now();
     const isDoubleClick = now - lastClickTimeRef.current < 280;
     lastClickTimeRef.current = now;
@@ -907,19 +930,32 @@ export default function CinemaPlayer({
     }
   };
 
-  const toggleMute = () => {
-    const next = !isMuted;
-    setIsMuted(next);
-    if (isYouTube && ytPlayerRef.current) {
-      if (next) ytPlayerRef.current.mute();
-      else ytPlayerRef.current.unMute();
+  const enableSound = () => {
+    const level = volume || 0.85;
+    setVolume(level);
+    setIsMuted(false);
+    setAutoplayBlocked(false);
+    if (isYouTube) {
+      ytPlayerRef.current?.setVolume?.(Math.min(100, Math.round(level * 100 * audioBoost)));
+      ytPlayerRef.current?.unMute?.();
     } else if (videoRef.current) {
-      videoRef.current.muted = next;
+      const video = videoRef.current;
+      video.volume = level;
+      video.muted = false;
+      audioCtxRef.current?.resume().catch(() => {});
     }
+  };
+
+  const toggleMute = () => {
+    if (soundOff || videoRef.current?.muted) return enableSound();
+    setIsMuted(true);
+    if (isYouTube) ytPlayerRef.current?.mute?.();
+    else if (videoRef.current) videoRef.current.muted = true;
   };
 
   const handleVolumeChange = (e) => {
     const v = parseFloat(e.target.value);
+    setAutoplayBlocked(false);
     setVolume(v);
     setIsMuted(v === 0);
     if (isYouTube && ytPlayerRef.current) {
@@ -1346,17 +1382,13 @@ export default function CinemaPlayer({
           <button
             onClick={(e) => {
               e.stopPropagation();
-              setAutoplayBlocked(false);
-              if (videoRef.current) {
-                videoRef.current.muted = false;
-                videoRef.current.play().catch(() => {});
-              }
+              enableSound();
             }}
             style={{
               position: 'absolute',
-              top: '20px',
+              top: '50%',
               left: '50%',
-              transform: 'translateX(-50%)',
+              transform: 'translate(-50%, -50%)',
               zIndex: 50,
               background: 'rgba(20,20,20,0.9)',
               color: '#ffffff',
@@ -1482,13 +1514,13 @@ export default function CinemaPlayer({
       </div>
       {!isEmbed && <div className="lounge-player-bar lounge-transport" data-visible={showControls || !isPlaying || isSpeedMenuOpen}>
         <button disabled={!canControl} onClick={togglePlay} aria-label={isPlaying ? 'Pause' : 'Play'}>{isPlaying ? <Pause/> : <Play/>}</button>
-        <button onClick={toggleMute} aria-label={isMuted ? 'Unmute' : 'Mute'}>{isMuted ? <VolumeX/> : <Volume2/>}</button>
+        <button onClick={toggleMute} aria-label={soundOff ? 'Unmute' : 'Mute'}>{soundOff ? <VolumeX/> : <Volume2/>}</button>
         <input type="range" aria-label="Seek" min="0" max={duration || 0} step=".1" value={Math.min(currentTime, duration || 0)} disabled={!canControl || !duration} onChange={e => seekToTime(Number(e.target.value))}/>
         <button onClick={() => setShowRemainingTime(!showRemainingTime)} aria-label="Toggle remaining time">{formatTime(currentTime)} / {showRemainingTime ? '-' + formatTime(Math.max(0,duration-currentTime)) : formatTime(duration)}</button>
         <button aria-label="Playback options" aria-expanded={isSpeedMenuOpen} onClick={() => setIsSpeedMenuOpen(!isSpeedMenuOpen)}><Sliders/></button>
         {isSpeedMenuOpen && <div className="lounge-options">
           <label>Speed <select value={playbackSpeed} onChange={e => handleSpeedChange(Number(e.target.value))}>{[0.5,0.75,1,1.25,1.5,2].map(n => <option key={n} value={n}>{n}×</option>)}</select></label>
-          <label>Volume <input type="range" aria-label="Volume" min="0" max="1" step=".05" value={isMuted ? 0 : volume} onChange={handleVolumeChange}/></label>
+          <label>Volume <input type="range" aria-label="Volume" min="0" max="1" step=".05" value={soundOff ? 0 : volume} onChange={handleVolumeChange}/></label>
           <button onClick={handleAudioBoostCycle}>Audio boost {audioBoost}×</button>
           <button onClick={() => { setIsSpeedMenuOpen(false); setIsSubtitleDrawerOpen(true); }}>Subtitles</button>
           <button onClick={togglePiP}>Picture in picture</button>
