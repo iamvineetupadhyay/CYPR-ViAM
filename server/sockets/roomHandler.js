@@ -99,6 +99,7 @@ function registerRoomHandlers(io, socket, state) {
           roomsDB.delete(cleanRoomId);
           return reject('SAVE_FAILED', 'Could not save the room. Try again.');
         }
+        acknowledge({ delivery: target ? 'pending' : null });
         let delivery = null;
         if (target) {
           try {
@@ -117,7 +118,8 @@ function registerRoomHandlers(io, socket, state) {
             }
           } catch { delivery = 'failed'; }
         }
-        return acknowledge({ delivery });
+        if (target) socket.emit('room-create-delivery', { roomId: cleanRoomId, delivery });
+        return;
       }
     } else {
       // If the reconnecting user is the original host (or room has no active host), restore host permissions

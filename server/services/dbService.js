@@ -9,10 +9,13 @@ if (!fs.existsSync(dataDir)) {
 }
 
 const dbPath = path.join(dataDir, 'cypr.db');
-const db = new Database(dbPath);
+const remoteUrl = process.env.TURSO_DATABASE_URL?.trim();
+const remoteToken = process.env.TURSO_AUTH_TOKEN?.trim();
+if (Boolean(remoteUrl) !== Boolean(remoteToken)) throw new Error('Set both TURSO_DATABASE_URL and TURSO_AUTH_TOKEN.');
+const db = remoteUrl ? new (require('libsql'))(remoteUrl, { authToken: remoteToken }) : new Database(dbPath);
 
 // Enable WAL mode for high concurrency
-db.pragma('journal_mode = WAL');
+if (!remoteUrl) db.pragma('journal_mode = WAL');
 
 // Initialize database schemas
 function initDatabase() {
@@ -244,10 +247,11 @@ function initDatabase() {
     db.exec('UPDATE stored_streams SET expiresAt = createdAt + 1800000 WHERE expiresAt = 0');
     db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_handle ON users(handle COLLATE NOCASE) WHERE handle IS NOT NULL');
   } catch (err) {
+    if (remoteUrl) throw err;
     console.warn('[DB Migration Warning]', err.message);
   }
 
-  console.log(`🗄️ [SQLite Database] Initialized schema successfully at ${dbPath}`);
+  console.log(remoteUrl ? '[Database] Turso schema ready' : `[Database] SQLite schema ready at ${dbPath}`);
 }
 
 initDatabase();

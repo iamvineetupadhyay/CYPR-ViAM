@@ -10,11 +10,10 @@ services:
         value: production
       - key: PORT
         value: 4000
+      - key: CYPR_DATA_DIR
+        value: /app/server/data
       - key: JWT_SECRET
         generateValue: true
       - key: RESEND_API_KEY
         sync: false
-    disk:
-      name: cypr-sqlite-data
-      mountPath: /app/server/data
-      sizeGB: 1
+    # For durable SQLite on Render, use paid compute and attach a disk at /app/server/data.

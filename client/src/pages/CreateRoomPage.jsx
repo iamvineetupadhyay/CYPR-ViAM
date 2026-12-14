@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft, ArrowUpRight, Check, Clock, Copy, Film, Folder,
   Hourglass, Link2, Lock, Monitor, Plus, Users, X, Zap
@@ -47,6 +47,14 @@ export default function CreateRoomPage({
 
   const [errors, setErrors] = useState({});
   const [createdRoom, setCreatedRoom] = useState(null);
+  useEffect(() => {
+    if (!socket) return;
+    const updateDelivery = ({ roomId, delivery }) => {
+      setCreatedRoom(room => room?.roomId === roomId ? { ...room, delivery } : room);
+    };
+    socket.on('room-create-delivery', updateDelivery);
+    return () => socket.off('room-create-delivery', updateDelivery);
+  }, [socket]);
   const [copied, setCopied] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -320,6 +328,7 @@ export default function CreateRoomPage({
             <h2>{createdRoom.name}</h2>
             <p className="room-invite-time">{createdRoom.startsAt ? 'Opens ' + new Date(createdRoom.startsAt).toLocaleString() : 'Ready to enter'}</p>
             <p className="room-invite-delivery" role="status">
+              {createdRoom.delivery === 'pending' && 'Room created. Sending the invitation…'}
               {createdRoom.delivery === 'notification' && ' Invitation sent in-app.'}
               {createdRoom.delivery === 'email' && ' Invitation sent by email.'}
               {createdRoom.delivery === 'failed' && ' Email delivery failed. Share the invite link with your guest.'}

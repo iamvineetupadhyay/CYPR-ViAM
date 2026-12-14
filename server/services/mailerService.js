@@ -96,6 +96,7 @@ async function sendEmail(toEmail, subject, htmlContent) {
       const emailMatch = rawSender.match(emailRegex);
       const senderEmail = emailMatch ? emailMatch[1].trim() : 'mail.cyprtech@gmail.com';
       const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+        signal: AbortSignal.timeout(7000),
         method: 'POST',
         headers: {
           'api-key': process.env.BREVO_API_KEY.trim(),
@@ -128,6 +129,7 @@ async function sendEmail(toEmail, subject, htmlContent) {
     try {
       const fromAddress = process.env.RESEND_FROM || 'CYPR ViAM <onboarding@resend.dev>';
       const res = await fetch('https://api.resend.com/emails', {
+        signal: AbortSignal.timeout(7000),
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${resendKey.trim()}`,
