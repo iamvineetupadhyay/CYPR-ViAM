@@ -1,14 +1,75 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  Film, MessageSquare, Bot, Phone, Video, Sparkles,
-  Music, Gamepad2, Image, ShieldCheck, Users, Copy, Check,
-  LogOut, ArrowRight, Play, Pause, Zap, Layers, Lock, Flame,
-  Radio, Compass, ChevronRight, User, Tv, Wifi, Globe,
-  Headphones, MonitorPlay, MessageCircle, Sliders, ExternalLink,
-  Crown, Sun, Moon
+  Check, ArrowUpRight, Video, Lock, Zap, MonitorPlay,
+  Sparkles, Upload, Clock, Link as LinkIcon, Play, Film, MessageSquare
 } from 'lucide-react';
-import HeaderProfileMenu from '../components/HeaderProfileMenu';
+import RoomServiceHeader from '../components/RoomServiceHeader';
 import VoiceAssistant from '../components/VoiceAssistant';
+import Footer from '../components/Footer';
+import { SERVER_URL } from '../utils/apiUrl';
+
+const formatSyncClock = (sec) => {
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+};
+
+function QuotaRing({ percent = 0, centerText, id, startColor = '#9EEFE5', endColor = '#F2DFBA' }) {
+  const [fillPct, setFillPct] = useState(0);
+  const size = 46;
+  const stroke = 4.5;
+  const r = (size - stroke) / 2;
+  const circ = 2 * Math.PI * r;
+
+  useEffect(() => {
+    const t = setTimeout(() => setFillPct(Math.max(0, Math.min(100, percent))), 60);
+    return () => clearTimeout(t);
+  }, [percent]);
+
+  const offset = circ - (fillPct / 100) * circ;
+
+  return (
+    <div style={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
+      <svg width={size} height={size} style={{ transform: 'rotate(-90deg)', display: 'block' }}>
+        <defs>
+          <linearGradient id={id} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor={startColor} />
+            <stop offset="100%" stopColor={endColor} />
+          </linearGradient>
+        </defs>
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke="var(--line)"
+          strokeWidth={stroke}
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={`url(#${id})`}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={circ}
+          strokeDashoffset={offset}
+          style={{ transition: 'stroke-dashoffset 0.9s cubic-bezier(0.16, 1, 0.3, 1)' }}
+        />
+      </svg>
+      <span style={{
+        position: 'absolute', inset: 0,
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        fontSize: '11px', fontWeight: 700, color: 'var(--fg)', letterSpacing: '-0.02em'
+      }}>
+        {centerText}
+      </span>
+    </div>
+  );
+}
 
 export default function HomePage({
   currentUser,
@@ -25,933 +86,847 @@ export default function HomePage({
   onLeave,
   onGlobalVoiceAction,
   onToggleTheme,
-  theme = 'dark'
+  theme = 'light'
 }) {
   const [copied, setCopied] = useState(false);
-  const [hoveredCard, setHoveredCard] = useState(null);
+  const [toastMsg, setToastMsg] = useState('');
+  const [quota, setQuota] = useState(null);
+  const isMediaActive = Boolean(mediaState?.url);
+
+  useEffect(() => {
+    const token = sessionStorage.getItem('cypr_auth_token') || localStorage.getItem('cypr_auth_token');
+    let controller;
+    const refresh = async () => {
+      controller?.abort();
+      controller = new AbortController();
+      const signal = controller.signal;
+      if (!token) return;
+      try {
+        const response = await fetch(SERVER_URL + '/api/stream/quota', { cache: 'no-store', signal, headers: { Authorization: 'Bearer ' + token } });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (!signal.aborted) setQuota(data);
+      } catch { if (!signal.aborted) setQuota(null); }
+    };
+    setQuota(null);
+    refresh();
+    window.addEventListener('focus', refresh);
+    window.addEventListener('user-quota-updated', refresh);
+    const timer = setInterval(refresh, 30000);
+    return () => {
+      controller?.abort();
+      clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('user-quota-updated', refresh);
+    };
+  }, [currentUser?.email]);
+
+  const showToast = (msg) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(''), 2400);
+  };
 
   const copyInvite = () => {
-    navigator.clipboard.writeText(window.location.href);
+    if (!roomId) return;
+    const url = `${window.location.origin}/?room=${encodeURIComponent(roomId)}`;
+    navigator.clipboard.writeText(url);
     setCopied(true);
+    showToast('Lounge invite link copied');
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const isMediaActive = Boolean(mediaState?.url);
-  const L = theme === 'light'; // shorthand: L = is Light mode
+  const memberNames = roomUsers.length > 0
+    ? roomUsers.slice(0, 3).map((u) => u.name || 'Member').join(', ') + (roomUsers.length > 3 ? ` + ${roomUsers.length - 3} more` : '')
+    : (currentUser?.name || 'You');
 
-  // ═══════════════════════════════════════════════════════
-  //  THEME TOKEN SYSTEM
-  //  Every color is derived from L (isLight) toggle
-  // ═══════════════════════════════════════════════════════
-  const T = {
-    // Page backgrounds
-    pageBg: L ? '#FFEFEA' : '#07070E',
-    pageRadials: L
-      ? `radial-gradient(circle at 18% 28%, rgba(255, 161, 138, 0.18) 0%, transparent 45%),
-         radial-gradient(circle at 82% 22%, rgba(255, 239, 234, 0.8) 0%, transparent 45%),
-         radial-gradient(circle at 50% 85%, rgba(255, 161, 138, 0.12) 0%, transparent 50%)`
-      : `radial-gradient(1000px 500px at 50% -40px, rgba(124,58,237,0.18) 0%, rgba(6,182,212,0.08) 50%, transparent 80%),
-         radial-gradient(circle at 85% 30%, rgba(139,92,246,0.08) 0%, transparent 50%),
-         radial-gradient(circle at 15% 70%, rgba(6,182,212,0.06) 0%, transparent 50%)`,
-    pageColor: L ? '#000000' : '#F8FAFC',
-
-    // Header
-    headerBg: L ? 'rgba(255, 239, 234, 0.95)' : 'rgba(10, 10, 20, 0.88)',
-    headerBorder: L ? '2px solid #000000' : '1px solid rgba(139, 92, 246, 0.22)',
-
-    // Room pill / copy badge
-    pillBg: L ? '#FFFFFF' : 'rgba(124, 58, 237, 0.12)',
-    pillBorder: L ? '1.5px solid #000000' : '1px solid rgba(139, 92, 246, 0.25)',
-    pillText: L ? '#000000' : '#F8FAFC',
-
-    // Header nav pills
-    navPillBg: L ? '#FFFFFF' : 'rgba(19, 19, 38, 0.7)',
-    navPillBorder: L ? '1.5px solid #000000' : '1px solid rgba(139, 92, 246, 0.22)',
-    navPillText: L ? '#000000' : '#F8FAFC',
-
-    // Hero card
-    heroBg: L ? '#FFFFFF' : 'linear-gradient(135deg, rgba(20, 16, 38, 0.85) 0%, rgba(12, 13, 26, 0.95) 100%)',
-    heroBorder: L ? '2px solid #000000' : '1px solid rgba(139, 92, 246, 0.25)',
-    heroShadow: L
-      ? '0 12px 30px rgba(220, 110, 90, 0.16)'
-      : '0 20px 48px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.06)',
-
-    // Hero mini status badges (E2EE, 0ms sync)
-    miniBadgeBg: L ? '#FFEFEA' : 'rgba(124, 58, 237, 0.12)',
-    miniBadgeBorder: L ? '1.5px solid #000000' : '1px solid rgba(139, 92, 246, 0.25)',
-    miniBadgeText: L ? '#000000' : '#C4B5FD',
-
-    // Hero title
-    heroTitle: L ? '#000000' : '#F8FAFC',
-    heroDesc: L ? '#2A2A2A' : '#94A3B8',
-
-    // Avatar ring
-    avatarRing: L ? '#000000' : '#7C3AED',
-
-    // Members text
-    membersText: L ? '#4B5563' : '#94A3B8',
-
-    // Right mini card (theater state)
-    rightCardBg: L ? '#FFFFFF' : 'rgba(17, 16, 32, 0.88)',
-    rightCardBorder: L ? '2px solid #000000' : '1px solid rgba(139, 92, 246, 0.25)',
-    rightCardShadow: L ? '0 8px 24px rgba(220, 110, 90, 0.14)' : '0 12px 30px rgba(0,0,0,0.5)',
-    theaterLabel: L ? '#000000' : '#38BDF8',
-    theaterTitle: L ? '#000000' : '#F8FAFC',
-
-    // Section headers
-    sectionTitle: L ? '#000000' : '#F8FAFC',
-    sectionSub: L ? '#4B5563' : '#94A3B8',
-
-    // Feature cards (cinema / chat / ai)
-    cardBgCinema: () => L ? '#FFFFFF' : 'linear-gradient(145deg, rgba(124,58,237,0.08) 0%, rgba(13,13,26,0.92) 100%)',
-    cardBgChat: () => L ? '#FFFFFF' : 'linear-gradient(145deg, rgba(6,182,212,0.08) 0%, rgba(13,13,26,0.92) 100%)',
-    cardBgAi: () => L ? '#FFFFFF' : 'linear-gradient(145deg, rgba(168,85,247,0.08) 0%, rgba(13,13,26,0.92) 100%)',
-
-    cardBorderCinema: (hov) => L
-      ? (hov ? '2px solid #000000' : '2px solid #000000')
-      : (hov ? '1.5px solid rgba(139,92,246,0.7)' : '1px solid rgba(139,92,246,0.25)'),
-    cardBorderChat: (hov) => L
-      ? (hov ? '2px solid #000000' : '2px solid #000000')
-      : (hov ? '1.5px solid rgba(6,182,212,0.7)' : '1px solid rgba(6,182,212,0.25)'),
-    cardBorderAi: (hov) => L
-      ? (hov ? '2px solid #000000' : '2px solid #000000')
-      : (hov ? '1.5px solid rgba(168,85,247,0.7)' : '1px solid rgba(168,85,247,0.25)'),
-
-    cardShadow: (accent, hov) => L
-      ? (hov ? '0 16px 36px rgba(220, 110, 90, 0.25)' : '0 6px 20px rgba(0,0,0,0.06)')
-      : (hov ? `0 20px 48px ${accent}38, inset 0 1px 0 rgba(255,255,255,0.1)` : '0 12px 32px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05)'),
-
-    cardTitle: L ? '#000000' : '#F8FAFC',
-    cardDesc: L ? '#4B5563' : '#94A3B8',
-    cardDivider: L ? 'rgba(0,0,0,0.08)' : 'rgba(139,92,246,0.18)',
-    cardSubText: L ? '#4B5563' : '#94A3B8',
-
-    // Station cards (smaller ones)
-    stationBg: L ? '#FFFFFF' : 'rgba(17,16,32,0.85)',
-    stationBorder: L ? '1.5px solid #000000' : '1px solid rgba(139,92,246,0.22)',
-    stationTitle: L ? '#000000' : '#F8FAFC',
-    stationDesc: L ? '#4B5563' : '#94A3B8',
-    stationHoverBg: (color) => L ? '#FFEFEA' : `rgba(${color},0.15)`,
-  };
+  const isLight = theme === 'light';
+  const fg = isLight ? '#1D1D1F' : '#F5F5F7';
+  const mut = isLight ? '#515154' : '#A1A1A6';
+  const glassPill = isLight ? 'rgba(255, 255, 255, 0.78)' : 'rgba(255, 255, 255, 0.10)';
+  const glassBorder = isLight ? 'rgba(255, 255, 255, 0.90)' : 'rgba(255, 255, 255, 0.16)';
+  const glassTile = isLight ? 'rgba(255, 255, 255, 0.72)' : 'rgba(28, 28, 34, 0.62)';
+  const solidBg = isLight ? '#1D1D1F' : '#F5F5F7';
+  const solidFg = isLight ? '#FFFFFF' : '#1D1D1F';
+  const trackBg = isLight ? 'rgba(29, 29, 31, 0.06)' : 'rgba(255, 255, 255, 0.10)';
+  const uploadPct = quota?.maxAllowed > 0 ? Math.min(100, Math.round((quota.used / quota.maxAllowed) * 100)) : 0;
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      background: T.pageBg,
-      backgroundImage: T.pageRadials,
-      color: T.pageColor,
-      fontFamily: 'Plus Jakarta Sans, Inter, sans-serif',
-      display: 'flex',
-      flexDirection: 'column',
-      position: 'relative',
-      overflowX: 'hidden',
-      transition: 'background 0.4s ease, color 0.35s ease'
-    }}>
+    <div className="home-page" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', paddingBottom: '1.5rem', background: 'transparent', color: 'var(--fg)', position: 'relative' }}>
+      <RoomServiceHeader
+        activePage="home"
+        roomId={roomId}
+        currentUser={currentUser}
+        theme={theme}
+        onNavigate={onNavigate}
+        onOpenHome={() => onNavigate?.('home')}
+        onOpenProfile={onOpenProfile}
+        onLeave={onLeave}
+        onToggleTheme={onToggleTheme}
+        tools={<VoiceAssistant onGlobalVoiceAction={onGlobalVoiceAction} theme={theme} showLabel={false} />}
+      />
 
-      {/* ══ HEADER ══ */}
-      <header style={{
-        height: 64,
-        padding: '0 clamp(12px, 3vw, 28px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        background: T.headerBg,
-        backdropFilter: 'blur(20px)',
-        borderBottom: `1px solid ${T.headerBorder}`,
-        position: 'sticky',
-        top: 0,
-        zIndex: 100,
-        transition: 'background 0.4s ease, border-color 0.35s ease'
-      }}>
-        {/* Logo + Room Badge */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'clamp(10px, 2vw, 20px)' }}>
-          <div
-            onClick={() => onNavigate?.('home')}
-            style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}
-            title="CYPR ViAM Home"
-          >
-            <img
-              src="/viam_logo.png"
-              alt="CYPR ViAM"
-              style={{
-                height: 32,
-                width: 'auto',
-                objectFit: 'contain'
-              }}
-            />
-            <span className="mobile-brand-title" style={{ fontSize: '20px', fontWeight: 800, letterSpacing: '-0.035em', color: L ? '#000000' : '#FFFFFF' }}>
-              CYPR ViAM
-            </span>
-          </div>
+      {toastMsg && (
+        <div className="toast on" role="status" aria-live="polite">
+          {toastMsg}
+        </div>
+      )}
 
-          <div
-            onClick={copyInvite}
-            style={{
-              display: 'flex', alignItems: 'center', gap: 6,
-              background: L ? '#FFFFFF' : T.pillBg,
-              border: L ? '1.5px solid #000000' : `1px solid ${T.pillBorder}`,
-              borderRadius: 48, padding: '4px 11px',
-              cursor: 'pointer', fontSize: 11.5,
-              color: L ? '#000000' : T.pillText,
-              fontWeight: 800, transition: 'all 0.2s ease',
-              boxShadow: L ? '0 2px 8px rgba(0,0,0,0.06)' : 'none',
-              whiteSpace: 'nowrap',
-              flexShrink: 0
-            }}
-            title="Click to copy invite link"
-            onMouseEnter={e => {
-              e.currentTarget.style.transform = 'translateY(-1px)';
-              e.currentTarget.style.boxShadow = L ? '0 4px 12px rgba(0,0,0,0.12)' : '0 4px 12px rgba(0,0,0,0.3)';
-            }}
-            onMouseLeave={e => {
-              e.currentTarget.style.transform = 'translateY(0)';
-              e.currentTarget.style.boxShadow = L ? '0 2px 8px rgba(0,0,0,0.06)' : 'none';
-            }}
-          >
-            <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#22c55e', boxShadow: '0 0 8px #22c55e', flexShrink: 0 }} />
-            <span style={{ color: L ? '#000000' : '#ff661a', fontFamily: 'monospace', fontWeight: 800, letterSpacing: '0.5px', whiteSpace: 'nowrap' }}>
-              {roomId}
-            </span>
-            {copied ? <Check size={12} color="#22c55e" style={{ flexShrink: 0 }} /> : <Copy size={12} color={L ? '#000000' : '#71717a'} style={{ flexShrink: 0 }} />}
-          </div>
+      {/* Wide Main Container (max-width: 1180px) */}
+      <main className="home-bento-main">
+        {/* Centered Hero Header */}
+        <div className="ph" style={{ marginTop: '0.5rem', marginBottom: '0.25rem', textAlign: 'center' }}>
+          <h1 style={{ fontFamily: 'var(--sans)', fontSize: 'clamp(1.85rem, 3vw, 2.5rem)', fontWeight: 700, letterSpacing: '-0.025em', margin: '0 0 0.4rem', color: fg }}>
+            Welcome to your lounge
+          </h1>
+          <p style={{ color: mut, fontSize: '1rem', maxWidth: '40rem', margin: '0 auto', lineHeight: 1.55 }}>
+            Watch synchronized video together with Zero Lag And Private Lounges.
+          </p>
         </div>
 
-        {/* Nav Pills + Voice + Profile */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <div className="desktop-only-nav" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {[
-              { label: 'Cinema', icon: <Film size={15} color="#ff7733" />, onClick: onOpenCinema, accentRgb: '255,85,0' },
-              { label: 'Lounge Chat', icon: <MessageSquare size={15} color="#22c55e" />, onClick: onOpenChat, accentRgb: '34,197,94' },
-            ].map(({ label, icon, onClick, accentRgb }) => (
-              <button
-                key={label}
-                onClick={onClick}
-                className="cinema-header-pill"
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 7,
-                  background: T.navPillBg,
-                  border: `1px solid ${T.navPillBorder}`,
-                  color: T.navPillText,
-                  padding: '7px 16px', borderRadius: 20,
-                  fontSize: 12.5, fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s ease'
-                }}
-                onMouseEnter={e => {
-                  e.currentTarget.style.background = `rgba(${accentRgb},${L ? '0.1' : '0.15'})`;
-                  e.currentTarget.style.borderColor = `rgba(${accentRgb},${L ? '0.35' : '0.4'})`;
-                  e.currentTarget.style.color = L ? '#1a0f06' : '#fff';
-                }}
-                onMouseLeave={e => {
-                  e.currentTarget.style.background = T.navPillBg;
-                  e.currentTarget.style.borderColor = T.navPillBorder;
-                  e.currentTarget.style.color = T.navPillText;
-                }}
-              >
-                {icon}
-                <span className="mobile-text-hidden">{label}</span>
-              </button>
-            ))}
-
-            <button
-              onClick={onOpenAI}
-              className="cinema-header-pill"
-              style={{
-                display: 'flex', alignItems: 'center', gap: 7,
-                background: T.navPillBg,
-                border: `1px solid ${T.navPillBorder}`,
-                color: T.navPillText,
-                padding: '7px 16px', borderRadius: 20,
-                fontSize: 12.5, fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s ease'
-              }}
-              onMouseEnter={e => {
-                e.currentTarget.style.background = `rgba(168,85,247,${L ? '0.1' : '0.15'})`;
-                e.currentTarget.style.borderColor = `rgba(168,85,247,${L ? '0.35' : '0.4'})`;
-                e.currentTarget.style.color = L ? '#1a0f06' : '#fff';
-              }}
-              onMouseLeave={e => {
-                e.currentTarget.style.background = T.navPillBg;
-                e.currentTarget.style.borderColor = T.navPillBorder;
-                e.currentTarget.style.color = T.navPillText;
-              }}
-            >
-              <Sparkles size={15} color="#c084fc" />
-              <span className="mobile-text-hidden">ViAM AI</span>
-            </button>
-
-            {onOpenRooms && (
-              <button
-                onClick={onOpenRooms}
-                className="cinema-header-pill"
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 7,
-                  background: T.navPillBg,
-                  border: `1px solid ${T.navPillBorder}`,
-                  color: T.navPillText,
-                  padding: '7px 16px', borderRadius: 20,
-                  fontSize: 12.5, fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s ease'
-                }}
-                onMouseEnter={e => {
-                  e.currentTarget.style.background = `rgba(255,85,0,${L ? '0.1' : '0.15'})`;
-                  e.currentTarget.style.borderColor = `rgba(255,85,0,${L ? '0.35' : '0.4'})`;
-                  e.currentTarget.style.color = L ? '#1a0f06' : '#fff';
-                }}
-                onMouseLeave={e => {
-                  e.currentTarget.style.background = T.navPillBg;
-                  e.currentTarget.style.borderColor = T.navPillBorder;
-                  e.currentTarget.style.color = T.navPillText;
-                }}
-                title="Manage Lounges & Members"
-              >
-                <Users size={15} color="#ff5500" />
-                <span className="mobile-text-hidden">Rooms</span>
-              </button>
-            )}
-          </div>
-
-          <VoiceAssistant onGlobalVoiceAction={onGlobalVoiceAction} theme={theme} />
-
-          <div style={{ width: 1, height: 22, background: L ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.1)', margin: '0 2px' }} />
-
-          <HeaderProfileMenu
-            userAccount={currentUser}
-            onOpenProfile={onOpenProfile}
-            onOpenHistory={onOpenProfile}
-            onOpenRooms={onOpenRooms}
-            onLogout={onLeave}
-            theme={theme}
-          />
-        </div>
-      </header>
-
-      {/* ══ MAIN CONTENT ══ */}
-      <main className="page-mobile-padded" style={{
-        maxWidth: 1280, width: '100%',
-        margin: '0 auto',
-        padding: 'clamp(20px, 3vw, 32px) clamp(16px, 3vw, 28px) 48px',
-        boxSizing: 'border-box',
-        display: 'flex', flexDirection: 'column', gap: 32
-      }}>
-
-        {/* ══ HERO CARD ══ */}
-        <div className="home-hero-card" style={{
-          background: T.heroBg,
-          border: `1px solid ${T.heroBorder}`,
-          borderRadius: 24,
-          padding: '32px 36px',
-          boxShadow: T.heroShadow,
-          backdropFilter: 'blur(24px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          flexWrap: 'wrap', gap: 28,
-          position: 'relative', overflow: 'hidden',
-          transition: 'background 0.4s ease, border-color 0.35s ease'
-        }}>
-          {/* Ambient backlight */}
-          <div style={{
-            position: 'absolute', top: -60, right: 120, width: 320, height: 240,
-            background: L
-              ? 'radial-gradient(circle, rgba(255,120,0,0.08) 0%, rgba(168,85,247,0.04) 50%, transparent 70%)'
-              : 'radial-gradient(circle, rgba(255,85,0,0.15) 0%, rgba(168,85,247,0.08) 50%, transparent 70%)',
-            pointerEvents: 'none', filter: 'blur(30px)'
-          }} />
-
-          {/* Left text block */}
-          <div style={{ maxWidth: 660, zIndex: 2 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
-              {/* Room active badge */}
-              <span style={{
-                display: 'inline-flex', alignItems: 'center', gap: 6,
-                background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.3)',
-                color: '#22c55e', fontSize: 11.5, fontWeight: 800,
-                padding: '4px 12px', borderRadius: 20, letterSpacing: '0.4px'
-              }}>
-                <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#22c55e', boxShadow: '0 0 6px #22c55e' }} />
-                ROOM ACTIVE • {roomUsers.length} ONLINE
-              </span>
-
-              <span style={{
-                display: 'inline-flex', alignItems: 'center', gap: 5,
-                background: T.miniBadgeBg, border: `1px solid ${T.miniBadgeBorder}`,
-                color: T.miniBadgeText, fontSize: 11.5, fontWeight: 600, padding: '4px 12px', borderRadius: 20
-              }}>
-                <ShieldCheck size={13} color="#22c55e" />
-                <span>AES-256 E2EE Verified</span>
-              </span>
-
-              <span style={{
-                display: 'inline-flex', alignItems: 'center', gap: 5,
-                background: T.miniBadgeBg, border: `1px solid ${T.miniBadgeBorder}`,
-                color: T.miniBadgeText, fontSize: 11.5, fontWeight: 600, padding: '4px 12px', borderRadius: 20
-              }}>
-                <Zap size={13} color="#eab308" />
-                <span>0ms Sync Mesh</span>
-              </span>
+        {/* ══ WIDE CO-WATCHING LOUNGE COMMAND HUB ══ */}
+        <section className="card home-command-hub" aria-label="Live room command hub">
+          {/* Mobile-Only Compact Room Header Row */}
+          <div className="home-mobile-room-header">
+            <div style={{ minWidth: 0 }}>
+              <h2 style={{ margin: 0, fontSize: '21px', fontWeight: 700, lineHeight: 1.15, color: fg, letterSpacing: '-0.025em' }}>
+                Main Lounge
+              </h2>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '3px', fontSize: '11.5px', fontWeight: 500, color: mut, letterSpacing: '0.02em' }}>
+                <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#9EEFE5', flexShrink: 0 }} />
+                <span>ID: #{(roomId || 'LOUNGE').toUpperCase()}</span>
+              </div>
             </div>
-
-            <h1 style={{
-              fontSize: '34px', fontWeight: 900,
-              fontFamily: 'Outfit, sans-serif',
-              margin: '0 0 12px', lineHeight: 1.15,
-              letterSpacing: '-0.5px', color: T.heroTitle,
-              transition: 'color 0.35s ease'
-            }}>
-              Welcome to the{' '}
-              <span style={{
-                background: 'linear-gradient(135deg, #ff7733 0%, #ff5500 50%, #e04400 100%)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-                textShadow: 'none'
-              }}>CYPR Lounge</span>{' '}Hub
-            </h1>
-
-            <p style={{
-              fontSize: 14.5, color: T.heroDesc,
-              margin: '0 0 20px', lineHeight: 1.6, maxWidth: 580,
-              transition: 'color 0.35s ease'
-            }}>
-              Your centralized command deck for synchronized 4K co-watching, encrypted WhatsApp-style messaging, crystal clear WebRTC calls, and Groq 70B AI cinema intelligence.
-            </p>
-
-            {/* Member avatar strip */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'center', marginLeft: 4 }}>
-                {roomUsers.slice(0, 5).map((user, idx) => (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '3px', flexShrink: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                {(roomUsers.length > 0 ? roomUsers : [{ name: currentUser?.name || 'You', avatar: currentUser?.avatar }]).slice(0, 3).map((user, idx) => (
                   <div
                     key={user.socketId || idx}
                     style={{
-                      width: 32, height: 32, borderRadius: '50%',
-                      background: user.avatar ? 'transparent' : 'linear-gradient(135deg, #ff5500, #9333ea)',
-                      border: `2px solid ${T.avatarRing}`,
-                      marginLeft: idx > 0 ? -8 : 0,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontSize: 12, fontWeight: 800, color: '#fff',
-                      boxShadow: '0 2px 6px rgba(0,0,0,0.25)',
-                      overflow: 'hidden', transition: 'border-color 0.35s ease'
+                      width: '34px', height: '34px', borderRadius: '50%',
+                      background: glassPill,
+                      border: `2px solid ${glassBorder}`,
+                      marginLeft: idx > 0 ? '-10px' : 0,
+                      display: 'grid', placeItems: 'center',
+                      fontSize: '12px', fontWeight: 700, color: fg,
+                      overflow: 'hidden', boxShadow: '0 2px 8px rgba(29, 29, 31, 0.06)'
                     }}
                     title={user.name}
                   >
                     {user.avatar
                       ? <img src={user.avatar} alt={user.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                      : user.name?.charAt(0)?.toUpperCase() || 'U'
-                    }
+                      : (user.name || 'U').charAt(0).toUpperCase()}
                   </div>
                 ))}
               </div>
-              <span style={{ fontSize: 12, color: T.membersText, fontWeight: 600, transition: 'color 0.35s ease' }}>
-                {roomUsers.length === 1
-                  ? 'Solo Lounge (Share link with friends)'
-                  : `${roomUsers.length} members connected in room`}
+              <span style={{ fontSize: '11px', color: mut, fontWeight: 500 }}>
+                {roomUsers.length || 1} online
               </span>
             </div>
           </div>
 
-          {/* Right mini theater-state card */}
-          <div style={{
-            minWidth: 280,
-            background: T.rightCardBg,
-            border: `1px solid ${T.rightCardBorder}`,
-            borderRadius: 18, padding: 20,
-            display: 'flex', flexDirection: 'column', gap: 14,
-            boxShadow: T.rightCardShadow, zIndex: 2,
-            transition: 'background 0.4s ease, border-color 0.35s ease'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: 11, fontWeight: 700, color: T.theaterLabel, textTransform: 'uppercase', letterSpacing: '0.5px', transition: 'color 0.35s ease' }}>
-                Theater State
-              </span>
-              <span style={{
-                fontSize: 11, fontWeight: 700,
-                color: isMediaActive ? '#22c55e' : (L ? '#8a7060' : '#a1a1aa'),
-                background: isMediaActive ? 'rgba(34,197,94,0.12)' : (L ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.05)'),
-                padding: '2px 8px', borderRadius: 12,
-                display: 'flex', alignItems: 'center', gap: 4,
-                transition: 'all 0.35s ease'
-              }}>
-                {isMediaActive ? (
-                  <>
-                    <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#22c55e' }} />
-                    {mediaState?.isPlaying ? 'PLAYING' : 'PAUSED'}
-                  </>
-                ) : 'IDLE / READY'}
-              </span>
-            </div>
-
-            <div style={{
-              fontSize: 13.5, fontWeight: 700, color: T.theaterTitle,
-              whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 240,
-              transition: 'color 0.35s ease'
-            }}>
-              {mediaState?.title && mediaState.title !== 'No movie selected' ? mediaState.title : 'No Media Playing'}
-            </div>
-
-            <button
-              onClick={onOpenCinema}
-              style={{
-                background: L ? '#000000' : 'linear-gradient(135deg, #ff661a 0%, #ff5500 50%, #e04400 100%)',
-                border: L ? '2px solid #000000' : 'none',
-                color: '#fff',
-                padding: '12px 20px', borderRadius: 999,
-                fontSize: 13.5, fontWeight: 800, cursor: 'pointer',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                boxShadow: L ? '0 6px 18px rgba(0,0,0,0.18)' : '0 8px 24px rgba(255,85,0,0.35)',
-                transition: 'all 0.2s ease'
-              }}
-              onMouseEnter={e => {
-                e.currentTarget.style.transform = 'translateY(-2px)';
-                e.currentTarget.style.boxShadow = L ? '0 10px 24px rgba(0,0,0,0.25)' : '0 12px 30px rgba(255,85,0,0.5)';
-              }}
-              onMouseLeave={e => {
-                e.currentTarget.style.transform = '';
-                e.currentTarget.style.boxShadow = L ? '0 6px 18px rgba(0,0,0,0.18)' : '0 8px 24px rgba(255,85,0,0.35)';
-              }}
-            >
-              <Play size={15} fill="#fff" />
-              <span>{isMediaActive ? 'Jump into Stream' : 'Launch Cinema Lounge'}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* ══ FEATURE CARDS SECTION ══ */}
-        <div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 20 }}>
-            <h2 style={{
-              fontSize: 18, fontWeight: 800, margin: 0,
-              display: 'flex', alignItems: 'center', gap: 9, color: T.sectionTitle,
-              transition: 'color 0.35s ease'
-            }}>
-              <Compass size={19} color="#ff661a" />
-              <span>Lounge Facilities &amp; Command Hubs</span>
-            </h2>
-            <span style={{ fontSize: 12, color: T.sectionSub, transition: 'color 0.35s ease', paddingLeft: 28 }}>Select any station to enter</span>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 22 }}>
-
-            {/* CARD 1: CINEMA */}
-            <div
-              onClick={onOpenCinema}
-              onMouseEnter={() => setHoveredCard('cinema')}
-              onMouseLeave={() => setHoveredCard(null)}
-              style={{
-                background: T.cardBgCinema(hoveredCard === 'cinema'),
-                border: T.cardBorderCinema(hoveredCard === 'cinema'),
-                borderRadius: 22, padding: '26px 28px',
-                cursor: 'pointer',
-                display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-                minHeight: 240,
-                boxShadow: T.cardShadow('rgba(255,85,0)', hoveredCard === 'cinema'),
-                transform: hoveredCard === 'cinema' ? 'translateY(-4px)' : 'none',
-                transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-                position: 'relative', overflow: 'hidden'
-              }}
-            >
-              <div style={{
-                position: 'absolute', top: -30, right: -30, width: 140, height: 140,
-                background: L
-                  ? 'radial-gradient(circle, rgba(255,85,0,0.1) 0%, transparent 70%)'
-                  : 'radial-gradient(circle, rgba(255,85,0,0.2) 0%, transparent 70%)',
-                pointerEvents: 'none'
-              }} />
-
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
-                  <div style={{
-                    width: 50, height: 50, borderRadius: 15,
-                    background: 'linear-gradient(135deg, #ff661a 0%, #b83200 100%)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    color: '#fff', boxShadow: '0 6px 18px rgba(255,85,0,0.45)'
-                  }}>
-                    <Film size={24} />
-                  </div>
-                  <span style={{
-                    fontSize: 10.5, fontWeight: 800,
-                    background: 'rgba(255,85,0,0.16)', border: '1px solid rgba(255,85,0,0.3)',
-                    color: '#ff7733', padding: '4px 10px', borderRadius: 20,
-                    letterSpacing: '0.5px', textTransform: 'uppercase'
-                  }}>0ms Sync Stream</span>
-                </div>
-
-                <h3 style={{ fontSize: 20, fontWeight: 800, margin: '0 0 8px', color: T.cardTitle, letterSpacing: '-0.3px', transition: 'color 0.35s ease' }}>
-                  Cinema Co-Watch Lounge
-                </h3>
-                <p style={{ fontSize: 13.5, color: T.cardDesc, margin: 0, lineHeight: 1.55, transition: 'color 0.35s ease' }}>
-                  Synchronized 4K streaming player with YouTube, direct MP4, multiple servers, and in-sync timeline controls.
-                </p>
-              </div>
-
-              <div style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                marginTop: 22, paddingTop: 16, borderTop: `1px solid ${T.cardDivider}`,
-                transition: 'border-color 0.35s ease'
-              }}>
-                <span style={{ fontSize: 13, fontWeight: 800, color: '#ff7733', display: 'flex', alignItems: 'center', gap: 7 }}>
-                  Open Cinema Theater <ArrowRight size={15} />
-                </span>
-                <span style={{ fontSize: 11.5, color: T.cardSubText, fontWeight: 600, transition: 'color 0.35s ease' }}>Multi-Source 4K</span>
-              </div>
-            </div>
-
-            {/* CARD 2: CHAT */}
-            <div
-              onClick={onOpenChat}
-              onMouseEnter={() => setHoveredCard('chat')}
-              onMouseLeave={() => setHoveredCard(null)}
-              style={{
-                background: T.cardBgChat(hoveredCard === 'chat'),
-                border: T.cardBorderChat(hoveredCard === 'chat'),
-                borderRadius: 22, padding: '26px 28px',
-                cursor: 'pointer',
-                display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-                minHeight: 240,
-                boxShadow: T.cardShadow('rgba(34,197,94)', hoveredCard === 'chat'),
-                transform: hoveredCard === 'chat' ? 'translateY(-4px)' : 'none',
-                transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-                position: 'relative', overflow: 'hidden'
-              }}
-            >
-              <div style={{
-                position: 'absolute', top: -30, right: -30, width: 140, height: 140,
-                background: L
-                  ? 'radial-gradient(circle, rgba(34,197,94,0.1) 0%, transparent 70%)'
-                  : 'radial-gradient(circle, rgba(34,197,94,0.18) 0%, transparent 70%)',
-                pointerEvents: 'none'
-              }} />
-
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
-                  <div style={{
-                    width: 50, height: 50, borderRadius: 15,
-                    background: 'linear-gradient(135deg, #22c55e 0%, #15803d 100%)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    color: '#fff', boxShadow: '0 6px 18px rgba(34,197,94,0.45)'
-                  }}>
-                    <MessageSquare size={24} />
-                  </div>
-                  <span style={{
-                    fontSize: 10.5, fontWeight: 800,
-                    background: 'rgba(34,197,94,0.16)', border: '1px solid rgba(34,197,94,0.3)',
-                    color: '#22c55e', padding: '4px 10px', borderRadius: 20,
-                    letterSpacing: '0.5px', textTransform: 'uppercase'
-                  }}>WhatsApp E2EE</span>
-                </div>
-
-                <h3 style={{ fontSize: 20, fontWeight: 800, margin: '0 0 8px', color: T.cardTitle, letterSpacing: '-0.3px', transition: 'color 0.35s ease' }}>
-                  Lounge &amp; Direct Chats
-                </h3>
-                <p style={{ fontSize: 13.5, color: T.cardDesc, margin: 0, lineHeight: 1.55, transition: 'color 0.35s ease' }}>
-                  Real-time group lounge, 1-on-1 private encrypted direct messages, voice notes, stickers, and reactions.
-                </p>
-              </div>
-
-              <div style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                marginTop: 22, paddingTop: 16, borderTop: `1px solid ${T.cardDivider}`,
-                transition: 'border-color 0.35s ease'
-              }}>
-                <span style={{ fontSize: 13, fontWeight: 800, color: '#22c55e', display: 'flex', alignItems: 'center', gap: 7 }}>
-                  Open Lounge Messages <ArrowRight size={15} />
-                </span>
-                <span style={{ fontSize: 11.5, color: T.cardSubText, fontWeight: 600, transition: 'color 0.35s ease' }}>
-                  {roomUsers.length} Online
+          {/* Tier A: Two-Column Split */}
+          <div className="home-hub-tier-a">
+            {/* Left Column: Room Info & Online Members */}
+            <div className="home-hub-left">
+              <div className="home-desktop-room-meta">
+                <span style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  padding: '5px 12px',
+                  borderRadius: '9999px',
+                  background: glassPill,
+                  border: `1px solid ${glassBorder}`,
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  color: fg
+                }}>
+                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#9EEFE5', border: '1px solid rgba(29, 29, 31, 0.16)' }} />
+                  <span>Room Active &bull; ID: #{(roomId || 'LOUNGE').toUpperCase()}</span>
                 </span>
               </div>
-            </div>
 
-            {/* CARD 3: AI */}
-            <div
-              onClick={onOpenAI}
-              onMouseEnter={() => setHoveredCard('ai')}
-              onMouseLeave={() => setHoveredCard(null)}
-              style={{
-                background: T.cardBgAi(hoveredCard === 'ai'),
-                border: T.cardBorderAi(hoveredCard === 'ai'),
-                borderRadius: 22, padding: '26px 28px',
-                cursor: 'pointer',
-                display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-                minHeight: 240,
-                boxShadow: T.cardShadow('rgba(168,85,247)', hoveredCard === 'ai'),
-                transform: hoveredCard === 'ai' ? 'translateY(-4px)' : 'none',
-                transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-                position: 'relative', overflow: 'hidden'
-              }}
-            >
-              <div style={{
-                position: 'absolute', top: -30, right: -30, width: 140, height: 140,
-                background: L
-                  ? 'radial-gradient(circle, rgba(168,85,247,0.1) 0%, transparent 70%)'
-                  : 'radial-gradient(circle, rgba(168,85,247,0.2) 0%, transparent 70%)',
-                pointerEvents: 'none'
-              }} />
+              <h2 className="home-desktop-room-meta" style={{ fontFamily: 'var(--mont)', fontSize: '1.65rem', fontWeight: 700, letterSpacing: '-0.02em', margin: 0, color: fg }}>
+                Co-watching lounge hub
+              </h2>
 
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
-                  <div style={{
-                    width: 50, height: 50, borderRadius: 15,
-                    background: 'linear-gradient(135deg, #a855f7 0%, #6b21a8 100%)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    color: '#fff', boxShadow: '0 6px 18px rgba(168,85,247,0.45)'
-                  }}>
-                    <Bot size={24} />
-                  </div>
-                  <span style={{
-                    fontSize: 10.5, fontWeight: 800,
-                    background: 'rgba(168,85,247,0.16)', border: '1px solid rgba(168,85,247,0.3)',
-                    color: '#c084fc', padding: '4px 10px', borderRadius: 20,
-                    letterSpacing: '0.5px', textTransform: 'uppercase'
-                  }}>Groq 70B AI</span>
-                </div>
+              <p className="home-desktop-room-meta" style={{ fontSize: '0.92rem', color: mut, margin: 0, lineHeight: 1.55, maxWidth: '540px' }}>
+                Your centralized command deck for synchronized co-watching, encrypted lounge messaging, peer-to-peer calls, and AI cinema picks.
+              </p>
 
-                <h3 style={{ fontSize: 20, fontWeight: 800, margin: '0 0 8px', color: T.cardTitle, letterSpacing: '-0.3px', transition: 'color 0.35s ease' }}>
-                  ViAM AI Cinema Genie
-                </h3>
-                <p style={{ fontSize: 13.5, color: T.cardDesc, margin: 0, lineHeight: 1.55, transition: 'color 0.35s ease' }}>
-                  Ask ending explanations, movie plot trivia, neural search, and live movie recommendations with <code style={{ fontSize: 12, background: L ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.1)', padding: '1px 5px', borderRadius: 4 }}>/play &lt;movie&gt;</code>.
-                </p>
-              </div>
-
-              <div style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                marginTop: 22, paddingTop: 16, borderTop: `1px solid ${T.cardDivider}`,
-                transition: 'border-color 0.35s ease'
-              }}>
-                <span style={{ fontSize: 13, fontWeight: 800, color: '#c084fc', display: 'flex', alignItems: 'center', gap: 7 }}>
-                  Consult ViAM AI <ArrowRight size={15} />
+              {/* Members Online Row */}
+              <div className="home-desktop-room-meta" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '12px', color: mut, fontWeight: 500 }}>
+                  Members Online ({roomUsers.length || 1})
                 </span>
-                <span style={{ fontSize: 11.5, color: T.cardSubText, fontWeight: 600, transition: 'color 0.35s ease' }}>Llama 3.3 70B</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* ══ EXPANSION STATIONS ══ */}
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-            <h3 style={{
-              fontSize: 16, fontWeight: 800, margin: 0,
-              display: 'flex', alignItems: 'center', gap: 8, color: T.sectionTitle,
-              transition: 'color 0.35s ease'
-            }}>
-              <Zap size={16} color="#eab308" />
-              <span>Voice, Mesh &amp; Expansion Stations</span>
-            </h3>
-            <span style={{ fontSize: 11.5, color: T.sectionSub, transition: 'color 0.35s ease' }}>Modular suites for your lounge</span>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 16 }}>
-
-            {/* Station: HD Call */}
-            <div
-              onClick={() => onOpenCall(true)}
-              style={{
-                background: T.stationBg,
-                border: `1px solid ${T.stationBorder}`,
-                borderRadius: 18, padding: '18px 20px',
-                cursor: 'pointer',
-                display: 'flex', alignItems: 'center', gap: 16,
-                transition: 'all 0.2s ease',
-                backdropFilter: 'blur(12px)'
-              }}
-              onMouseEnter={e => {
-                e.currentTarget.style.borderColor = '#38bdf8';
-                e.currentTarget.style.background = L ? 'rgba(56,189,248,0.08)' : 'rgba(56,189,248,0.1)';
-                e.currentTarget.style.transform = 'translateY(-2px)';
-              }}
-              onMouseLeave={e => {
-                e.currentTarget.style.borderColor = T.stationBorder;
-                e.currentTarget.style.background = T.stationBg;
-                e.currentTarget.style.transform = '';
-              }}
-            >
-              <div style={{
-                width: 44, height: 44, borderRadius: 13,
-                background: 'linear-gradient(135deg, #0284c7, #0369a1)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                color: '#fff', boxShadow: '0 4px 12px rgba(2,132,199,0.35)'
-              }}>
-                <Video size={21} />
-              </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 14.5, fontWeight: 800, color: T.stationTitle, transition: 'color 0.35s ease' }}>WebRTC HD Call</div>
-                <div style={{ fontSize: 12, color: T.stationDesc, marginTop: 2, transition: 'color 0.35s ease' }}>Direct peer-to-peer video &amp; audio</div>
-              </div>
-              <ChevronRight size={17} color={L ? '#8a7060' : '#64748b'} />
-            </div>
-
-            {/* Station: Audio Lounge */}
-            <div style={{
-              background: L ? 'rgba(255,255,255,0.65)' : 'rgba(17,20,30,0.45)',
-              border: `1px solid ${L ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.06)'}`,
-              borderRadius: 18, padding: '18px 20px',
-              display: 'flex', alignItems: 'center', gap: 16,
-              backdropFilter: 'blur(12px)',
-              transition: 'background 0.4s ease, border-color 0.35s ease'
-            }}>
-              <div style={{
-                width: 44, height: 44, borderRadius: 13,
-                background: 'linear-gradient(135deg, #10b981, #047857)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                color: '#fff', boxShadow: '0 4px 12px rgba(16,185,129,0.25)'
-              }}>
-                <Music size={21} />
-              </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontSize: 14.5, fontWeight: 800, color: T.stationTitle, transition: 'color 0.35s ease' }}>Audio Lounge</span>
-                  <span style={{ fontSize: 9.5, fontWeight: 800, background: 'rgba(16,185,129,0.2)', color: '#10b981', padding: '1px 6px', borderRadius: 4 }}>BETA</span>
+                <div style={{ display: 'flex', alignItems: 'center' }}>
+                  {(roomUsers.length > 0 ? roomUsers : [{ name: currentUser?.name || 'You', avatar: currentUser?.avatar }]).slice(0, 4).map((user, idx) => (
+                    <div
+                      key={user.socketId || idx}
+                      style={{
+                        width: '30px',
+                        height: '30px',
+                        borderRadius: '50%',
+                        background: glassPill,
+                        border: `1.5px solid ${glassBorder}`,
+                        marginLeft: idx > 0 ? '-8px' : 0,
+                        display: 'grid',
+                        placeItems: 'center',
+                        fontSize: '0.75rem',
+                        fontWeight: 600,
+                        color: fg,
+                        overflow: 'hidden'
+                      }}
+                      title={user.name}
+                    >
+                      {user.avatar
+                        ? <img src={user.avatar} alt={user.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        : (user.name || 'U').charAt(0).toUpperCase()}
+                    </div>
+                  ))}
                 </div>
-                <div style={{ fontSize: 12, color: T.stationDesc, marginTop: 2, transition: 'color 0.35s ease' }}>Synchronized music &amp; lo-fi stations</div>
+                <span style={{
+                  padding: '4px 11px',
+                  borderRadius: '9999px',
+                  background: glassPill,
+                  border: `1px solid ${glassBorder}`,
+                  fontSize: '12px',
+                  fontWeight: 500,
+                  color: fg
+                }}>
+                  {memberNames}
+                </span>
               </div>
-            </div>
 
-            {/* Station: Arcade */}
-            <div style={{
-              background: L ? 'rgba(255,255,255,0.65)' : 'rgba(17,20,30,0.45)',
-              border: `1px solid ${L ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.06)'}`,
-              borderRadius: 18, padding: '18px 20px',
-              display: 'flex', alignItems: 'center', gap: 16,
-              backdropFilter: 'blur(12px)',
-              transition: 'background 0.4s ease, border-color 0.35s ease'
-            }}>
-              <div style={{
-                width: 44, height: 44, borderRadius: 13,
-                background: 'linear-gradient(135deg, #f59e0b, #b45309)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                color: '#fff', boxShadow: '0 4px 12px rgba(245,158,11,0.25)'
-              }}>
-                <Gamepad2 size={21} />
-              </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontSize: 14.5, fontWeight: 800, color: T.stationTitle, transition: 'color 0.35s ease' }}>Couple Arcade</span>
-                  <span style={{ fontSize: 9.5, fontWeight: 800, background: 'rgba(245,158,11,0.2)', color: '#f59e0b', padding: '1px 6px', borderRadius: 4 }}>SOON</span>
-                </div>
-                <div style={{ fontSize: 12, color: T.stationDesc, marginTop: 2, transition: 'color 0.35s ease' }}>Cinema trivia &amp; co-op guessing games</div>
-              </div>
-            </div>
-
-            {/* Station: Memory Vault */}
-            <div style={{
-              background: L ? 'rgba(255,255,255,0.65)' : 'rgba(17,20,30,0.45)',
-              border: `1px solid ${L ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.06)'}`,
-              borderRadius: 18, padding: '18px 20px',
-              display: 'flex', alignItems: 'center', gap: 16,
-              backdropFilter: 'blur(12px)',
-              transition: 'background 0.4s ease, border-color 0.35s ease'
-            }}>
-              <div style={{
-                width: 44, height: 44, borderRadius: 13,
-                background: 'linear-gradient(135deg, #ec4899, #be185d)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                color: '#fff', boxShadow: '0 4px 12px rgba(236,72,153,0.25)'
-              }}>
-                <Image size={21} />
-              </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontSize: 14.5, fontWeight: 800, color: T.stationTitle, transition: 'color 0.35s ease' }}>Memory Vault</span>
-                  <span style={{ fontSize: 9.5, fontWeight: 800, background: 'rgba(236,72,153,0.2)', color: '#ec4899', padding: '1px 6px', borderRadius: 4 }}>SOON</span>
-                </div>
-                <div style={{ fontSize: 12, color: T.stationDesc, marginTop: 2, transition: 'color 0.35s ease' }}>Private encrypted photos &amp; timeline</div>
-              </div>
-            </div>
-
-          </div>
-        </div>
-
-        {/* ══ LUXURY RESPONSIVE FOOTER ══ */}
-        <footer style={{
-          marginTop: 20,
-          paddingTop: 30,
-          borderTop: `1px solid ${L ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.08)'}`,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 20
-        }}>
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 16
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <img src="/viam_logo.png" alt="CYPR ViAM" style={{ height: 28, width: 'auto', objectFit: 'contain' }} />
-              <div>
-                <div style={{ fontSize: 14, fontWeight: 800, color: L ? '#000000' : '#ffffff', letterSpacing: '-0.3px' }}>
-                  CYPR ViAM Cinema Lounge
-                </div>
-                <div style={{ fontSize: 11.5, color: L ? '#64748b' : '#a1a1aa' }}>
-                  Synchronized 4K streaming &amp; private encrypted communication deck
-                </div>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <span style={{
-                display: 'inline-flex', alignItems: 'center', gap: 5,
-                fontSize: 11, fontWeight: 700,
-                color: '#22c55e', background: 'rgba(34,197,94,0.1)',
-                padding: '4px 10px', borderRadius: 20, border: '1px solid rgba(34,197,94,0.25)'
-              }}>
-                <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#22c55e', boxShadow: '0 0 6px #22c55e' }} />
-                Sync Engine Online
-              </span>
-              <span style={{
-                display: 'inline-flex', alignItems: 'center', gap: 5,
-                fontSize: 11, fontWeight: 700,
-                color: '#a855f7', background: 'rgba(168,85,247,0.1)',
-                padding: '4px 10px', borderRadius: 20, border: '1px solid rgba(168,85,247,0.25)'
-              }}>
-                Groq 70B AI Active
-              </span>
-            </div>
-          </div>
-
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 12,
-            fontSize: 12,
-            color: L ? '#64748b' : '#71717a',
-            paddingBottom: '16px'
-          }}>
-            <div>&copy; {new Date().getFullYear()} CYPR ViAM. All rights reserved.</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-              <button
-                type="button"
-                onClick={onOpenCinema}
-                style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 'inherit', fontWeight: 600, padding: 0 }}
-              >
-                Cinema
-              </button>
-              <button
-                type="button"
-                onClick={onOpenChat}
-                style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 'inherit', fontWeight: 600, padding: 0 }}
-              >
-                Lounge
-              </button>
-              <button
-                type="button"
-                onClick={onOpenAI}
-                style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 'inherit', fontWeight: 600, padding: 0 }}
-              >
-                ViAM AI
-              </button>
-              {onOpenRooms && (
+              {/* Primary Navigation CTAs */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginTop: '4px' }}>
                 <button
                   type="button"
-                  onClick={onOpenRooms}
-                  style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 'inherit', fontWeight: 600, padding: 0 }}
+                  onClick={onOpenCinema}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '7px',
+                    padding: '10px 22px',
+                    borderRadius: '9999px',
+                    background: solidBg,
+                    color: solidFg,
+                    border: 'none',
+                    fontSize: '0.9rem',
+                    fontWeight: 600,
+                    cursor: 'pointer'
+                  }}
                 >
-                  Rooms
+                  <span>Go to Cinema</span>
+                  <ArrowUpRight size={15} strokeWidth={1.5} />
                 </button>
+
+                <button
+                  type="button"
+                  onClick={copyInvite}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '7px',
+                    padding: '10px 18px',
+                    borderRadius: '9999px',
+                    background: glassPill,
+                    border: `1px solid ${glassBorder}`,
+                    color: fg,
+                    fontSize: '0.9rem',
+                    fontWeight: 600,
+                    cursor: 'pointer'
+                  }}
+                >
+                  <LinkIcon size={14} strokeWidth={1.5} />
+                  <span>{copied ? 'Copied' : 'Invite'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Right Column: Live "Now Streaming" Preview Card */}
+            <div className="home-hub-right">
+              {isMediaActive ? (
+                <>
+                  {mediaState.poster && (
+                    <img
+                      src={mediaState.poster}
+                      alt=""
+                      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+                      onError={(e) => { e.currentTarget.hidden = true; }}
+                    />
+                  )}
+                  <div style={{ position: 'relative', zIndex: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px' }}>
+                    <span style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '4px 10px',
+                      borderRadius: '9999px',
+                      background: 'rgba(255, 255, 255, 0.85)',
+                      color: '#1D1D1F',
+                      fontSize: '11px',
+                      fontWeight: 600
+                    }}>
+                      <Zap size={11} strokeWidth={1.5} />
+                      <span>NOW STREAMING</span>
+                    </span>
+                    <span style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '4px 10px',
+                      borderRadius: '9999px',
+                      background: 'rgba(29, 29, 31, 0.70)',
+                      color: '#FFFFFF',
+                      fontSize: '11px',
+                      fontWeight: 500
+                    }}>
+                      <span>&bull; {mediaState.sourceType === 'hls' ? 'HLS Stream' : '1080p Stream'}</span>
+                    </span>
+                  </div>
+
+                  <div style={{
+                    position: 'relative',
+                    zIndex: 2,
+                    marginTop: 'auto',
+                    padding: '28px 14px 14px',
+                    background: 'linear-gradient(to top, rgba(29, 29, 31, 0.86) 0%, rgba(29, 29, 31, 0.45) 60%, transparent 100%)',
+                    color: '#FFFFFF',
+                    display: 'flex',
+                    alignItems: 'flex-end',
+                    justifyContent: 'space-between',
+                    gap: '10px'
+                  }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '0.98rem', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {mediaState.title || 'Active Stream'}
+                      </div>
+                      <div style={{ fontSize: '11.5px', color: 'rgba(255, 255, 255, 0.78)' }}>
+                        {mediaState.sourceType ? mediaState.sourceType.toUpperCase() : 'Synced Lounge'}
+                      </div>
+                    </div>
+                    <div style={{ fontSize: '11px', fontWeight: 600, whiteSpace: 'nowrap', color: 'rgba(255, 255, 255, 0.92)' }}>
+                      Sync: {formatSyncClock(mediaState.currentTime)} &bull; {mediaState.isPlaying ? 'Active' : 'Paused'}
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div style={{
+                  flex: 1,
+                  padding: '24px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  textAlign: 'center',
+                  gap: '12px'
+                }}>
+                  <div style={{
+                    width: '44px',
+                    height: '44px',
+                    borderRadius: '9999px',
+                    background: glassPill,
+                    border: `1px solid ${glassBorder}`,
+                    display: 'grid',
+                    placeItems: 'center',
+                    color: fg
+                  }}>
+                    <Play size={18} strokeWidth={1.5} />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '1rem', fontWeight: 600, color: fg }}>
+                      No active stream
+                    </div>
+                    <div style={{ fontSize: '0.82rem', color: mut, marginTop: '2px' }}>
+                      Select a film, paste a link, or upload a file to begin.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onOpenCinema}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '8px 16px',
+                      borderRadius: '9999px',
+                      background: glassPill,
+                      border: `1px solid ${glassBorder}`,
+                      color: fg,
+                      fontSize: '0.84rem',
+                      fontWeight: 600,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <span>Pick a Movie</span>
+                    <ArrowUpRight size={14} strokeWidth={1.5} />
+                  </button>
+                </div>
               )}
             </div>
           </div>
-        </footer>
 
+          {/* Tier B: Nested Credits, Upload Quota & Session Limit Strip */}
+          <div className="home-hub-tier-b">
+            {/* 1. AI Chat Credits */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '11px' }}>
+              <QuotaRing
+                id="viam-ai-ring"
+                percent={currentUser?.quota?.aiCredits != null ? Math.min(100, Math.round((currentUser.quota.aiCredits / 70) * 100)) : 0}
+                centerText={currentUser?.quota?.aiCredits != null ? `${currentUser.quota.aiCredits}` : 'AI'}
+                startColor="#9EEFE5"
+                endColor="#F2DFBA"
+              />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0, flex: 1 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11.5px', color: mut }}>
+                  <Sparkles size={12} strokeWidth={1.5} />
+                  <span>AI Chat Credits</span>
+                </div>
+                <div style={{ fontSize: '0.88rem', fontWeight: 700, color: fg }}>
+                  {currentUser?.quota?.aiCredits != null ? `${currentUser.quota.aiCredits} / 70 this week` : 'Included'}
+                </div>
+                <div style={{ fontSize: '11px', color: mut }}>
+                  {currentUser?.quota?.aiCredits != null ?  `${currentUser.quota.aiTodayRemaining ?? 0} of 10 available today` : 'See plan details'}
+                </div>
+              </div>
+            </div>
+
+            {/* 2. Upload Quota Used */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '11px' }}>
+              <QuotaRing
+                id="viam-upload-ring"
+                percent={uploadPct > 0 ? uploadPct : (quota ? 10 : 0)}
+                centerText={quota ? `${quota.used}/${quota.maxAllowed}` : '0/0'}
+                startColor="#F2DFBA"
+                endColor="#E8C7CA"
+              />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0, flex: 1 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11.5px', color: mut }}>
+                  <Upload size={12} strokeWidth={1.5} />
+                  <span>Upload Quota</span>
+                </div>
+                <div style={{ fontSize: '0.88rem', fontWeight: 700, color: fg }}>
+                  {quota ? `${quota.remaining} left of ${quota.maxAllowed}` : 'Unavailable'}
+                </div>
+                <div style={{ fontSize: '11px', color: mut }}>
+                  {quota ? `${quota.used} used this week` : 'Check connection'}
+                </div>
+              </div>
+            </div>
+
+            {/* 3. Session Limit */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: mut }}>
+                <Clock size={13} strokeWidth={1.5} />
+                <span>Session Limit</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '0.9rem', fontWeight: 600, color: fg }}>5h Continuous Lounge</span>
+                <span style={{
+                  padding: '2px 8px',
+                  borderRadius: '9999px',
+                  background: glassPill,
+                  border: `1px solid ${glassBorder}`,
+                  fontSize: '11px',
+                  fontWeight: 500,
+                  color: mut
+                }}>
+                  {quota ? (quota.plan === 'night_owl_pass' ? 'Night Owl Pass' : quota.tier + ' tier') : 'Plan unavailable'}
+                </span>
+              </div>
+            </div>
+
+            {/* 4. Action Link */}
+            <button
+              type="button"
+              onClick={() => onNavigate?.('upgrade')}
+              style={{
+                padding: '9px 16px',
+                borderRadius: '9999px',
+                background: glassPill,
+                border: `1px solid ${glassBorder}`,
+                color: fg,
+                fontSize: '0.84rem',
+                fontWeight: 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              <span>Top Up / View Plan</span>
+              <ArrowUpRight size={14} strokeWidth={1.5} />
+            </button>
+          </div>
+        </section>
+
+        {/* Mobile-Only 2-Row Bento Credits, Quota & Session Limit */}
+        <section className="home-mobile-bento-stats" aria-label="Credits and quota">
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            {/* Left Tile: AI Credits */}
+            <div style={{
+              background: glassTile,
+              backdropFilter: 'blur(20px)',
+              WebkitBackdropFilter: 'blur(20px)',
+              borderRadius: '18px',
+              padding: '14px',
+              border: `1px solid ${glassBorder}`,
+              display: 'flex', flexDirection: 'column', gap: '4px'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11.5px', color: mut }}>
+                <Sparkles size={12} strokeWidth={1.5} />
+                <span>AI Credits</span>
+              </div>
+              <div style={{ fontSize: '17px', fontWeight: 700, color: fg, marginTop: '2px' }}>
+                {currentUser?.quota?.aiCredits != null ? `${currentUser.quota.aiCredits} / 70 this week` : 'Included'}
+              </div>
+              <div style={{ fontSize: '11px', color: mut, marginBottom: '6px' }}>
+                {currentUser?.quota?.aiCredits != null ?  `${currentUser.quota.aiTodayRemaining ?? 0} of 10 available today` : 'See plan details'}
+              </div>
+              <div style={{ width: '100%', height: '3px', borderRadius: '9999px', background: trackBg, overflow: 'hidden', marginTop: 'auto' }}>
+                <div style={{ width: '84%', height: '100%', background: '#9EEFE5', borderRadius: '9999px' }} />
+              </div>
+            </div>
+
+            {/* Right Tile: Upload Quota */}
+            <div style={{
+              background: glassTile,
+              backdropFilter: 'blur(20px)',
+              WebkitBackdropFilter: 'blur(20px)',
+              borderRadius: '18px',
+              padding: '14px',
+              border: `1px solid ${glassBorder}`,
+              display: 'flex', flexDirection: 'column', gap: '4px'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11.5px', color: mut }}>
+                <Upload size={12} strokeWidth={1.5} />
+                <span>Upload Quota</span>
+              </div>
+              <div style={{ fontSize: '17px', fontWeight: 700, color: fg, marginTop: '2px' }}>
+                {quota ? `${quota.remaining} left of ${quota.maxAllowed}` : 'Unavailable'}
+              </div>
+              <div style={{ fontSize: '11px', color: mut, marginBottom: '6px' }}>
+                {quota ? `${quota.used} used this week` : 'Check connection'}
+              </div>
+              <div style={{ width: '100%', height: '3px', borderRadius: '9999px', background: trackBg, overflow: 'hidden', marginTop: 'auto' }}>
+                <div style={{ width: `${quota ? (quota.used > 0 ? uploadPct : 100) : 0}%`, height: '100%', background: 'linear-gradient(90deg, #9EEFE5, #F2DFBA)', borderRadius: '9999px', transition: 'width 0.5s ease' }} />
+              </div>
+            </div>
+          </div>
+
+          {/* Row 2: Full-Width Session & Plan Strip */}
+          <div
+            onClick={() => onNavigate?.('upgrade')}
+            role="button"
+            tabIndex={0}
+            style={{
+              background: glassTile,
+              backdropFilter: 'blur(20px)',
+              WebkitBackdropFilter: 'blur(20px)',
+              borderRadius: '18px',
+              padding: '12px 14px',
+              border: `1px solid ${glassBorder}`,
+              display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px',
+              cursor: 'pointer'
+            }}
+          >
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', color: mut }}>
+                <Clock size={12} strokeWidth={1.5} />
+                <span>Session Limit</span>
+              </div>
+              <div style={{ fontSize: '13.5px', fontWeight: 700, color: fg, marginTop: '2px' }}>
+                5h Continuous Lounge
+              </div>
+            </div>
+            <span style={{
+              background: glassPill,
+              border: `1px solid ${glassBorder}`,
+              borderRadius: '9999px',
+              padding: '4px 10px',
+              fontSize: '10px',
+              fontWeight: 700,
+              color: fg,
+              textTransform: 'uppercase',
+              letterSpacing: '0.03em',
+              flexShrink: 0
+            }}>
+              {quota ? (quota.plan === 'night_owl_pass' ? 'NIGHT OWL PASS' : `${String(quota.tier || 'FREE').toUpperCase()} TIER`) : 'FREE TIER'}
+            </span>
+          </div>
+        </section>
+
+        {/* ══ MOBILE-ONLY 2+1 BENTO LOUNGE FACILITIES & HUBS ══ */}
+        <section className="home-mobile-facilities" aria-label="Lounge facilities">
+          <div style={{ margin: '10px 0 12px', padding: '0 2px' }}>
+            <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: fg, lineHeight: 1.2 }}>
+              Lounge Facilities &amp; Hubs
+            </h2>
+            <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: mut }}>
+              Select a facility to open
+            </p>
+          </div>
+
+          <div className="home-mobile-bento-2plus1">
+            {/* Top-Left: Cinema Lounge */}
+            <div
+              className="home-mobile-bento-card"
+              role="button"
+              tabIndex={0}
+              onClick={onOpenCinema}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
+                <Film size={20} strokeWidth={1.5} color={fg} />
+                <span className="home-mobile-arrow-btn">
+                  <ArrowUpRight size={14} strokeWidth={2} color={solidFg} />
+                </span>
+              </div>
+              <div>
+                <div style={{ fontSize: '15px', fontWeight: 700, color: fg }}>Cinema Lounge</div>
+                <div style={{ fontSize: '11.5px', color: mut, marginTop: '3px' }}>4K sync watch &amp; links</div>
+              </div>
+            </div>
+
+            {/* Top-Right: Lounge Chat */}
+            <div
+              className="home-mobile-bento-card"
+              role="button"
+              tabIndex={0}
+              onClick={onOpenChat}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
+                <MessageSquare size={20} strokeWidth={1.5} color={fg} />
+                <span className="home-mobile-arrow-btn">
+                  <ArrowUpRight size={14} strokeWidth={2} color={solidFg} />
+                </span>
+              </div>
+              <div>
+                <div style={{ fontSize: '15px', fontWeight: 700, color: fg }}>Lounge Chat</div>
+                <div style={{ fontSize: '11.5px', color: mut, marginTop: '3px' }}>Encrypted DMs &amp; reactions</div>
+              </div>
+            </div>
+
+            {/* Bottom Full-Width: ViAM AI Companion */}
+            <div
+              className="home-mobile-bento-card"
+              role="button"
+              tabIndex={0}
+              onClick={onOpenAI}
+              style={{
+                gridColumn: 'span 2',
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px'
+              }}
+            >
+              <Sparkles size={22} strokeWidth={1.5} color={fg} style={{ flexShrink: 0 }} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: '15px', fontWeight: 700, color: fg }}>ViAM AI Companion</div>
+                <div style={{ fontSize: '11.5px', color: mut, marginTop: '2px' }}>
+                  Scene search, plot insights &amp; movie picks
+                </div>
+              </div>
+              <span className="home-mobile-arrow-btn">
+                <ArrowUpRight size={14} strokeWidth={1.8} />
+              </span>
+            </div>
+          </div>
+        </section>
+
+        {/* ══ SYMMETRICAL 3-COLUMN LOUNGE FACILITIES & HUBS (DESKTOP) ══ */}
+        <section className="home-desktop-facilities">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '8px' }}>
+            <h2 style={{ fontFamily: 'var(--mont)', fontSize: '1.3rem', fontWeight: 600, margin: 0, color: fg }}>
+              Lounge Facilities &amp; Hubs
+            </h2>
+            <span style={{ fontSize: '0.85rem', color: mut }}>
+              Select a facility to open
+            </span>
+          </div>
+
+          <div className="home-facilities-grid">
+            {/* Card 1: Cinema Co-Watch Lounge */}
+            <article className="card home-facility-card">
+              <div>
+                <span style={{
+                  display: 'inline-block',
+                  fontSize: '0.72rem',
+                  fontWeight: 600,
+                  padding: '3px 10px',
+                  borderRadius: '9999px',
+                  background: glassPill,
+                  border: `1px solid ${glassBorder}`,
+                  color: fg,
+                  marginBottom: '12px'
+                }}>
+                  &bull; CINEMA LOUNGE
+                </span>
+                <h3 style={{ fontFamily: 'var(--mont)', fontSize: '1.25rem', fontWeight: 600, margin: '0 0 0.4rem', color: fg }}>
+                  Cinema Co-Watch Lounge
+                </h3>
+                <p style={{ fontSize: '0.88rem', color: mut, margin: '0 0 1.25rem', lineHeight: 1.55 }}>
+                  Synchronized streaming player with YouTube, direct MP4, multiple servers, and in-sync timeline controls.
+                </p>
+                <div style={{ borderTop: '1px solid var(--line)', paddingTop: '1rem', marginBottom: '1.5rem' }}>
+                  <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                    {['Zero-drift sync mesh', 'YouTube and direct links', 'Face-cam live overlay'].map((item) => (
+                      <li key={item} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.88rem', color: fg }}>
+                        <Check size={15} strokeWidth={1.5} style={{ color: fg, flexShrink: 0 }} />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+              <button type="button" className="home-facility-cta" onClick={onOpenCinema}>
+                <span>Open cinema theater</span>
+                <ArrowUpRight size={15} strokeWidth={1.5} />
+              </button>
+            </article>
+
+            {/* Card 2: Lounge Chat & Reactions */}
+            <article className="card home-facility-card">
+              <div>
+                <span style={{
+                  display: 'inline-block',
+                  fontSize: '0.72rem',
+                  fontWeight: 600,
+                  padding: '3px 10px',
+                  borderRadius: '9999px',
+                  background: glassPill,
+                  border: `1px solid ${glassBorder}`,
+                  color: fg,
+                  marginBottom: '12px'
+                }}>
+                  &bull; CHAT
+                </span>
+                <h3 style={{ fontFamily: 'var(--mont)', fontSize: '1.25rem', fontWeight: 600, margin: '0 0 0.4rem', color: fg }}>
+                  Lounge Chat &amp; Reactions
+                </h3>
+                <p style={{ fontSize: '0.88rem', color: mut, margin: '0 0 1.25rem', lineHeight: 1.55 }}>
+                  Real-time encrypted messages, direct 1-on-1 member threads, voice notes, and floating reactions.
+                </p>
+                <div style={{ borderTop: '1px solid var(--line)', paddingTop: '1rem', marginBottom: '1.5rem' }}>
+                  <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                    {['Encrypted group thread', '1-on-1 direct member DM', 'Cinema floating reactions'].map((item) => (
+                      <li key={item} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.88rem', color: fg }}>
+                        <Check size={15} strokeWidth={1.5} style={{ color: fg, flexShrink: 0 }} />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+              <button type="button" className="home-facility-cta" onClick={onOpenChat}>
+                <span>Open Lounge Chat</span>
+                <ArrowUpRight size={15} strokeWidth={1.5} />
+              </button>
+            </article>
+
+            {/* Card 3: ViAM AI Cinema Companion */}
+            <article className="card home-facility-card">
+              <div>
+                <span style={{
+                  display: 'inline-block',
+                  fontSize: '0.72rem',
+                  fontWeight: 600,
+                  padding: '3px 10px',
+                  borderRadius: '9999px',
+                  background: glassPill,
+                  border: `1px solid ${glassBorder}`,
+                  color: fg,
+                  marginBottom: '12px'
+                }}>
+                  &bull; VIAM AI
+                </span>
+                <h3 style={{ fontFamily: 'var(--mont)', fontSize: '1.25rem', fontWeight: 600, margin: '0 0 0.4rem', color: fg }}>
+                  ViAM AI Cinema Companion
+                </h3>
+                <p style={{ fontSize: '0.88rem', color: mut, margin: '0 0 1.25rem', lineHeight: 1.55 }}>
+                  Film recommendations, actor trivia, scene explanations, and intelligent subtitle analysis by ViAM AI.
+                </p>
+                <div style={{ borderTop: '1px solid var(--line)', paddingTop: '1rem', marginBottom: '1.5rem' }}>
+                  <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                    {['Personalized movie picks', 'Deep scene & plot insight', 'Conversational history drawer'].map((item) => (
+                      <li key={item} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.88rem', color: fg }}>
+                        <Check size={15} strokeWidth={1.5} style={{ color: fg, flexShrink: 0 }} />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+              <button type="button" className="home-facility-cta" onClick={onOpenAI}>
+                <span>Open ViAM AI</span>
+                <ArrowUpRight size={15} strokeWidth={1.5} />
+              </button>
+            </article>
+          </div>
+        </section>
+
+        {/* ══ COMPACT 4-COLUMN QUICK ACTIONS & STATIONS ROW (DESKTOP) ══ */}
+        <section className="home-desktop-stations">
+          <h2 style={{ fontFamily: 'var(--mont)', fontSize: '1.2rem', fontWeight: 600, marginBottom: '1rem', color: fg }}>
+            Quick Actions &amp; Stations
+          </h2>
+
+          <div className="home-stations-grid">
+            <div className="card" onClick={() => (onOpenCall ? onOpenCall(true, true) : onOpenCinema())} style={{ padding: '1.25rem', cursor: 'pointer' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+                <Video size={19} strokeWidth={1.5} style={{ color: fg }} />
+                <span className="st" style={{ color: mut }}>Online</span>
+              </div>
+              <h4 style={{ fontFamily: 'var(--mont)', fontSize: '1rem', fontWeight: 600, margin: '0 0 0.25rem', color: fg }}>
+                Duo Video Call
+              </h4>
+              <p style={{ fontSize: '0.82rem', color: mut, margin: 0 }}>
+                HD peer-to-peer WebRTC video and audio channel with camera toggle.
+              </p>
+            </div>
+
+            <div className="card" onClick={onOpenCinema} style={{ padding: '1.25rem', cursor: 'pointer' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+                <MonitorPlay size={19} strokeWidth={1.5} style={{ color: fg }} />
+                <span className="st" style={{ color: mut }}>1080p</span>
+              </div>
+              <h4 style={{ fontFamily: 'var(--mont)', fontSize: '1rem', fontWeight: 600, margin: '0 0 0.25rem', color: fg }}>
+                Screen Share
+              </h4>
+              <p style={{ fontSize: '0.82rem', color: mut, margin: 0 }}>
+                Stream your desktop tab, window, or local player directly to viewers.
+              </p>
+            </div>
+
+            <div className="card" onClick={() => (onOpenProfile ? onOpenProfile() : onNavigate?.('profile'))} style={{ padding: '1.25rem', cursor: 'pointer' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+                <Lock size={19} strokeWidth={1.5} style={{ color: fg }} />
+                <span className="st" style={{ color: mut }}>Secured</span>
+              </div>
+              <h4 style={{ fontFamily: 'var(--mont)', fontSize: '1rem', fontWeight: 600, margin: '0 0 0.25rem', color: fg }}>
+                Room Security
+              </h4>
+              <p style={{ fontSize: '0.82rem', color: mut, margin: 0 }}>
+                Set room passcodes, host approval, and guest invite permissions.
+              </p>
+            </div>
+
+            <div className="card" onClick={() => onNavigate?.('upgrade')} style={{ padding: '1.25rem', cursor: 'pointer' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+                <Zap size={19} strokeWidth={1.5} style={{ color: fg }} />
+                <span className="st" style={{ color: mut }}>From ₹9</span>
+              </div>
+              <h4 style={{ fontFamily: 'var(--mont)', fontSize: '1rem', fontWeight: 600, margin: '0 0 0.25rem', color: fg }}>
+                Upgrade Lounge Pass
+              </h4>
+              <p style={{ fontSize: '0.82rem', color: mut, margin: 0 }}>
+                Unlock 10 uploaded movies, 5-hour continuous lounges, and VIP badge.
+              </p>
+            </div>
+          </div>
+        </section>
       </main>
+
+      <Footer onNavigate={onNavigate} />
     </div>
   );
 }

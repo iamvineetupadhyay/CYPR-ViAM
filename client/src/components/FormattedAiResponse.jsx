@@ -66,9 +66,9 @@ export default function FormattedAiResponse({ text, onPlayMovie, theme }) {
               display: 'inline-flex',
               alignItems: 'center',
               gap: 5,
-              background: isLight ? 'rgba(255, 85, 0, 0.1)' : 'linear-gradient(135deg, rgba(255, 85, 0, 0.2) 0%, rgba(255, 85, 0, 0.1) 100%)',
-              border: '1px solid rgba(255, 85, 0, 0.4)',
-              color: isLight ? '#c2410c' : '#ff7733',
+              background: isLight ? 'var(--tint)' : 'linear-gradient(135deg, var(--tint) 0%, var(--tint) 100%)',
+              border: '1px solid var(--tint)',
+              color: isLight ? 'var(--fg)' : 'var(--fg)',
               padding: '2px 8px',
               borderRadius: 8,
               cursor: 'pointer',
@@ -78,10 +78,10 @@ export default function FormattedAiResponse({ text, onPlayMovie, theme }) {
               transition: 'all 0.15s ease'
             }}
             title={`Play "${movieName}" in Cinema Lounge`}
-            onMouseEnter={e => e.currentTarget.style.background = isLight ? 'rgba(255, 85, 0, 0.18)' : 'rgba(255, 85, 0, 0.35)'}
-            onMouseLeave={e => e.currentTarget.style.background = isLight ? 'rgba(255, 85, 0, 0.1)' : 'rgba(255, 85, 0, 0.2)'}
+            onMouseEnter={e => e.currentTarget.style.background = isLight ? 'var(--tint)' : 'var(--tint)'}
+            onMouseLeave={e => e.currentTarget.style.background = isLight ? 'var(--tint)' : 'var(--tint)'}
           >
-            <Play size={11} fill={isLight ? '#c2410c' : '#ff7733'} />
+            <Play size={11} fill={isLight ? 'var(--fg)' : 'var(--fg)'} />
             <span>/play {movieName}</span>
           </span>
         );

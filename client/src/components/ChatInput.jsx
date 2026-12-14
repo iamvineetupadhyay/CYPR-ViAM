@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, Smile, Mic, X, Paperclip, Image, FileText } from 'lucide-react';
+import { Send, Smile, Mic, X, Paperclip, Image, FileText, ArrowUp, BarChart2 } from 'lucide-react';
 import { getT } from '../utils/themeTokens';
 
 const EMOJIS = [
@@ -8,10 +8,13 @@ const EMOJIS = [
   '😎', '🤩', '🥳', '🫶', '💯', '🙌', '✌️', '🫰', '💪', '🌸', '🌺', '☕', '🧋', '🍰', '🎀', '💌', '💍'
 ];
 
-export default function ChatInput({ onSendMessage, socket, partnerName, currentUser, activeChat, compact = false, theme = 'dark' }) {
+export default function ChatInput({ onSendMessage, socket, partnerName, currentUser, activeChat, compact = false, onOpenPoll, theme = 'light' }) {
   const T = getT(theme);
   const [text, setText] = useState('');
   const [panel, setPanel] = useState(null); // null | 'emoji' | 'attach'
+  const [localPollOpen, setLocalPollOpen] = useState(false);
+  const [localPollQ, setLocalPollQ] = useState('What should we watch next?');
+  const [localPollOpts, setLocalPollOpts] = useState(['Interstellar (4K)', 'Inception', 'Sintel']);
   const [isRecording, setIsRecording] = useState(false);
   const [recDur, setRecDur] = useState(0);
   const [replyTo, setReplyTo] = useState(null);
@@ -25,10 +28,17 @@ export default function ChatInput({ onSendMessage, socket, partnerName, currentU
   const docRef = useRef(null);
   const attachMenuRef = useRef(null);
 
-  // Listen for reply-to from ChatWindow
+  // Listen for reply-to and quick prefill from ChatWindow
   useEffect(() => {
     window._chatSetReplyTo = setReplyTo;
-    return () => { delete window._chatSetReplyTo; };
+    window._chatPrefillInput = (val) => {
+      setText(val);
+      setTimeout(() => taRef.current?.focus(), 0);
+    };
+    return () => {
+      delete window._chatSetReplyTo;
+      delete window._chatPrefillInput;
+    };
   }, []);
 
   // Close attachment menu on outside click
@@ -51,7 +61,7 @@ export default function ChatInput({ onSendMessage, socket, partnerName, currentU
   const handleTextChange = (e) => {
     setText(e.target.value);
     const recipientSocketId = activeChat?.type === 'direct' ? activeChat.id : 'group';
-    socket?.emit('typing-start', { recipientSocketId });
+    if (currentUser?.typing !== false) socket?.emit('typing-start', { recipientSocketId });
     clearTimeout(typingRef.current);
     typingRef.current = setTimeout(() => socket?.emit('typing-stop', { recipientSocketId }), 1500);
 
@@ -73,7 +83,7 @@ export default function ChatInput({ onSendMessage, socket, partnerName, currentU
   };
 
   const handleKey = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && currentUser?.enter !== false) {
       e.preventDefault();
       handleSendText();
     }
@@ -127,7 +137,7 @@ export default function ChatInput({ onSendMessage, socket, partnerName, currentU
 
   const startRec = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: currentUser?.echo !== false } });
       const mr = new MediaRecorder(stream);
       chunksRef.current = [];
       mr.ondataavailable = e => chunksRef.current.push(e.data);
@@ -181,9 +191,9 @@ export default function ChatInput({ onSendMessage, socket, partnerName, currentU
           padding: '8px 16px', borderBottom: `1px solid ${T.border2}`,
           background: T.chatReplyBg
         }}>
-          <div style={{ width: 3, height: 36, borderRadius: 2, background: '#ff5500', flexShrink: 0 }} />
+          <div style={{ width: 3, height: 36, borderRadius: 2, background: 'var(--fg)', flexShrink: 0 }} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 11, fontWeight: 800, color: '#ff5500', marginBottom: 2 }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--fg)', marginBottom: 2 }}>
               Replying to {replyTo.senderName}
             </div>
             <div style={{ fontSize: 12, color: T.textPrimary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -210,26 +220,27 @@ export default function ChatInput({ onSendMessage, socket, partnerName, currentU
         </div>
       )}
 
-      {/* WhatsApp-Style Attachment Menu Popup */}
+      {/* Frosted Attachment Menu Popup */}
       {panel === 'attach' && (
         <div ref={attachMenuRef} style={{
           position: 'absolute',
-          bottom: compact ? 52 : 62,
-          left: compact ? 34 : 46,
+          bottom: compact ? 52 : 74,
+          left: compact ? 34 : 58,
           zIndex: 80,
-          background: T.isLight ? '#ffffff' : '#1a1722',
-          border: `1.5px solid ${T.isLight ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.15)'}`,
+          background: T.isLight ? 'rgba(255, 255, 255, 0.88)' : '#1a1722',
+          border: T.isLight ? '1px solid #FFFFFF' : '1px solid rgba(255,255,255,0.15)',
           borderRadius: 18,
           padding: '8px',
-          boxShadow: T.isLight ? '0 10px 32px rgba(0,0,0,0.14)' : '0 16px 40px rgba(0,0,0,0.7)',
+          boxShadow: T.isLight ? '0 12px 32px rgba(29, 29, 31, 0.10)' : '0 16px 40px rgba(0,0,0,0.7)',
           display: 'flex',
           flexDirection: 'column',
           gap: 4,
-          minWidth: 175,
-          backdropFilter: 'blur(20px)',
+          minWidth: 195,
+          backdropFilter: 'blur(22px) saturate(180%)',
+          WebkitBackdropFilter: 'blur(22px) saturate(180%)',
           animation: 'bubbleIn 0.18s cubic-bezier(0.16, 1, 0.3, 1)'
         }}>
-          {/* Option 1: Photos & Media (Opens fileRef, sends as type: 'image') */}
+          {/* Option 1: Photos & Media */}
           <button
             type="button"
             onClick={() => {
@@ -239,28 +250,29 @@ export default function ChatInput({ onSendMessage, socket, partnerName, currentU
             style={{
               display: 'flex', alignItems: 'center', gap: 12,
               background: 'transparent', border: 'none',
-              padding: '8px 12px', borderRadius: 12,
+              padding: '8px 10px', borderRadius: 12,
               cursor: 'pointer', textAlign: 'left',
-              color: T.textPrimary, transition: 'background 0.15s'
+              color: T.isLight ? '#1D1D1F' : T.textPrimary, transition: 'background 0.15s'
             }}
-            onMouseEnter={e => e.currentTarget.style.background = T.isLight ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.08)'}
+            onMouseEnter={e => e.currentTarget.style.background = T.isLight ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.08)'}
             onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
           >
             <div style={{
-              width: 36, height: 36, borderRadius: '50%',
-              background: 'linear-gradient(135deg, #a855f7 0%, #7e22ce 100%)',
+              width: 34, height: 34, borderRadius: '50%',
+              background: T.isLight ? 'rgba(255, 255, 255, 0.92)' : 'rgba(255,255,255,0.10)',
+              border: T.isLight ? '1px solid rgba(29,29,31,0.08)' : '1px solid rgba(255,255,255,0.15)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: '#fff', boxShadow: '0 2px 10px rgba(168,85,247,0.45)', flexShrink: 0
+              color: T.isLight ? '#1D1D1F' : '#fafafa', flexShrink: 0
             }}>
-              <Image size={18} />
+              <Image size={16} strokeWidth={1.6} />
             </div>
             <div>
-              <div style={{ fontSize: 13, fontWeight: 700 }}>Photos &amp; Media</div>
-              <div style={{ fontSize: 10.5, color: T.chatSubtext }}>Send as photo</div>
+              <div style={{ fontSize: 13, fontWeight: 600 }}>Photos &amp; Media</div>
+              <div style={{ fontSize: 10.5, color: T.isLight ? '#515154' : T.chatSubtext }}>Send as photo</div>
             </div>
           </button>
 
-          {/* Option 2: Document (Opens docRef, sends as type: 'file') */}
+          {/* Option 2: Document */}
           <button
             type="button"
             onClick={() => {
@@ -270,36 +282,194 @@ export default function ChatInput({ onSendMessage, socket, partnerName, currentU
             style={{
               display: 'flex', alignItems: 'center', gap: 12,
               background: 'transparent', border: 'none',
-              padding: '8px 12px', borderRadius: 12,
+              padding: '8px 10px', borderRadius: 12,
               cursor: 'pointer', textAlign: 'left',
-              color: T.textPrimary, transition: 'background 0.15s'
+              color: T.isLight ? '#1D1D1F' : T.textPrimary, transition: 'background 0.15s'
             }}
-            onMouseEnter={e => e.currentTarget.style.background = T.isLight ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.08)'}
+            onMouseEnter={e => e.currentTarget.style.background = T.isLight ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.08)'}
             onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
           >
             <div style={{
-              width: 36, height: 36, borderRadius: '50%',
-              background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
+              width: 34, height: 34, borderRadius: '50%',
+              background: T.isLight ? 'rgba(255, 255, 255, 0.92)' : 'rgba(255,255,255,0.10)',
+              border: T.isLight ? '1px solid rgba(29,29,31,0.08)' : '1px solid rgba(255,255,255,0.15)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: '#fff', boxShadow: '0 2px 10px rgba(59,130,246,0.45)', flexShrink: 0
+              color: T.isLight ? '#1D1D1F' : '#fafafa', flexShrink: 0
             }}>
-              <FileText size={18} />
+              <FileText size={16} strokeWidth={1.6} />
             </div>
             <div>
-              <div style={{ fontSize: 13, fontWeight: 700 }}>Document</div>
-              <div style={{ fontSize: 10.5, color: T.chatSubtext }}>PDF, Docs, ZIP</div>
+              <div style={{ fontSize: 13, fontWeight: 600 }}>Document</div>
+              <div style={{ fontSize: 10.5, color: T.isLight ? '#515154' : T.chatSubtext }}>PDF, Docs, ZIP</div>
+            </div>
+          </button>
+
+          {/* Option 3: Watch Poll */}
+          <button
+            type="button"
+            onClick={() => {
+              setPanel(null);
+              if (onOpenPoll) {
+                onOpenPoll();
+              } else {
+                setLocalPollOpen(true);
+              }
+            }}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 12,
+              background: 'transparent', border: 'none',
+              padding: '8px 10px', borderRadius: 12,
+              cursor: 'pointer', textAlign: 'left',
+              color: T.isLight ? '#1D1D1F' : T.textPrimary, transition: 'background 0.15s'
+            }}
+            onMouseEnter={e => e.currentTarget.style.background = T.isLight ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.08)'}
+            onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+          >
+            <div style={{
+              width: 34, height: 34, borderRadius: '50%',
+              background: T.isLight ? 'rgba(158, 239, 229, 0.45)' : 'rgba(158, 239, 229, 0.18)',
+              border: T.isLight ? '1px solid rgba(29,29,31,0.08)' : '1px solid rgba(255,255,255,0.15)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              color: T.isLight ? '#1D1D1F' : '#fafafa', flexShrink: 0
+            }}>
+              <BarChart2 size={16} strokeWidth={1.6} />
+            </div>
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 600 }}>Watch Poll</div>
+              <div style={{ fontSize: 10.5, color: T.isLight ? '#515154' : T.chatSubtext }}>Vote on next film</div>
             </div>
           </button>
         </div>
       )}
 
-      {/* Main WhatsApp-Style Input Bar */}
+      {/* Fallback Watch Poll Modal (when used outside ChatPage, e.g. Cinema Drawer) */}
+      {localPollOpen && (
+        <div
+          onClick={() => setLocalPollOpen(false)}
+          style={{
+            position: 'fixed', inset: 0, zIndex: 1000,
+            background: 'rgba(29, 29, 31, 0.24)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            padding: '16px'
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%', maxWidth: '380px',
+              borderRadius: '22px', padding: '20px',
+              background: T.isLight ? 'rgba(255, 255, 255, 0.90)' : 'rgba(20, 20, 22, 0.94)',
+              border: T.isLight ? '1px solid #FFFFFF' : '1px solid rgba(255, 255, 255, 0.16)',
+              boxShadow: '0 20px 48px rgba(29, 29, 31, 0.16)'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+              <span style={{ fontSize: '15px', fontWeight: 700, color: T.isLight ? '#1D1D1F' : '#fafafa' }}>
+                📊 Create Watch Poll
+              </span>
+              <button
+                type="button"
+                onClick={() => setLocalPollOpen(false)}
+                style={{
+                  width: 28, height: 28, borderRadius: '9999px',
+                  background: 'transparent', border: 'none',
+                  color: T.isLight ? '#1D1D1F' : '#fafafa', cursor: 'pointer'
+                }}
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <input
+              type="text"
+              value={localPollQ}
+              onChange={(e) => setLocalPollQ(e.target.value)}
+              placeholder="What should we watch next?"
+              style={{
+                width: '100%', boxSizing: 'border-box', marginBottom: '10px',
+                padding: '8px 12px', borderRadius: '10px',
+                background: T.isLight ? 'rgba(255, 255, 255, 0.8)' : 'rgba(255, 255, 255, 0.06)',
+                border: T.isLight ? '1px solid rgba(29, 29, 31, 0.12)' : '1px solid rgba(255, 255, 255, 0.14)',
+                color: T.isLight ? '#1D1D1F' : '#fafafa', fontSize: '13px', outline: 'none'
+              }}
+            />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', marginBottom: '12px' }}>
+              {localPollOpts.map((opt, idx) => (
+                <input
+                  key={idx}
+                  type="text"
+                  value={opt}
+                  onChange={(e) => {
+                    const next = [...localPollOpts];
+                    next[idx] = e.target.value;
+                    setLocalPollOpts(next);
+                  }}
+                  placeholder={`Option ${idx + 1}`}
+                  style={{
+                    width: '100%', boxSizing: 'border-box',
+                    padding: '7px 11px', borderRadius: '10px',
+                    background: T.isLight ? 'rgba(255, 255, 255, 0.8)' : 'rgba(255, 255, 255, 0.06)',
+                    border: T.isLight ? '1px solid rgba(29, 29, 31, 0.12)' : '1px solid rgba(255, 255, 255, 0.14)',
+                    color: T.isLight ? '#1D1D1F' : '#fafafa', fontSize: '12.5px', outline: 'none'
+                  }}
+                />
+              ))}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <button
+                type="button"
+                onClick={() => setLocalPollOpen(false)}
+                style={{
+                  padding: '7px 14px', borderRadius: '9999px',
+                  background: 'transparent', border: T.isLight ? '1px solid rgba(29, 29, 31, 0.14)' : '1px solid rgba(255,255,255,0.16)',
+                  color: T.isLight ? '#1D1D1F' : '#fafafa', fontSize: '12px', fontWeight: 600, cursor: 'pointer'
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const q = localPollQ.trim() || 'What should we watch next?';
+                  const opts = localPollOpts.map(o => o.trim()).filter(Boolean);
+                  if (opts.length < 2) return;
+                  onSendMessage?.({
+                    type: 'poll',
+                    text: q,
+                    pollQuestion: q,
+                    pollOptions: opts.map((label, idx) => ({ id: `opt_${idx}`, label, votes: [] }))
+                  });
+                  setLocalPollOpen(false);
+                }}
+                style={{
+                  padding: '7px 16px', borderRadius: '9999px',
+                  background: T.isLight ? '#1D1D1F' : '#fafafa', border: 'none',
+                  color: T.isLight ? '#FFFFFF' : '#0a0a0a', fontSize: '12px', fontWeight: 600, cursor: 'pointer'
+                }}
+              >
+                Create Poll
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Floating Pill Message Dock */}
       <div style={{
-        display: 'flex', alignItems: 'center', gap: compact ? 8 : 12,
-        padding: compact ? '8px 10px' : '10px 16px',
-        background: compact ? (T.isLight ? '#ffffff' : 'rgba(12, 14, 20, 0.98)') : T.chatInputBarBg,
-        borderTop: `1px solid ${T.border2}`,
-        boxSizing: 'border-box', width: '100%',
+        display: 'flex', alignItems: 'center', gap: compact ? 8 : 10,
+        margin: compact ? 0 : '0 20px 18px',
+        padding: compact ? '8px 10px' : '8px 12px',
+        borderRadius: compact ? 0 : '9999px',
+        background: compact
+          ? (T.isLight ? '#ffffff' : 'rgba(12, 14, 20, 0.98)')
+          : (T.isLight ? 'rgba(255, 255, 255, 0.82)' : 'rgba(255, 255, 255, 0.08)'),
+        backdropFilter: compact ? 'none' : 'blur(24px) saturate(180%)',
+        WebkitBackdropFilter: compact ? 'none' : 'blur(24px) saturate(180%)',
+        border: compact ? undefined : (T.isLight ? '1px solid #FFFFFF' : '1px solid rgba(255, 255, 255, 0.16)'),
+        borderTop: compact ? `1px solid ${T.border2}` : undefined,
+        boxShadow: compact ? 'none' : (T.isLight ? '0 8px 28px rgba(0, 0, 0, 0.05)' : '0 8px 28px rgba(0, 0, 0, 0.3)'),
+        boxSizing: 'border-box',
+        width: compact ? '100%' : 'calc(100% - 40px)',
         transition: 'background 0.35s ease'
       }}>
         {/* Hidden inputs for Media and Documents */}
@@ -311,12 +481,12 @@ export default function ChatInput({ onSendMessage, socket, partnerName, currentU
           onClick={() => togglePanel('emoji')}
           style={{
             background: 'transparent', border: 'none',
-            color: panel === 'emoji' ? '#ff5500' : T.chatSubtext,
+            color: panel === 'emoji' ? 'var(--fg)' : T.chatSubtext,
             cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
             padding: 4, transition: 'color 0.15s'
           }}
           title="Emojis"
-          onMouseEnter={e => e.currentTarget.style.color = '#ff5500'}
+          onMouseEnter={e => e.currentTarget.style.color = 'var(--fg)'}
           onMouseLeave={e => { if (panel !== 'emoji') e.currentTarget.style.color = T.chatSubtext; }}
         >
           <Smile size={compact ? 18 : 22} />
@@ -326,27 +496,27 @@ export default function ChatInput({ onSendMessage, socket, partnerName, currentU
         <button
           onClick={() => togglePanel('attach')}
           style={{
-            background: panel === 'attach' ? (T.isLight ? 'rgba(255,85,0,0.1)' : 'rgba(255,85,0,0.2)') : 'transparent',
+            background: panel === 'attach' ? (T.isLight ? 'var(--tint)' : 'var(--tint)') : 'transparent',
             border: 'none',
             borderRadius: '50%',
-            color: panel === 'attach' ? '#ff5500' : T.chatSubtext,
+            color: panel === 'attach' ? 'var(--fg)' : T.chatSubtext,
             cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
             padding: 6, transition: 'all 0.15s'
           }}
-          title="Attach Photos or Documents"
-          onMouseEnter={e => e.currentTarget.style.color = '#ff5500'}
+          title="Attach photos or documents (upload quota applies)"
+          onMouseEnter={e => e.currentTarget.style.color = 'var(--fg)'}
           onMouseLeave={e => { if (panel !== 'attach') e.currentTarget.style.color = T.chatSubtext; }}
         >
-          <Paperclip size={compact ? 18 : 22} />
+          <Paperclip size={compact ? 18 : 20} strokeWidth={1.5} />
         </button>
 
-        {/* WhatsApp Capsule Input Box */}
+        {/* Input Capsule */}
         <div style={{
           flex: 1, display: 'flex', alignItems: 'center', gap: 10,
-          background: T.chatInputBoxBg,
-          border: T.chatInputBoxBorder,
-          borderRadius: 22, padding: compact ? '4px 12px' : '6px 16px',
-          boxShadow: T.isLight ? '0 2px 10px rgba(0,0,0,0.05)' : '0 2px 10px rgba(0,0,0,0.2)', minWidth: 0,
+          background: compact ? (T.isLight ? 'rgba(255, 255, 255, 0.72)' : T.chatInputBoxBg) : 'transparent',
+          border: compact ? (T.isLight ? '1px solid rgba(255, 255, 255, 0.80)' : T.chatInputBoxBorder) : 'none',
+          borderRadius: 9999, padding: compact ? '4px 14px' : '2px 6px',
+          minWidth: 0,
           transition: 'background 0.3s ease, border-color 0.3s ease'
         }}>
           <textarea
@@ -356,11 +526,11 @@ export default function ChatInput({ onSendMessage, socket, partnerName, currentU
             onChange={handleTextChange}
             onKeyDown={handleKey}
             onPaste={handlePaste}
-            placeholder={formatTextPlaceholder()}
+            placeholder={compact ? formatTextPlaceholder() : (activeChat?.type === 'group' ? 'Message Lounge or /play <movie>...' : formatTextPlaceholder())}
             style={{
-              flex: 1, minHeight: compact ? 26 : 30, maxHeight: compact ? 80 : 120,
+              flex: 1, minHeight: compact ? 26 : 28, maxHeight: compact ? 80 : 120,
               background: 'transparent', border: 'none',
-              color: T.textPrimary, fontSize: compact ? 13 : 14.5,
+              color: T.isLight ? '#1D1D1F' : T.textPrimary, fontSize: compact ? 13 : 14,
               fontFamily: 'inherit', resize: 'none', outline: 'none',
               lineHeight: 1.4, padding: '4px 0', minWidth: 0
             }}
@@ -373,23 +543,23 @@ export default function ChatInput({ onSendMessage, socket, partnerName, currentU
           )}
         </div>
 
-        {/* Action Button: Dynamic Send or Voice Note Button */}
+        {/* Action Button: Circular #1D1D1F Send or Voice Note Button */}
         {text.trim() ? (
           <button
             onClick={handleSendText}
             style={{
-              width: compact ? 36 : 42, height: compact ? 36 : 42, borderRadius: '50%',
-              background: 'linear-gradient(135deg, #ff5500 0%, #e04400 100%)',
-              border: 'none', color: '#fff',
+              width: compact ? 36 : 38, height: compact ? 36 : 38, borderRadius: '50%',
+              background: T.isLight ? '#1D1D1F' : 'var(--fg)',
+              border: 'none', color: T.isLight ? '#FFFFFF' : 'var(--bg)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              cursor: 'pointer', boxShadow: '0 4px 16px rgba(255,85,0,0.45)',
-              transition: 'all 0.15s', flexShrink: 0
+              cursor: 'pointer',
+              transition: 'transform 0.15s ease', flexShrink: 0
             }}
             onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.06)'}
             onMouseLeave={e => e.currentTarget.style.transform = ''}
             title="Send Message"
           >
-            <Send size={compact ? 15 : 18} fill="#fff" style={{ marginLeft: 2 }} />
+            {compact ? <Send size={15} strokeWidth={1.5} style={{ marginLeft: 1 }} /> : <ArrowUp size={17} strokeWidth={1.8} />}
           </button>
         ) : (
           <button
@@ -402,7 +572,7 @@ export default function ChatInput({ onSendMessage, socket, partnerName, currentU
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               cursor: 'pointer', transition: 'all 0.15s', flexShrink: 0
             }}
-            onMouseEnter={e => { if (!isRecording) e.currentTarget.style.color = '#ff5500'; }}
+            onMouseEnter={e => { if (!isRecording) e.currentTarget.style.color = 'var(--fg)'; }}
             onMouseLeave={e => { if (!isRecording) e.currentTarget.style.color = T.chatSubtext; }}
             title="Hold to Record Voice Note"
           >

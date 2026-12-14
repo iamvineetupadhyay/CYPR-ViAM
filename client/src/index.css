@@ -82,15 +82,15 @@
   --input-focus-border: rgba(6, 182, 212, 0.65);
 
   /* ── MESSAGE BUBBLES ── */
-  --bubble-own-bg: linear-gradient(135deg, #7C3AED 0%, #6366F1 50%, #06B6D4 100%);
-  --bubble-own-border: rgba(139, 92, 246, 0.5);
-  --bubble-own-text: #FFFFFF;
-  --bubble-other-bg: rgba(25, 25, 50, 0.85);
-  --bubble-other-border: 1px solid rgba(139, 92, 246, 0.25);
-  --bubble-other-text: #F8FAFC;
+  --bubble-own-bg: var(--soft-bg);
+  --bubble-own-border: var(--line);
+  --bubble-own-text: var(--soft-fg);
+  --bubble-other-bg: var(--card);
+  --bubble-other-border: 1px solid var(--line);
+  --bubble-other-text: var(--fg);
 
   /* ── AVATAR ── */
-  --avatar-ring: #8B5CF6;
+  --avatar-ring: var(--lineh);
 
   /* ── SIDEBAR (AI Page) ── */
   --sidebar-bg: #0A0A16;
@@ -121,7 +121,7 @@
   /* ── SCROLLBAR ── */
   --scrollbar-track: rgba(255, 255, 255, 0.03);
   --scrollbar-thumb: #8B5CF6;
-  --scrollbar-thumb-hover: #06B6D4;
+  --scrollbar-thumb-hover: #854d0e;
 }
 
 /* ============================================================
@@ -130,27 +130,27 @@
    ============================================================ */
 body.light-theme {
   /* ── PAGE BACKGROUNDS ── */
-  --page-bg: #F6F5FC;
-  --page-bg-alt: #EDE9FE;
+  --page-bg: #fffdf9;
+  --page-bg-alt: rgba(120, 53, 15, 0.06);
 
   /* ── SURFACES ── */
   --surface-1: #FFFFFF;
   --surface-2: #FFFFFF;
-  --surface-3: #EDE9FE;
+  --surface-3: rgba(120, 53, 15, 0.06);
   --surface-4: rgba(237, 233, 254, 0.7);
-  --surface-hero: linear-gradient(135deg, #FAF5FF 0%, #F0FDF4 100%);
+  --surface-hero: linear-gradient(135deg, #fffdf9 0%, #fffdf9 100%);
   --surface-modal: #FFFFFF;
   --surface-sidebar: #FFFFFF;
   --surface-input: #FFFFFF;
   --surface-right-card: #FFFFFF;
 
   /* ── BORDERS ── */
-  --border-1: rgba(124, 58, 237, 0.12);
-  --border-2: rgba(124, 58, 237, 0.22);
-  --border-3: #7C3AED;
-  --border-4: #0891B2;
-  --border-input: rgba(124, 58, 237, 0.25);
-  --border-divider: rgba(124, 58, 237, 0.1);
+  --border-1: rgba(120, 53, 15, 0.12);
+  --border-2: rgba(120, 53, 15, 0.22);
+  --border-3: #854d0e;
+  --border-4: #854d0e;
+  --border-input: rgba(120, 53, 15, 0.25);
+  --border-divider: rgba(120, 53, 15, 0.1);
 
   /* ── TEXT ── */
   --text-primary: #0F172A;
@@ -162,65 +162,65 @@ body.light-theme {
 
   /* ── HEADER ── */
   --header-bg: rgba(255, 255, 255, 0.92);
-  --header-border: rgba(124, 58, 237, 0.15);
+  --header-border: rgba(120, 53, 15, 0.15);
 
   /* ── PILLS / NAV BUTTONS ── */
   --pill-bg: #FFFFFF;
-  --pill-border: rgba(124, 58, 237, 0.25);
+  --pill-border: rgba(120, 53, 15, 0.25);
   --pill-text: #0F172A;
 
   /* ── INPUTS ── */
   --input-bg: #FFFFFF;
-  --input-border: rgba(124, 58, 237, 0.35);
+  --input-border: rgba(120, 53, 15, 0.35);
   --input-text: #0F172A;
   --input-placeholder: #94A3B8;
-  --input-focus-border: #7C3AED;
+  --input-focus-border: #854d0e;
 
   /* ── MESSAGE BUBBLES ── */
-  --bubble-own-bg: linear-gradient(135deg, #7C3AED 0%, #6366F1 50%, #06B6D4 100%);
-  --bubble-own-border: rgba(124, 58, 237, 0.5);
-  --bubble-own-text: #FFFFFF;
-  --bubble-other-bg: #FFFFFF;
-  --bubble-other-border: 1.5px solid rgba(124, 58, 237, 0.18);
-  --bubble-other-text: #0F172A;
+  --bubble-own-bg: var(--soft-bg);
+  --bubble-own-border: var(--line);
+  --bubble-own-text: var(--soft-fg);
+  --bubble-other-bg: var(--card);
+  --bubble-other-border: 1px solid var(--line);
+  --bubble-other-text: var(--fg);
 
   /* ── AVATAR ── */
-  --avatar-ring: #7C3AED;
+  --avatar-ring: var(--lineh);
 
   /* ── SIDEBAR (AI Page) ── */
   --sidebar-bg: #FFFFFF;
-  --sidebar-border: rgba(124, 58, 237, 0.14);
-  --sidebar-session-bg: #EDE9FE;
-  --sidebar-session-active: rgba(124, 58, 237, 0.2);
-  --sidebar-session-border: #7C3AED;
+  --sidebar-border: rgba(120, 53, 15, 0.14);
+  --sidebar-session-bg: rgba(120, 53, 15, 0.06);
+  --sidebar-session-active: rgba(120, 53, 15, 0.2);
+  --sidebar-session-border: #854d0e;
 
   /* ── CONNECT PAGE ── */
-  --connect-bg-from: #F6F5FC;
-  --connect-bg-to: #F6F5FC;
+  --connect-bg-from: #fffdf9;
+  --connect-bg-to: #fffdf9;
   --connect-card-bg: #FFFFFF;
 
   /* ── PROFILE PAGE ── */
-  --profile-bg: #F6F5FC;
+  --profile-bg: #fffdf9;
   --profile-card-bg: #FFFFFF;
 
   /* ── CINEMA PAGE ── */
-  --cinema-bg: #F6F5FC;
+  --cinema-bg: #fffdf9;
   --cinema-toolbar-bg: #FFFFFF;
   --cinema-sidebar-bg: #FFFFFF;
 
   /* ── CHAT PAGE ── */
-  --chat-bg: #F6F5FC;
+  --chat-bg: #fffdf9;
   --chat-sidebar-bg: #FFFFFF;
   --chat-panel-bg: #FFFFFF;
 
   /* ── SCROLLBAR ── */
   --scrollbar-track: rgba(0, 0, 0, 0.04);
-  --scrollbar-thumb: #7C3AED;
-  --scrollbar-thumb-hover: #0891B2;
+  --scrollbar-thumb: #854d0e;
+  --scrollbar-thumb-hover: #854d0e;
 
   /* ── Legacy overrides ── */
-  --bg-dark: #F6F5FC;
-  --bg-surface: #EDE9FE;
+  --bg-dark: #fffdf9;
+  --bg-surface: rgba(120, 53, 15, 0.06);
   --bg-card: rgba(255, 255, 255, 0.95);
   --text-main: #0F172A;
   --text-muted: #475569;
@@ -307,7 +307,7 @@ body.light-theme .cinema-nav-toolbar {
 }
 
 body {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: Manrope, sans-serif;
   background-color: var(--bg-dark);
   color: var(--text-main);
   overflow-x: hidden;
@@ -422,9 +422,7 @@ body.light-theme .whatsapp-chat-bg {
   font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.5px;
-  background: linear-gradient(135deg, #fff 20%, #f43f5e 80%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--fg);
 }
 
 .brand-tag {
@@ -1166,8 +1164,8 @@ body.light-theme .whatsapp-chat-bg {
 }
 
 [data-theme="light"] body {
-  background-color: #f0f4ff;
-  color: #0f172a;
+  background-color: var(--bg);
+  color: var(--fg);
 }
 
 [data-theme="light"] .app-header {
@@ -1258,10 +1256,7 @@ body.light-theme .whatsapp-chat-bg {
   font-size: 28px;
   font-weight: 900;
   letter-spacing: -1px;
-  background: linear-gradient(135deg, #f43f5e, #8b5cf6);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--fg);
 }
 
 .connect-subtitle {
@@ -1368,10 +1363,7 @@ body.light-theme .whatsapp-chat-bg {
 .sidebar-brand-name {
   font-size: 18px;
   font-weight: 800;
-  background: linear-gradient(135deg, #f43f5e, #8b5cf6);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--fg);
   letter-spacing: -0.5px;
 }
 
@@ -1890,9 +1882,9 @@ body.light-theme .whatsapp-chat-bg {
 .typing-dot {
   width: 6px;
   height: 6px;
-  background: var(--accent-violet);
+  background: var(--fg);
   border-radius: 50%;
-  animation: typingBounce 1.2s infinite;
+  animation: typingPulse 1.2s ease-in-out infinite;
 }
 
 .typing-dot:nth-child(2) {
@@ -1903,18 +1895,8 @@ body.light-theme .whatsapp-chat-bg {
   animation-delay: 0.4s;
 }
 
-@keyframes typingBounce {
-
-  0%,
-  60%,
-  100% {
-    transform: translateY(0);
-  }
-
-  30% {
-    transform: translateY(-6px);
-  }
-}
+@keyframes typingPulse { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .typing-dot { animation: none; opacity: .75; } }
 
 /* CHAT INPUT BAR */
 .chat-input-bar {
@@ -1975,7 +1957,7 @@ body.light-theme .whatsapp-chat-bg {
   padding: 10px 14px;
   font-size: 14px;
   color: var(--text-main);
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: Manrope, sans-serif;
   resize: none;
   outline: none;
   transition: border-color 0.2s;
@@ -2123,7 +2105,7 @@ body.light-theme .whatsapp-chat-bg {
   color: var(--text-main);
   outline: none;
   margin-bottom: 10px;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: Manrope, sans-serif;
 }
 
 .gif-search-input:focus {
@@ -2373,9 +2355,7 @@ body.light-theme .whatsapp-chat-bg {
   font-weight: 800;
   font-size: 20px;
   letter-spacing: -0.5px;
-  background: linear-gradient(135deg, #ffffff 30%, #ff0055 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--fg);
 }
 
 .nav-links {
@@ -2456,12 +2436,7 @@ body.light-theme .whatsapp-chat-bg {
   max-width: 900px;
 }
 
-.gradient-text-glow {
-  background: linear-gradient(135deg, #ff0055 0%, #8000ff 50%, #00f5d4 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  display: inline-block;
-}
+.gradient-text-glow { color: var(--fg); display: inline-block; }
 
 .hero-subtitle {
   font-size: 19px;
@@ -2523,16 +2498,6 @@ body.light-theme .whatsapp-chat-bg {
   position: relative;
   overflow: hidden;
   text-align: left;
-}
-
-.launcher-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: linear-gradient(90deg, #ff0055, #8000ff, #00f5d4);
 }
 
 .launcher-header {
@@ -3749,7 +3714,7 @@ body.light-theme [style*="rgba(14, 18, 30, 0.95)"] {
   overflow-x: hidden;
   background-color: #07080b;
   background-image: 
-    radial-gradient(1200px 550px at 50% -60px, rgba(255, 85, 0, 0.12), rgba(124, 58, 237, 0.05) 55%, transparent 80%),
+    radial-gradient(1200px 550px at 50% -60px, rgba(255, 85, 0, 0.12), rgba(120, 53, 15, 0.05) 55%, transparent 80%),
     radial-gradient(900px 500px at 80% 60%, rgba(244, 63, 94, 0.06), transparent 70%),
     radial-gradient(1000px 600px at 15% 85%, rgba(6, 182, 212, 0.04), transparent 70%);
   background-attachment: fixed;
@@ -3786,7 +3751,7 @@ body.light-theme [style*="rgba(14, 18, 30, 0.95)"] {
   right: -5%;
   width: 650px;
   height: 650px;
-  background: radial-gradient(circle, #7c3aed 0%, rgba(124, 58, 237, 0) 70%);
+  background: radial-gradient(circle, #7c3aed 0%, rgba(120, 53, 15, 0) 70%);
   animation: auroraFloat2 28s ease-in-out infinite alternate;
 }
 
@@ -4081,7 +4046,7 @@ body.light-theme .glass-pill-badge {
     radial-gradient(circle at 50% 85%, rgba(255, 245, 240, 0.65) 0%, transparent 50%);
   color: #000000;
   min-height: 100vh;
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: Manrope, sans-serif;
   overflow-x: hidden;
 }
 
@@ -4223,15 +4188,7 @@ body.dark-theme .pof-cycler-word {
 }
 
 .pof-cycler-word::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: 0px;
-  width: 100%;
-  height: 5px;
-  background: #FFA18A;
-  border-radius: 4px;
-  animation: pofLineExpand 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  content: none;
 }
 
 @keyframes pofWordFlipIn {
@@ -4732,6 +4689,13 @@ body.mobile-chat-open .cypr-mobile-bottom-nav {
 
 /* RoomsPage Mobile Responsive Fixes (Screenshots 2 & 3) */
 @media (max-width: 640px) {
+  .room-invite-card {
+    grid-template-columns: 1fr !important;
+  }
+  .room-invite-card > div:last-child {
+    width: min(220px, 60vw) !important;
+    justify-self: center;
+  }
   .rooms-metrics-grid {
     grid-template-columns: repeat(2, 1fr) !important;
     gap: 10px !important;
@@ -4788,7 +4752,7 @@ body.mobile-chat-open .cypr-mobile-bottom-nav {
 /* JIOHOTSTAR CINEMA PLAYER DESIGN SYSTEM */
 /* ========================================================================= */
 .hotstar-theater-container {
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: Manrope, sans-serif;
   user-select: none;
   -webkit-user-select: none;
 }

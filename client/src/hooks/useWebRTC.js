@@ -2,54 +2,6 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { encryptPayload, decryptPayload } from '../utils/cryptoUtils';
 import { getWebRTCConfiguration } from '../utils/iceConfig';
 
-function createSyntheticStream() {
-  try {
-    const canvas = document.createElement('canvas');
-    canvas.width = 640;
-    canvas.height = 480;
-    const ctx = canvas.getContext('2d');
-    let frame = 0;
-
-    const timer = setInterval(() => {
-      frame++;
-      ctx.fillStyle = '#09090b';
-      ctx.fillRect(0, 0, 640, 480);
-
-      // Glowing animated avatar circle
-      const r = 80 + Math.sin(frame * 0.1) * 10;
-      const grad = ctx.createRadialGradient(320, 240, 10, 320, 240, r);
-      grad.addColorStop(0, '#ff5500');
-      grad.addColorStop(1, '#ff0055');
-
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(320, 240, r, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 36px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('CYPR ViAM', 320, 240);
-    }, 40);
-
-    const stream = canvas.captureStream(25);
-    try {
-      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const osc = audioCtx.createOscillator();
-      const dst = audioCtx.createMediaStreamDestination();
-      osc.connect(dst);
-      osc.start();
-      const aTrack = dst.stream.getAudioTracks()[0];
-      if (aTrack) stream.addTrack(aTrack);
-    } catch { }
-
-    return stream;
-  } catch (e) {
-    return null;
-  }
-}
-
 export function useWebRTC(socket, roomId, user) {
   const [localStream, setLocalStream] = useState(null);
   const [remoteStream, setRemoteStream] = useState(null);
@@ -58,6 +10,9 @@ export function useWebRTC(socket, roomId, user) {
   const [isCallConnected, setIsCallConnected] = useState(false);
   const [peerName, setPeerName] = useState('Partner');
 
+  const captureGeneration = useRef(0);
+  const sharedDisplay = useRef(null);
+  const [mediaError, setMediaError] = useState('');
   const pcRef = useRef(null);
   const localStreamRef = useRef(null);
   const targetPeerIdRef = useRef(null);
@@ -67,83 +22,50 @@ export function useWebRTC(socket, roomId, user) {
   // Helper to ensure local media tracks are added to RTCPeerConnection cleanly without altering m-line order
   const attachLocalTracks = useCallback((pc) => {
     const peer = pc || pcRef.current;
-    if (peer && localStreamRef.current) {
-      const senders = peer.getSenders();
-      localStreamRef.current.getTracks().forEach((track) => {
-        // Find existing sender of the same kind to replace track and maintain consistent m-line order
-        const existingSender = senders.find(s => s.track?.id === track.id || (s.track && s.track.kind === track.kind) || (!s.track && s.kind === track.kind));
-        if (existingSender) {
-          try {
-            existingSender.replaceTrack(track);
-          } catch (e) {
-            console.warn('[WebRTC] replaceTrack warning:', e?.message || e);
-          }
-        } else {
-          try {
-            peer.addTrack(track, localStreamRef.current);
-          } catch (e) {
-            console.warn('[WebRTC] addTrack warning:', e?.message || e);
-          }
-        }
-      });
+    const stream = localStreamRef.current;
+    if (!peer || !stream) return;
+    for (const track of stream.getTracks()) {
+      const slot = peer.getTransceivers().find(item => item.receiver.track.kind === track.kind);
+      if (!slot) peer.addTrack(track, stream);
+      else {
+        slot.direction = 'sendrecv';
+        slot.sender.setStreams?.(stream);
+        slot.sender.replaceTrack(track).catch(error => setMediaError(error.message));
+      }
     }
   }, []);
 
   // Initialize Local Media Stream (Camera + Mic) ON DEMAND
   const initLocalMedia = useCallback(async (isVideo = true, withAudio = true) => {
-    // Check if mediaDevices and getUserMedia are supported in the current context
-    const hasMediaDevices = typeof navigator !== 'undefined' && !!navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function';
-
-    if (!hasMediaDevices) {
-      console.warn('[WebRTC] Note: Camera/Mic requires HTTPS or localhost in mobile browsers. Using synthetic stream for signaling.');
-      const synthStream = createSyntheticStream();
-      localStreamRef.current = synthStream;
-      setLocalStream(synthStream);
-      if (pcRef.current) {
-        attachLocalTracks(pcRef.current);
-      }
-      return synthStream;
-    }
-
+    const generation = ++captureGeneration.current;
+    setMediaError('');
     try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Open this room over HTTPS to use your camera or microphone.');
+      let prefs = {};
+      try { prefs = JSON.parse(localStorage.getItem('cypr_user_account')) || {}; } catch {}
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: isVideo ? {
-          width: { ideal: 640 },
-          height: { ideal: 480 },
-          facingMode: 'user'
-        } : false,
-        audio: withAudio ? {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true
-        } : false
+        video: isVideo ? { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } : false,
+        audio: withAudio ? { echoCancellation: prefs.echo !== false, noiseSuppression: true } : false
       });
+      if (generation !== captureGeneration.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return null;
+      }
+      stream.getAudioTracks().forEach(track => { track.enabled = !prefs.moff; });
+      stream.getVideoTracks().forEach(track => { track.enabled = !prefs.coff; });
+      localStreamRef.current?.getTracks().forEach(track => track.stop());
       localStreamRef.current = stream;
       setLocalStream(stream);
-      if (pcRef.current) {
-        attachLocalTracks(pcRef.current);
-      }
+      setIsMicMuted(!withAudio || Boolean(prefs.moff));
+      setIsCamOff(!isVideo || Boolean(prefs.coff));
+      attachLocalTracks();
       return stream;
-    } catch (err) {
-      console.warn('[WebRTC] Camera/Mic access note, checking audio-only or synthetic fallback:', err?.message || err);
-      if (withAudio && navigator.mediaDevices?.getUserMedia) {
-        try {
-          const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-          localStreamRef.current = audioStream;
-          setLocalStream(audioStream);
-          if (pcRef.current) {
-            attachLocalTracks(pcRef.current);
-          }
-          return audioStream;
-        } catch { }
+    } catch (error) {
+      if (generation === captureGeneration.current) {
+        setMediaError(error.name === 'NotAllowedError' ? 'Allow camera or microphone access in your browser, then retry.' :
+          error.name === 'NotFoundError' ? 'No matching device was found. Check your camera and microphone.' : error.message);
       }
-      const synthStream = createSyntheticStream();
-      localStreamRef.current = synthStream;
-      setLocalStream(synthStream);
-      if (pcRef.current) {
-        attachLocalTracks(pcRef.current);
-      }
-      return synthStream;
+      return null;
     }
   }, [attachLocalTracks]);
 
@@ -162,7 +84,7 @@ export function useWebRTC(socket, roomId, user) {
   }, []);
 
   // Helper to create RTCPeerConnection with STUN + TURN relay and cross-network resilience
-  const createPeerConnection = useCallback((targetSocketId) => {
+  const createPeerConnection = useCallback((targetSocketId, answering = false) => {
     if (pcRef.current && pcRef.current.signalingState !== 'closed') {
       try {
         pcRef.current.close();
@@ -172,21 +94,21 @@ export function useWebRTC(socket, roomId, user) {
 
     const rtcConfig = getWebRTCConfiguration();
     console.log('[WebRTC] Creating RTCPeerConnection with global STUN/TURN relays:', rtcConfig.iceServers.length, 'servers');
+    try {
+      if (JSON.parse(localStorage.getItem('cypr_user_account'))?.relay) rtcConfig.iceTransportPolicy = 'relay';
+    } catch {}
     const pc = new RTCPeerConnection(rtcConfig);
     pcRef.current = pc;
     targetPeerIdRef.current = targetSocketId;
     isRestartingIceRef.current = false;
 
-    // Ensure transceiver m-lines exist in fixed (audio=0, video=1) order for full SDP consistency
-    try {
-      pc.addTransceiver('audio', { direction: 'sendrecv' });
-      pc.addTransceiver('video', { direction: 'sendrecv' });
-    } catch (e) {
-      console.warn('[WebRTC] Transceiver initialization note:', e?.message);
+    if (!answering) {
+      for (const kind of ['audio', 'video']) {
+        const track = localStreamRef.current?.getTracks().find(item => item.kind === kind);
+        if (track) pc.addTransceiver(track, { direction: 'sendrecv', streams: [localStreamRef.current] });
+        else pc.addTransceiver(kind, { direction: 'recvonly' });
+      }
     }
-
-    // Attach local media tracks if available
-    attachLocalTracks(pc);
 
     // Handle remote tracks
     pc.ontrack = (event) => {
@@ -203,7 +125,6 @@ export function useWebRTC(socket, roomId, user) {
       } else {
         setRemoteStream(stream);
       }
-      setIsCallConnected(true);
     };
 
     // Send local E2EE encrypted ICE candidates to target peer via signaling socket
@@ -290,7 +211,7 @@ export function useWebRTC(socket, roomId, user) {
         socket.emit('webrtc-offer', {
           targetSocketId,
           offer: encryptedOffer,
-          sender: user
+          sender: { name: user?.name }
         });
       }
     } catch (err) {
@@ -300,6 +221,11 @@ export function useWebRTC(socket, roomId, user) {
 
   // Stop Media Tracks (Turn Camera / Mic OFF)
   const stopLocalMedia = useCallback(() => {
+    ++captureGeneration.current;
+    sharedDisplay.current?.getTracks().forEach(track => track.stop());
+    sharedDisplay.current = null;
+    iceQueueRef.current = [];
+    targetPeerIdRef.current = null;
     if (pcRef.current) {
       try {
         pcRef.current.close();
@@ -339,9 +265,9 @@ export function useWebRTC(socket, roomId, user) {
 
       let pc = pcRef.current;
       if (!pc || pc.signalingState === 'closed') {
-        pc = createPeerConnection(senderSocketId);
+        pc = createPeerConnection(senderSocketId, true);
       }
-      attachLocalTracks(pc);
+
 
       try {
         const rawOffer = await decryptPayload(offer, roomId);
@@ -354,8 +280,8 @@ export function useWebRTC(socket, roomId, user) {
             await pc.setLocalDescription({ type: 'rollback' });
           } catch (rbErr) {
             console.warn('[WebRTC] Rollback error, creating fresh RTCPeerConnection:', rbErr?.message || rbErr);
-            pc = createPeerConnection(senderSocketId);
-            attachLocalTracks(pc);
+            pc = createPeerConnection(senderSocketId, true);
+      
           }
         }
 
@@ -364,11 +290,12 @@ export function useWebRTC(socket, roomId, user) {
           await pc.setRemoteDescription(new RTCSessionDescription(rawOffer));
         } catch (srdErr) {
           console.warn('[WebRTC] m-line or session mismatch in setRemoteDescription. Recreating clean RTCPeerConnection...', srdErr?.message || srdErr);
-          pc = createPeerConnection(senderSocketId);
-          attachLocalTracks(pc);
+          pc = createPeerConnection(senderSocketId, true);
+    
           await pc.setRemoteDescription(new RTCSessionDescription(rawOffer));
         }
 
+        attachLocalTracks(pc);
         await processIceQueue(pc);
 
         // State check before answering: we must be in have-remote-offer
@@ -441,6 +368,11 @@ export function useWebRTC(socket, roomId, user) {
       stopLocalMedia();
     };
 
+    const onCallAccepted = ({ fromSocketId }) => {
+      if (fromSocketId && localStreamRef.current) createOfferAndSend(fromSocketId);
+    };
+    socket.on('call-accepted', onCallAccepted);
+    socket.on('call-declined', handleCallEnded);
     socket.on('peer-ready', handlePeerReady);
     socket.on('webrtc-offer', handleOffer);
     socket.on('webrtc-answer', handleAnswer);
@@ -449,6 +381,8 @@ export function useWebRTC(socket, roomId, user) {
     socket.on('user-left', handleUserLeft);
 
     return () => {
+      socket.off('call-accepted', onCallAccepted);
+      socket.off('call-declined', handleCallEnded);
       socket.off('peer-ready', handlePeerReady);
       socket.off('webrtc-offer', handleOffer);
       socket.off('webrtc-answer', handleAnswer);
@@ -463,6 +397,16 @@ export function useWebRTC(socket, roomId, user) {
     const stream = await initLocalMedia(isVideo, withAudio);
     return stream;
   }, [initLocalMedia]);
+
+  useEffect(() => () => stopLocalMedia(), [roomId, stopLocalMedia]);
+
+  const setDisplayStream = async (stream) => {
+    const sender = pcRef.current?.getTransceivers().find(item => item.receiver.track.kind === 'video')?.sender;
+    if (!sender && stream) throw new Error('Connect to the call before sharing your screen.');
+    await sender?.replaceTrack(stream?.getVideoTracks()[0] || localStreamRef.current?.getVideoTracks()[0] || null);
+    sharedDisplay.current?.getTracks().forEach(track => track.stop());
+    sharedDisplay.current = stream;
+  };
 
   // Toggle Microphone
   const toggleMic = () => {
@@ -496,6 +440,8 @@ export function useWebRTC(socket, roomId, user) {
     isCallConnected,
     peerName,
     startLocalCall,
+    mediaError,
+    setDisplayStream,
     createOfferAndSend,
     stopLocalMedia,
     toggleMic,

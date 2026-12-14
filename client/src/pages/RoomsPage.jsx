@@ -2,10 +2,12 @@ import React, { useState, useEffect } from "react";
 import {
   ArrowLeft, Users, Video, ShieldCheck, Copy, Check, ArrowRight,
   UserX, LogOut, Clock, Calendar, RefreshCw, Key, AlertTriangle,
-  Plus, MessageSquare, Crown, Trash2, Search, Radio, Sparkles
+  Plus, MessageSquare, Crown, Trash2, Search, Radio, Sparkles, QrCode, Share2
 } from "lucide-react";
-import HeaderProfileMenu from "../components/HeaderProfileMenu";
+import QRCode from "qrcode";
+import RoomServiceHeader from "../components/RoomServiceHeader";
 import VoiceAssistant from "../components/VoiceAssistant";
+import Footer from "../components/Footer";
 import { getT } from "../utils/themeTokens";
 
 export default function RoomsPage({
@@ -14,12 +16,13 @@ export default function RoomsPage({
   socket,
   roomUsers = [],
   onBack,
+  onNavigate,
   onRejoinRoom,
   onOpenCreateRoom,
   onOpenProfile,
   onLogout,
   onGlobalVoiceAction,
-  theme = "dark",
+  theme = "light",
   onToggleTheme
 }) {
   const T = getT(theme);
@@ -33,6 +36,7 @@ export default function RoomsPage({
   const [loading, setLoading] = useState(false);
   const [kickTarget, setKickTarget] = useState(null); // confirmation modal state
   const [toastMsg, setToastMsg] = useState("");
+  const [inviteQr, setInviteQr] = useState("");
 
   const showToast = (msg) => {
     setToastMsg(msg);
@@ -50,8 +54,42 @@ export default function RoomsPage({
   const copyInviteLink = (code) => {
     if (!code) return;
     const url = `${window.location.origin}/?room=${encodeURIComponent(code)}`;
-    navigator.clipboard.writeText(url);
-    showToast(`Invite link copied to clipboard! 🔗`);
+    navigator.clipboard.writeText(url).then(() => showToast("Invite link copied"))
+      .catch(() => showToast("Could not copy invite link"));
+  };
+
+  const inviteLink = roomId ? `${window.location.origin}/?room=${encodeURIComponent(roomId)}` : "";
+
+  useEffect(() => {
+    let active = true;
+    if (!inviteLink) {
+      setInviteQr("");
+      return () => { active = false; };
+    }
+    QRCode.toDataURL(inviteLink, {
+      errorCorrectionLevel: "H",
+      margin: 2,
+      width: 220,
+      color: { dark: "#111111", light: "#ffffff" }
+    }).then((dataUrl) => {
+      if (active) setInviteQr(dataUrl);
+    }).catch(() => {
+      if (active) setInviteQr("");
+    });
+    return () => { active = false; };
+  }, [inviteLink]);
+
+  const shareInvite = async () => {
+    if (!inviteLink) return;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "Join my CYPR VIAM room", text: `Room code: ${roomId}`, url: inviteLink });
+      } catch (error) {
+        if (error?.name !== "AbortError") showToast("Could not share invite link");
+      }
+      return;
+    }
+    copyInviteLink(roomId);
   };
 
   const fmtTime = (ts) => {
@@ -141,6 +179,7 @@ export default function RoomsPage({
 
   return (
     <div
+      className="rooms-page app-surface"
       style={{
         minHeight: "100vh",
         width: "100vw",
@@ -148,132 +187,40 @@ export default function RoomsPage({
         color: T.textPrimary,
         display: "flex",
         flexDirection: "column",
-        fontFamily: "Inter, Plus Jakarta Sans, sans-serif",
+        fontFamily: "var(--font-sans, 'Manrope', sans-serif)",
         transition: "background 0.4s ease, color 0.35s ease"
       }}
     >
       {/* Sticky Header */}
-      <header
-        style={{
-          height: "64px",
-          background: T.headerBg,
-          borderBottom: `1px solid ${T.border2}`,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          padding: "0 clamp(12px, 3vw, 32px)",
-          position: "sticky",
-          top: 0,
-          zIndex: 50,
-          backdropFilter: "blur(16px)",
-          transition: "background 0.4s ease, border-color 0.35s ease"
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: "clamp(8px, 2vw, 14px)" }}>
+      <RoomServiceHeader
+        activePage="rooms"
+        roomId={roomId}
+        currentUser={currentUser}
+        theme={theme}
+        onNavigate={onNavigate}
+        onOpenHome={onBack}
+        onOpenProfile={onOpenProfile}
+        onLeave={onLogout}
+        onToggleTheme={onToggleTheme}
+        pageAction={
           <button
-            onClick={onBack}
-            style={{
-              background: T.isLight ? "#FFFFFF" : T.pillBg,
-              border: T.isLight ? "1.5px solid #000000" : `1px solid ${T.pillBorder}`,
-              color: T.isLight ? "#000000" : T.textPrimary,
-              borderRadius: "48px",
-              padding: "7px 16px",
-              fontSize: "12.5px",
-              fontWeight: "700",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-              transition: "all 0.2s ease"
-            }}
-            onMouseEnter={e => {
-              e.currentTarget.style.transform = "translateY(-1px)";
-              e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,0,0,0.12)";
-            }}
-            onMouseLeave={e => {
-              e.currentTarget.style.transform = "translateY(0)";
-              e.currentTarget.style.boxShadow = "none";
-            }}
-          >
-            <ArrowLeft size={14} />
-            <span className="mobile-text-hidden">Back to Lounge</span>
-          </button>
-
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <img src="/viam_logo.png" alt="CYPR ViAM" style={{ height: "30px", objectFit: "contain" }} />
-            <span className="mobile-brand-title" style={{ fontSize: "19px", fontWeight: 800, letterSpacing: "-0.03em", color: T.isLight ? "#000000" : "#FFFFFF" }}>
-              CYPR ViAM
-            </span>
-          </div>
-
-          <span
-            className="mobile-text-hidden"
-            style={{
-              fontSize: "11px",
-              fontWeight: "800",
-              padding: "4px 12px",
-              borderRadius: "48px",
-              background: T.isLight ? "#000000" : "rgba(124, 58, 237, 0.2)",
-              color: T.isLight ? "#FFFFFF" : "#06B6D4",
-              letterSpacing: "0.5px",
-              textTransform: "uppercase"
-            }}
-          >
-            Lounges & Member Manager
-          </span>
-        </div>
-
-        {toastMsg && (
-          <div
-            style={{
-              fontSize: "12px",
-              fontWeight: "600",
-              padding: "6px 16px",
-              borderRadius: "48px",
-              background: "#000000",
-              color: "#FFFFFF",
-              border: "1.5px solid #000000",
-              animation: "fadeIn 0.2s ease"
-            }}
-          >
-            {toastMsg}
-          </div>
-        )}
-
-        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          <button
+            type="button"
+            className="room-service-action"
             onClick={fetchRoomData}
-            title="Refresh Rooms & Activity"
-            style={{
-              background: T.isLight ? "#FFFFFF" : T.pillBg,
-              border: T.isLight ? "1.5px solid #000000" : `1px solid ${T.pillBorder}`,
-              color: T.isLight ? "#000000" : T.textMuted1,
-              cursor: "pointer",
-              borderRadius: "48px",
-              padding: "7px 14px",
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-              fontSize: "12px",
-              fontWeight: "700",
-              transition: "all 0.2s ease"
-            }}
-            onMouseEnter={e => e.currentTarget.style.transform = "translateY(-1px)"}
-            onMouseLeave={e => e.currentTarget.style.transform = "translateY(0)"}
+            title="Refresh rooms and activity"
           >
-            <RefreshCw size={13} className={loading ? "spin" : ""} />
+            <RefreshCw size={14} className={loading ? "spin" : ""} />
             <span>Refresh</span>
           </button>
-          <VoiceAssistant onGlobalVoiceAction={onGlobalVoiceAction} theme={theme} showLabel={false} />
-          <HeaderProfileMenu
-            userAccount={currentUser}
-            onOpenProfile={onOpenProfile}
-            onOpenHistory={onOpenProfile}
-            onLogout={onLogout}
-            theme={theme}
-          />
+        }
+        tools={<VoiceAssistant onGlobalVoiceAction={onGlobalVoiceAction} theme={theme} showLabel={false} />}
+      />
+
+      {toastMsg && (
+        <div className="toast on" role="status" aria-live="polite">
+          {toastMsg}
         </div>
-      </header>
+      )}
 
       {/* Main Container */}
       <main
@@ -292,7 +239,7 @@ export default function RoomsPage({
         {/* Top Metric Bar */}
         <div className="rooms-metrics-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: "14px" }}>
           {[
-            { label: "Current Lounge", value: roomId || "None", icon: <Radio size={16} color="#ff5500" />, sub: roomId ? `${roomUsers.length} online` : "Not joined" },
+            { label: "Current Lounge", value: roomId || "None", icon: <Radio size={16} color="var(--fg)" />, sub: roomId ? `${roomUsers.length} online` : "Not joined" },
             { label: "Active Lounges", value: allRooms.filter(r => r.status === 'active').length, icon: <Users size={16} color="#22c55e" />, sub: "Real-time active" },
             { label: "Hosted by Me", value: allRooms.filter(r => r.isHost).length, icon: <Crown size={16} color="#eab308" />, sub: "Host permissions" },
             { label: "Inactivity Rule", value: "2 Hours", icon: <Clock size={16} color="#a855f7" />, sub: "Auto-purge when empty" }
@@ -336,8 +283,8 @@ export default function RoomsPage({
         <div
           className="rooms-policy-banner"
           style={{
-            background: T.isLight ? "rgba(255,85,0,0.06)" : "rgba(255,85,0,0.08)",
-            border: "1px solid rgba(255,85,0,0.25)",
+            background: T.isLight ? "var(--tint)" : "var(--tint)",
+            border: "1px solid var(--tint)",
             borderRadius: "12px",
             padding: "12px 20px",
             display: "flex",
@@ -348,7 +295,7 @@ export default function RoomsPage({
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <Sparkles size={16} color="#ff5500" />
+            <Sparkles size={16} color="var(--fg)" />
             <span>
               <strong>Chat & Room Lifetime Policy:</strong> Room chatting and co-watch state stay permanently preserved. If an empty room remains inactive for <strong>2 continuous hours</strong> with 0 online members, the room and its messages are automatically purged for privacy.
             </span>
@@ -357,7 +304,7 @@ export default function RoomsPage({
             <button
               onClick={onOpenCreateRoom}
               style={{
-                background: "#ff5500",
+                background: "var(--fg)",
                 border: "none",
                 color: "#fff",
                 padding: "6px 14px",
@@ -375,6 +322,72 @@ export default function RoomsPage({
             </button>
           )}
         </div>
+
+        {roomId && (
+          <section
+            aria-labelledby="room-invite-title"
+            className="room-invite-card"
+            style={{
+              display: "grid",
+              gridTemplateColumns: "minmax(0, 1fr) minmax(132px, 220px)",
+              gap: "clamp(18px, 4vw, 36px)",
+              alignItems: "center",
+              padding: "clamp(20px, 4vw, 32px)",
+              border: `1px solid ${T.border1}`,
+              borderRadius: "20px",
+              background: T.profileCardBg,
+              color: T.textPrimary
+            }}
+          >
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "9px", marginBottom: "8px" }}>
+                <QrCode size={18} aria-hidden="true" />
+                <h2 id="room-invite-title" style={{ margin: 0, fontFamily: "var(--mont)", fontSize: "20px", fontWeight: 600 }}>
+                  Invite people to your room
+                </h2>
+              </div>
+              <p style={{ maxWidth: "58ch", color: T.textMuted1, margin: "0 0 18px", fontSize: "14px", lineHeight: 1.6 }}>
+                Share this private invite. Passcode and host approval rules still apply when someone joins.
+              </p>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "14px" }}>
+                <button type="button" className="btn solid sm" onClick={() => copyInviteLink(roomId)}>
+                  <Copy size={15} aria-hidden="true" /> Copy invite link
+                </button>
+                <button type="button" className="btn outline sm" onClick={shareInvite}>
+                  <Share2 size={15} aria-hidden="true" /> Share
+                </button>
+              </div>
+              <label htmlFor="room-invite-url" style={{ display: "block", color: T.textMuted2, fontSize: "12px", marginBottom: "6px" }}>
+                Invite link
+              </label>
+              <input
+                id="room-invite-url"
+                readOnly
+                value={inviteLink}
+                onFocus={(event) => event.currentTarget.select()}
+                style={{
+                  width: "100%", maxWidth: "560px", minHeight: "42px", padding: "9px 12px",
+                  border: `1px solid ${T.border1}`, borderRadius: "9px", background: T.inputBg,
+                  color: T.textPrimary, fontSize: "13px"
+                }}
+              />
+              <div style={{ color: T.textMuted1, fontSize: "12px", marginTop: "10px" }}>
+                Room code <strong style={{ color: T.textPrimary, fontFamily: "monospace" }}>{roomId}</strong>
+              </div>
+            </div>
+            <div style={{
+              width: "min(220px, 34vw)", minWidth: "132px", aspectRatio: "1", padding: "10px",
+              display: "grid", placeItems: "center", background: "#ffffff", borderRadius: "14px",
+              border: `1px solid ${T.border1}`
+            }}>
+              {inviteQr ? (
+                <img src={inviteQr} alt={`QR code to join room ${roomId}`} style={{ display: "block", width: "100%", height: "100%", imageRendering: "pixelated" }} />
+              ) : (
+                <span role="status" style={{ color: "#333333", fontSize: "12px", textAlign: "center" }}>Preparing room QR code</span>
+              )}
+            </div>
+          </section>
+        )}
 
         {/* Tab Navigation */}
         <div style={{ display: "flex", gap: "8px", borderBottom: `1px solid ${T.borderDivider}`, paddingBottom: "12px", overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
@@ -432,7 +445,7 @@ export default function RoomsPage({
                     </span>
                   </h3>
                   <div style={{ fontSize: "12px", color: T.textMuted1, marginTop: "4px" }}>
-                    Room: <strong style={{ color: "#ff5500", fontFamily: "monospace" }}>{roomId || "Not inside a room"}</strong>
+                    Room: <strong style={{ color: "var(--fg)", fontFamily: "monospace" }}>{roomId || "Not inside a room"}</strong>
                   </div>
                 </div>
 
@@ -461,9 +474,9 @@ export default function RoomsPage({
                       onClick={() => copyInviteLink(roomId)}
                       title="Copy Invite Link"
                       style={{
-                        background: "rgba(255,85,0,0.12)",
-                        border: "1px solid rgba(255,85,0,0.3)",
-                        color: "#ff5500",
+                        background: "var(--tint)",
+                        border: "1px solid var(--tint)",
+                        color: "var(--fg)",
                         padding: "6px 12px",
                         borderRadius: "8px",
                         cursor: "pointer",
@@ -505,7 +518,7 @@ export default function RoomsPage({
                             <img
                               src={user.avatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80"}
                               alt=""
-                              style={{ width: "42px", height: "42px", borderRadius: "50%", objectFit: "cover", border: `2px solid ${isUserHost ? "#ff5500" : T.border1}` }}
+                              style={{ width: "42px", height: "42px", borderRadius: "50%", objectFit: "cover", border: `2px solid ${isUserHost ? "var(--fg)" : T.border1}` }}
                             />
                             {/* Pulsing Online Badge */}
                             <span
@@ -534,7 +547,7 @@ export default function RoomsPage({
                                 </span>
                               )}
                               {isUserHost && (
-                                <span style={{ display: "flex", alignItems: "center", gap: "3px", fontSize: "10px", fontWeight: "700", background: "rgba(255,85,0,0.15)", color: "#ff5500", padding: "2px 7px", borderRadius: "6px", border: "1px solid rgba(255,85,0,0.3)" }}>
+                                <span style={{ display: "flex", alignItems: "center", gap: "3px", fontSize: "10px", fontWeight: "700", background: "var(--tint)", color: "var(--fg)", padding: "2px 7px", borderRadius: "6px", border: "1px solid var(--tint)" }}>
                                   <Crown size={10} /> HOST
                                 </span>
                               )}
@@ -605,7 +618,7 @@ export default function RoomsPage({
             >
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: `1px solid ${T.borderDivider}`, paddingBottom: "14px" }}>
                 <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "700", color: T.textPrimary, display: "flex", alignItems: "center", gap: "8px" }}>
-                  <Clock size={16} color="#ff5500" />
+                  <Clock size={16} color="var(--fg)" />
                   <span>Member Activity Timeline</span>
                 </h3>
                 <span style={{ fontSize: "11px", color: T.textMuted2 }}>Real-time audit log</span>
@@ -752,11 +765,11 @@ export default function RoomsPage({
                       padding: "18px",
                       borderRadius: "14px",
                       background: T.profileSubcardBg,
-                      border: `1px solid ${r.roomId === roomId ? "#ff5500" : T.border1}`,
+                      border: `1px solid ${r.roomId === roomId ? "var(--fg)" : T.border1}`,
                       display: "flex",
                       flexDirection: "column",
                       gap: "14px",
-                      boxShadow: r.roomId === roomId ? "0 0 16px rgba(255,85,0,0.15)" : "none"
+                      boxShadow: r.roomId === roomId ? "0 0 16px var(--tint)" : "none"
                     }}
                   >
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -819,7 +832,7 @@ export default function RoomsPage({
                         onClick={() => onRejoinRoom?.(r.roomId)}
                         style={{
                           flex: 1,
-                          background: "#ff5500",
+                          background: "var(--fg)",
                           border: "none",
                           color: "#fff",
                           padding: "8px 14px",
@@ -901,7 +914,7 @@ export default function RoomsPage({
                           justifyContent: "center"
                         }}
                       >
-                        <Video size={16} color={h.isHost ? "#ff5500" : T.textMuted2} />
+                        <Video size={16} color={h.isHost ? "var(--fg)" : T.textMuted2} />
                       </div>
                       <div>
                         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -912,8 +925,8 @@ export default function RoomsPage({
                             style={{
                               fontSize: "10px",
                               fontWeight: "700",
-                              background: h.isHost ? "rgba(255,85,0,0.15)" : T.pillBg,
-                              color: h.isHost ? "#ff5500" : T.textMuted2,
+                              background: h.isHost ? "var(--tint)" : T.pillBg,
+                              color: h.isHost ? "var(--fg)" : T.textMuted2,
                               padding: "2px 8px",
                               borderRadius: "6px"
                             }}
@@ -944,7 +957,7 @@ export default function RoomsPage({
                       <button
                         onClick={() => onRejoinRoom?.(h.roomId)}
                         style={{
-                          background: "#ff5500",
+                          background: "var(--fg)",
                           border: "none",
                           color: "#fff",
                           padding: "6px 14px",
@@ -1028,7 +1041,7 @@ export default function RoomsPage({
             </div>
 
             <p style={{ margin: 0, fontSize: "13px", color: T.textMuted1, lineHeight: 1.5 }}>
-              Are you sure you want to kick <strong style={{ color: T.textPrimary }}>{kickTarget.name}</strong> out of room <strong style={{ color: "#ff5500" }}>{roomId}</strong>? They will be immediately removed and blocked from re-entering without approval.
+              Are you sure you want to kick <strong style={{ color: T.textPrimary }}>{kickTarget.name}</strong> out of room <strong style={{ color: "var(--fg)" }}>{roomId}</strong>? They will be immediately removed and blocked from re-entering without approval.
             </p>
 
             <div style={{ display: "flex", gap: "10px", marginTop: "6px" }}>
@@ -1074,6 +1087,7 @@ export default function RoomsPage({
           </div>
         </div>
       )}
+      <Footer onNavigate={onNavigate} />
     </div>
   );
 }

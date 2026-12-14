@@ -1,165 +1,160 @@
 /**
- * CYPR ViAM — Centralized Theme Token Utility
- * Palette: Authentic Plenty of Fish (POF.com)
- * Warm Blush Cream (#FFEFEA), Signature Coral Peach (#FFA18A), Contrast Black (#000000)
+ * CYPR ViAM — ChaiUI Theme Token System
+ * Matches the ChaiUI standard:
+ * - Dark: Near-black #0a0a0c, warm cream highlight #ffedd5
+ * - Light: Warm alabaster #fffdf9, warm amber highlight #854d0e
+ * - Clean hairline borders, zero box-shadows, translucent cards
  */
 
-export function getT(theme = 'light') {
+export function getT(theme = 'dark') {
   const L = theme === 'light';
 
   return {
-    // ── Is Light ──
     isLight: L,
     theme: L ? 'light' : 'dark',
 
-    // ── PAGE BACKGROUNDS ──
-    pageBg: L ? '#FFEFEA' : '#0E0B0A',
-    pageColor: L ? '#000000' : '#FFFFFF',
-    pageRadials: L
-      ? `radial-gradient(circle at 18% 28%, rgba(255, 240, 235, 0.85) 0%, transparent 45%),
-         radial-gradient(circle at 82% 22%, rgba(255, 161, 138, 0.35) 0%, transparent 45%),
-         radial-gradient(circle at 50% 85%, rgba(255, 245, 240, 0.65) 0%, transparent 50%)`
-      : `radial-gradient(1100px 550px at 50% -40px, rgba(255, 161, 138, 0.18) 0%, rgba(255, 85, 0, 0.06) 45%, transparent 80%),
-         radial-gradient(circle at 85% 25%, rgba(255, 161, 138, 0.12) 0%, transparent 45%),
-         radial-gradient(circle at 15% 75%, rgba(255, 127, 102, 0.1) 0%, transparent 50%)`,
+    // Core Brand
+    colorBrand: '#1D1D1F',
+    colorHighlight: L ? '#1D1D1F' : '#ffedd5',
 
-    // ── BRAND & POF SIGNATURE ACCENTS ──
-    accentPrimary: '#FFA18A',
-    accentPeach: '#FFA18A',
-    accentBlush: '#FFEFEA',
-    accentCoral: '#FF7F66',
-    accentSecondary: L ? '#000000' : '#FFA18A',
-    accentViolet: '#FFA18A',
-    accentCyan: '#FFA18A',
-    accentRose: '#FFA18A',
-    accentRoseGlow: 'rgba(255, 161, 138, 0.45)',
-    accentWine: L ? '#000000' : '#140E0D',
-    accentBlushBorder: L ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 161, 138, 0.3)',
+    // Page Backgrounds & Canvas (allowing .bg pastel mesh to shine through)
+    pageBg: 'transparent',
+    pageColor: L ? '#1D1D1F' : '#F5F5F7',
+    pageRadials: 'none',
 
-    // ── SURFACES ──
-    // ── SURFACES ──
-    surface1: L ? 'rgba(255, 255, 255, 0.95)' : 'rgba(24, 16, 14, 0.95)',          // Header / Top Bar
-    surface2: L ? '#FFFFFF' : 'rgba(30, 20, 18, 0.92)',          // Primary Cards
-    surface3: L ? '#FFEFEA' : 'rgba(40, 26, 23, 0.85)',          // Secondary Tiles / Bento
-    surface4: L ? 'rgba(255, 239, 234, 0.75)' : 'rgba(20, 14, 12, 0.65)',
-    surfaceHero: L
-      ? 'linear-gradient(135deg, #FFFFFF 0%, #FFEFEA 100%)'
-      : 'linear-gradient(135deg, rgba(32, 20, 18, 0.95) 0%, rgba(14, 10, 9, 0.98) 100%)',
-    surfaceModal: L ? '#FFFFFF' : '#160F0E',
-    surfaceSidebar: L ? '#FFFFFF' : '#120D0C',
-    surfaceInput: L ? '#FFFFFF' : 'rgba(36, 24, 21, 0.85)',
-    surfaceRightCard: L ? '#FFFFFF' : 'rgba(26, 17, 15, 0.92)',
+    // Accents
+    accentPrimary: L ? '#1D1D1F' : '#F5F5F7',
+    accentSecondary: L ? '#515154' : '#A1A1A6',
+    accentHighlight: L ? '#1D1D1F' : '#F2DFBA',
+    accentGreen: L ? '#1D1D1F' : '#9EEFE5',
+    accentRed: L ? '#1D1D1F' : '#E8C7CA',
+    accentYellow: L ? '#515154' : '#F2DFBA',
 
-    // ── BORDERS ──
-    border: L ? '1.5px solid #000000' : '1px solid rgba(255, 161, 138, 0.25)',
-    border1: L ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 161, 138, 0.18)',
-    border2: L ? '#000000' : 'rgba(255, 161, 138, 0.35)',
-    border3: L ? '#000000' : '#FFA18A',
-    border4: L ? '#FFA18A' : '#FFA18A',
-    borderInput: L ? '#000000' : 'rgba(255, 161, 138, 0.3)',
-    borderDivider: L ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 161, 138, 0.15)',
-    glassBorder: L ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 161, 138, 0.25)',
-    glassBorderHover: L ? '#000000' : '#FFA18A',
+    // Surfaces (macOS/visionOS milky frosted glassmorphism)
+    surface1: L ? 'rgba(255, 255, 255, 0.75)' : 'rgba(28, 28, 34, 0.68)',
+    surface2: L ? 'rgba(255, 255, 255, 0.48)' : 'rgba(28, 28, 34, 0.54)',
+    surface3: L ? 'rgba(255, 255, 255, 0.48)' : 'rgba(255, 255, 255, 0.06)',
+    surface4: L ? 'rgba(255, 255, 255, 0.75)' : 'rgba(255, 255, 255, 0.10)',
+    surfaceHero: L ? 'rgba(255, 255, 255, 0.48)' : 'rgba(28, 28, 34, 0.56)',
+    surfaceModal: L ? 'rgba(255, 255, 255, 0.75)' : 'rgba(24, 24, 30, 0.88)',
+    surfaceSidebar: L ? 'rgba(255, 255, 255, 0.48)' : 'rgba(24, 24, 30, 0.62)',
+    surfaceInput: L ? 'rgba(255, 255, 255, 0.48)' : 'rgba(255, 255, 255, 0.07)',
+    surfaceRightCard: L ? 'rgba(255, 255, 255, 0.48)' : 'rgba(28, 28, 34, 0.54)',
 
-    // ── TEXT ──
-    textPrimary: L ? '#000000' : '#FFFFFF',
-    textSecondary: L ? '#1F1F1F' : '#F5D0C5',
-    textMuted1: L ? '#333333' : '#C7A89F',   // Body / description
-    textMuted2: L ? '#555555' : '#A88981',   // Labels
-    textMuted3: L ? '#777777' : '#8A6D66',   // Faint / subtitles
-    textMuted4: L ? '#555555' : '#A88981',
+    // Specular Hairline Borders
+    border: L ? '1px solid rgba(255, 255, 255, 0.80)' : '1px solid rgba(255, 255, 255, 0.14)',
+    border1: L ? 'rgba(255, 255, 255, 0.80)' : 'rgba(255, 255, 255, 0.14)',
+    border2: L ? 'rgba(255, 255, 255, 0.80)' : 'rgba(255, 255, 255, 0.24)',
+    border3: L ? 'rgba(255, 255, 255, 0.80)' : 'rgba(255, 255, 255, 0.32)',
+    border4: L ? 'rgba(255, 255, 255, 0.80)' : 'rgba(255, 255, 255, 0.20)',
+    borderInput: L ? 'rgba(255, 255, 255, 0.80)' : 'rgba(255, 255, 255, 0.18)',
+    borderDivider: L ? 'rgba(255, 255, 255, 0.80)' : 'rgba(255, 255, 255, 0.10)',
+    glassBorder: L ? 'rgba(255, 255, 255, 0.80)' : 'rgba(255, 255, 255, 0.14)',
+    glassBorderHover: L ? 'rgba(255, 255, 255, 0.80)' : 'rgba(255, 255, 255, 0.26)',
 
-    // ── HEADER ──
-    headerBg: L ? 'rgba(255, 255, 255, 0.92)' : 'rgba(18, 12, 11, 0.95)',
-    headerBorder: L ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 161, 138, 0.22)',
+    // Typography & Contrast
+    textPrimary: L ? '#1D1D1F' : '#F5F5F7',
+    textSecondary: L ? '#515154' : '#D1D1D6',
+    textMuted1: L ? '#515154' : '#A1A1A6',
+    textMuted2: L ? '#515154' : '#8E8E93',
+    textMuted3: L ? '#515154' : '#636366',
+    textMuted4: L ? '#515154' : '#8E8E93',
 
-    // ── PILL / NAV BUTTONS ──
-    pillBg: L ? '#FFFFFF' : 'rgba(255, 161, 138, 0.12)',
-    pillBorder: L ? '1.5px solid #000000' : '1px solid rgba(255, 161, 138, 0.25)',
-    pillText: L ? '#000000' : '#FFA18A',
+    // Header
+    headerBg: L ? 'rgba(255, 255, 255, 0.75)' : 'rgba(24, 24, 30, 0.76)',
+    headerBorder: L ? 'rgba(255, 255, 255, 0.80)' : 'rgba(255, 255, 255, 0.14)',
 
-    // ── INPUTS ──
-    inputBg: L ? '#FFFFFF' : 'rgba(34, 23, 20, 0.85)',
-    inputBorder: L ? '1.5px solid #000000' : '1.5px solid rgba(255, 161, 138, 0.3)',
-    inputText: L ? '#000000' : '#FFFFFF',
-    inputPlaceholder: L ? '#777777' : '#8A6D66',
+    // Navigation Pills
+    pillBg: L ? 'rgba(255, 255, 255, 0.75)' : 'rgba(255, 255, 255, 0.09)',
+    pillBorder: L ? '1px solid rgba(120, 53, 15, 0.15)' : '1px solid rgba(255, 255, 255, 0.16)',
+    pillText: L ? '#1c1917' : '#F5F5F7',
 
-    // ── MESSAGE BUBBLES ──
-    bubbleOwnBg: '#000000',
-    bubbleOwnBorder: '#000000',
-    bubbleOwnText: '#FFFFFF',
-    bubbleOtherBg: L ? '#FFFFFF' : 'rgba(38, 26, 23, 0.9)',
-    bubbleOtherBorder: L ? '1.5px solid #000000' : '1px solid rgba(255, 161, 138, 0.25)',
-    bubbleOtherText: L ? '#000000' : '#FFFFFF',
+    // Inputs
+    inputBg: L ? 'rgba(255, 255, 255, 0.85)' : 'rgba(255, 255, 255, 0.08)',
+    inputBorder: L ? '1px solid rgba(120, 53, 15, 0.20)' : '1px solid rgba(255, 255, 255, 0.16)',
+    inputText: L ? '#1c1917' : '#F5F5F7',
+    inputPlaceholder: L ? '#a8a29e' : '#8E8E93',
 
-    // ── AVATAR ──
-    avatarRing: '#FFA18A',
+    // Message Bubbles
+    bubbleOwnBg: L ? '#1c1917' : '#F5F5F7',
+    bubbleOwnBorder: L ? '1px solid #1c1917' : '1px solid rgba(255, 255, 255, 0.25)',
+    bubbleOwnText: L ? '#fafaf9' : '#1D1D1F',
+    bubbleOtherBg: L ? 'rgba(255, 255, 255, 0.85)' : 'rgba(38, 38, 46, 0.72)',
+    bubbleOtherBorder: L ? '1px solid rgba(120, 53, 15, 0.15)' : '1px solid rgba(255, 255, 255, 0.14)',
+    bubbleOtherText: L ? '#1c1917' : '#F5F5F7',
 
-    // ── CHAT PAGE SPECIFICS ──
-    chatBg: L ? '#FFEFEA' : '#0E0B0A',
-    chatSidebarBg: L ? '#FFFFFF' : 'rgba(18, 12, 11, 0.98)',
-    chatHeaderBg: L ? 'rgba(255, 255, 255, 0.92)' : 'rgba(24, 16, 14, 0.95)',
-    chatSearchBg: L ? '#FFEFEA' : 'rgba(34, 23, 20, 0.75)',
-    chatSearchInputBg: L ? '#FFFFFF' : 'rgba(40, 27, 24, 0.85)',
-    chatFooterBg: L ? '#FFFFFF' : 'rgba(20, 14, 12, 0.95)',
-    chatActiveItemBg: L ? '#FFEFEA' : 'rgba(255, 161, 138, 0.18)',
-    chatHoverItemBg: L ? 'rgba(255, 161, 138, 0.12)' : 'rgba(255, 161, 138, 0.08)',
-    chatCardBorder: L ? '1.5px solid #000000' : '1px solid rgba(255, 161, 138, 0.2)',
-    chatSubtext: L ? '#555555' : '#A88981',
-    chatInputOuterBg: L ? '#FFFFFF' : 'rgba(18, 12, 11, 0.95)',
-    chatInputBarBg: L ? '#FFFFFF' : 'rgba(28, 18, 16, 0.95)',
-    chatInputBoxBg: L ? '#FFEFEA' : 'rgba(38, 25, 22, 0.85)',
-    chatInputBoxBorder: L ? '1.5px solid #000000' : '1px solid rgba(255, 161, 138, 0.35)',
-    chatReplyBg: L ? '#FFEFEA' : 'rgba(36, 24, 21, 0.85)',
-    chatEmojiBg: L ? '#FFEFEA' : 'rgba(36, 24, 21, 0.85)',
+    // Avatar
+    avatarRing: L ? 'rgba(120, 53, 15, 0.30)' : 'rgba(255, 255, 255, 0.24)',
 
-    // ── AI PAGE SPECIFICS ──
-    aiBg: L ? '#FFEFEA' : '#0E0B0A',
-    aiSidebarBg: L ? '#FFFFFF' : 'rgba(18, 12, 11, 0.95)',
-    aiSidebarBorder: L ? '1.5px solid rgba(0, 0, 0, 0.1)' : '1px solid rgba(255, 161, 138, 0.2)',
-    aiSidebarSessionBg: L ? '#FFEFEA' : 'rgba(36, 24, 21, 0.65)',
-    aiSidebarSessionActive: L ? '#FFA18A' : 'rgba(255, 161, 138, 0.25)',
-    aiSidebarSessionBorder: L ? '1.5px solid #000000' : 'rgba(255, 161, 138, 0.5)',
-    aiCardBg: L ? '#FFFFFF' : 'rgba(28, 18, 16, 0.75)',
-    aiCardBorder: L ? '1.5px solid #000000' : '1px solid rgba(255, 161, 138, 0.25)',
-    aiUserBubbleBg: '#000000',
-    aiBubbleBg: L ? '#FFFFFF' : 'rgba(34, 23, 20, 0.8)',
-    aiBubbleBorder: L ? '1.5px solid #000000' : '1px solid rgba(255, 161, 138, 0.22)',
-    aiOmnibarBg: L ? '#FFFFFF' : 'rgba(26, 17, 15, 0.9)',
-    aiOmnibarBorder: L ? '2px solid #000000' : '1px solid rgba(255, 161, 138, 0.35)',
+    // Chat Page Specifics
+    chatBg: 'transparent',
+    chatSidebarBg: L ? 'rgba(255, 255, 255, 0.72)' : 'rgba(24, 24, 30, 0.62)',
+    chatHeaderBg: L ? 'rgba(255, 255, 255, 0.75)' : 'rgba(28, 28, 34, 0.68)',
+    chatSearchBg: L ? 'rgba(120, 53, 15, 0.04)' : 'rgba(255, 255, 255, 0.06)',
+    chatSearchInputBg: L ? 'rgba(255, 255, 255, 0.85)' : 'rgba(255, 255, 255, 0.08)',
+    chatFooterBg: L ? 'rgba(255, 255, 255, 0.75)' : 'rgba(28, 28, 34, 0.68)',
+    chatActiveItemBg: L ? 'rgba(180, 83, 9, 0.16)' : 'rgba(255, 255, 255, 0.16)',
+    chatHoverItemBg: L ? 'rgba(120, 53, 15, 0.06)' : 'rgba(255, 255, 255, 0.08)',
+    chatCardBorder: L ? '1px solid rgba(120, 53, 15, 0.15)' : '1px solid rgba(255, 255, 255, 0.14)',
+    chatSubtext: L ? '#78716c' : '#A1A1A6',
+    chatInputOuterBg: L ? 'rgba(255, 255, 255, 0.75)' : 'rgba(28, 28, 34, 0.72)',
+    chatInputBarBg: L ? 'rgba(255, 255, 255, 0.85)' : 'rgba(38, 38, 46, 0.72)',
+    chatInputBoxBg: L ? 'rgba(255, 255, 255, 0.85)' : 'rgba(255, 255, 255, 0.08)',
+    chatInputBoxBorder: L ? '1px solid rgba(120, 53, 15, 0.20)' : '1px solid rgba(255, 255, 255, 0.16)',
+    chatReplyBg: L ? 'rgba(120, 53, 15, 0.06)' : 'rgba(255, 255, 255, 0.08)',
+    chatEmojiBg: L ? 'rgba(255, 255, 255, 0.85)' : 'rgba(28, 28, 34, 0.94)',
+
+    // AI Page Specifics
+    aiBg: 'transparent',
+    aiSidebarBg: L ? 'rgba(255, 255, 255, 0.72)' : 'rgba(28, 28, 34, 0.64)',
+    aiSidebarBorder: L ? '1px solid rgba(120, 53, 15, 0.15)' : '1px solid rgba(255, 255, 255, 0.14)',
+    aiSidebarSessionBg: L ? 'rgba(120, 53, 15, 0.05)' : 'rgba(255, 255, 255, 0.06)',
+    aiSidebarSessionActive: L ? 'rgba(180, 83, 9, 0.16)' : 'rgba(255, 255, 255, 0.16)',
+    aiSidebarSessionBorder: L ? 'rgba(120, 53, 15, 0.30)' : 'rgba(255, 247, 237, 0.30)',
+    aiCardBg: L ? 'rgba(255, 255, 255, 0.72)' : 'rgba(0, 0, 0, 0.15)',
+    aiCardBorder: L ? '1px solid rgba(120, 53, 15, 0.15)' : '1px solid rgba(255, 247, 237, 0.15)',
+    aiUserBubbleBg: L ? '#1c1917' : '#fafafa',
+    aiBubbleBg: L ? 'rgba(255, 255, 255, 0.72)' : 'rgba(255, 255, 255, 0.05)',
+    aiBubbleBorder: L ? '1px solid rgba(120, 53, 15, 0.15)' : '1px solid rgba(255, 247, 237, 0.15)',
+    aiOmnibarBg: L ? 'rgba(255, 255, 255, 0.85)' : 'rgba(255, 255, 255, 0.05)',
+    aiOmnibarBorder: L ? '1px solid rgba(120, 53, 15, 0.20)' : '1px solid rgba(255, 247, 237, 0.20)',
     aiOmnibarGradient: L
-      ? 'linear-gradient(to top, #FFEFEA 60%, transparent 100%)'
-      : 'linear-gradient(to top, #0E0B0A 60%, transparent 100%)',
+      ? 'linear-gradient(to top, rgba(255, 253, 249, 0.95) 60%, transparent 100%)'
+      : 'linear-gradient(to top, rgba(10, 10, 12, 0.95) 60%, transparent 100%)',
 
-    // ── CINEMA PAGE SPECIFICS ──
-    cinemaBg: L ? '#FFEFEA' : '#0E0B0A',
-    cinemaToolbarBg: L ? '#FFFFFF' : 'rgba(22, 15, 13, 0.92)',
-    cinemaSidebarBg: L ? '#FFFFFF' : 'rgba(22, 15, 13, 0.95)',
-    cinemaHeaderBg: L ? 'rgba(255, 255, 255, 0.92)' : 'rgba(22, 15, 13, 0.95)',
+    // Cinema Page Specifics
+    cinemaBg: 'transparent',
+    cinemaToolbarBg: L ? 'rgba(255, 255, 255, 0.75)' : 'rgba(28, 28, 34, 0.68)',
+    cinemaSidebarBg: L ? 'rgba(255, 255, 255, 0.72)' : 'rgba(28, 28, 34, 0.62)',
+    cinemaHeaderBg: L ? 'rgba(255, 253, 249, 0.85)' : 'rgba(22, 22, 28, 0.78)',
 
-    // ── CONNECT PAGE ──
-    connectBg: L ? '#FFEFEA' : 'linear-gradient(145deg, #0E0B0A 0%, #1A1210 100%)',
-    connectCardBg: L ? '#FFFFFF' : 'rgba(28, 18, 16, 0.75)',
+    // Connect Page
+    connectBg: 'transparent',
+    connectCardBg: L ? 'rgba(255, 255, 255, 0.72)' : 'rgba(28, 28, 34, 0.62)',
 
-    // ── PROFILE PAGE ──
-    profileBg: L ? '#FFEFEA' : '#0E0B0A',
-    profileCardBg: L ? '#FFFFFF' : 'rgba(28, 18, 16, 0.85)',
-    profileHeaderBg: L ? 'rgba(255, 255, 255, 0.92)' : 'rgba(32, 21, 18, 0.95)',
-    profileChipBg: L ? '#FFEFEA' : 'rgba(255, 161, 138, 0.15)',
-    profileChipBorder: L ? '1.5px solid #000000' : 'rgba(255, 161, 138, 0.3)',
+    // Profile Page
+    profileBg: 'transparent',
+    profileCardBg: L ? 'rgba(255, 255, 255, 0.72)' : 'rgba(28, 28, 34, 0.62)',
+    profileHeaderBg: L ? 'rgba(255, 253, 249, 0.85)' : 'rgba(22, 22, 28, 0.78)',
+    profileChipBg: L ? 'rgba(120, 53, 15, 0.08)' : 'rgba(255, 255, 255, 0.10)',
+    profileChipBorder: L ? '1px solid rgba(120, 53, 15, 0.18)' : '1px solid rgba(255, 255, 255, 0.18)',
 
-    // ── DROPDOWNS & TOOLTIPS ──
-    dropdownBg: L ? '#FFFFFF' : '#1A1210',
-    dropdownBorder: L ? '#000000' : 'rgba(255, 161, 138, 0.35)',
-    dropdownHover: L ? '#FFEFEA' : 'rgba(255, 161, 138, 0.15)',
-    chipBg: L ? '#FFEFEA' : 'rgba(255, 161, 138, 0.15)',
-    chipBorder: L ? '1.5px solid #000000' : 'rgba(255, 161, 138, 0.3)',
+    // Dropdowns & Tooltips
+    dropdownBg: L ? '#ffffff' : 'rgba(28, 28, 34, 0.92)',
+    dropdownBorder: L ? '1px solid rgba(120, 53, 15, 0.15)' : '1px solid rgba(255, 255, 255, 0.16)',
+    dropdownHover: L ? 'rgba(120, 53, 15, 0.06)' : 'rgba(255, 255, 255, 0.08)',
+    chipBg: L ? 'rgba(120, 53, 15, 0.08)' : 'rgba(255, 255, 255, 0.10)',
+    chipBorder: L ? '1px solid rgba(120, 53, 15, 0.18)' : '1px solid rgba(255, 255, 255, 0.18)',
 
-    // ── SHADOWS ──
-    shadowSm: L ? '0 2px 8px rgba(220, 110, 90, 0.15)' : '0 2px 8px rgba(0, 0, 0, 0.6)',
-    shadowMd: L ? '0 8px 24px rgba(220, 110, 90, 0.2)' : '0 8px 24px rgba(0, 0, 0, 0.75)',
-    shadowLg: L ? '0 16px 45px rgba(220, 110, 90, 0.25)' : '0 16px 45px rgba(0, 0, 0, 0.85)',
-    shadowButton: L ? '0 4px 14px rgba(0, 0, 0, 0.25)' : '0 4px 14px rgba(0, 0, 0, 0.8)'
+    // No shadows - ChaiUI rule
+    shadowSm: 'none',
+    shadowMd: 'none',
+    shadowLg: 'none',
+    shadowGlow: 'none',
+    shadowMossGlow: 'none',
+    shadowButton: 'none',
+    cardShadow: () => 'none',
+    glowShadow: () => 'none'
   };
 }
 

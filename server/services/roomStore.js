@@ -24,6 +24,22 @@ async function seedDemoAccount() {
 seedDemoAccount();
 
 class RoomStore {
+  static countOwnedRooms(accountId) {
+    const owned = [...roomsDB.values()].filter(room => room.originalHostUserId === accountId &&
+      (!room.reserved || room.users.size || !room.inviteExpiresAt || room.inviteExpiresAt > Date.now()));
+    return owned.length + DBService.countRoomReservations(accountId, owned.map(room => room.roomId));
+  }
+  static getFriendPresence(accountId) {
+    for (const room of roomsDB.values()) {
+      const member = Array.from(room.users.values()).find(user => user.id === accountId);
+      if (!member) continue;
+      const prefs = DBService.getUserSettings(member.email);
+      if (prefs.online === false) return {};
+      return { online: true, watching: prefs.act !== false && room.mediaState?.isPlaying ? room.mediaState.title : null };
+    }
+    return {};
+  }
+
   static getRoom(roomId) {
     const cleanId = (roomId || 'default').toLowerCase().trim();
     return roomsDB.get(cleanId);
@@ -35,7 +51,7 @@ class RoomStore {
     if (!roomsDB.has(cleanId)) {
       const cap = isPublic ? 100 : Math.min(Math.max(parseInt(maxCapacity) || 2, 2), 100);
       const savedMessages = DBService.getRoomMessages(cleanId) || [];
-      const hostKey = hostUser ? (hostUser.email || hostUser.name || '').toLowerCase().trim() : '';
+      const hostKey = hostUser ? String(hostUser.email || hostUser.id || '').toLowerCase().trim() : '';
       const initialApproved = new Set();
       if (hostKey) initialApproved.add(hostKey);
 
@@ -45,7 +61,8 @@ class RoomStore {
         hostUser: hostUser || null,
         originalHostName: hostUser?.name || null,
         originalHostEmail: hostUser?.email || null,
-        passcode: passcode ? String(passcode).trim() : '',
+        originalHostUserId: hostUser?.id || null,
+        passcodeHash: passcode ? bcrypt.hashSync(String(passcode).trim(), 12) : '',
         maxCapacity: cap,
         isPublic: !!isPublic,
         users: new Map(),
@@ -75,8 +92,8 @@ class RoomStore {
       if (!room.activityLogs) {
         room.activityLogs = [];
       }
-      if (passcode && !room.passcode) {
-        room.passcode = String(passcode).trim();
+      if (passcode && !room.passcodeHash) {
+        room.passcodeHash = bcrypt.hashSync(String(passcode).trim(), 12);
       }
       if (room.cleanupTimer) {
         clearTimeout(room.cleanupTimer);
@@ -86,6 +103,17 @@ class RoomStore {
     }
 
     return roomsDB.get(cleanId);
+  }
+
+  static visibleMessages(room, socket) {
+    if (!room?.users.has(socket.id)) return [];
+    const userId = socket.data.jwtUser?.id;
+    return (room.messages || []).filter(message => {
+      if (message.historyExpiresAt && message.historyExpiresAt <= Date.now()) return false;
+      if (!message.recipientSocketId || message.recipientSocketId === 'group') return true;
+      return message.senderId === socket.id || message.recipientSocketId === socket.id ||
+        (userId && (message.authorAccountId === userId || message.recipientAccountId === userId));
+    });
   }
 
   static addMessage(roomId, msg) {
@@ -140,6 +168,39 @@ class RoomStore {
     return msg.reactions;
   }
 
+  static togglePollVote(roomId, messageId, optionId, voter) {
+    const cleanId = (roomId || 'default').toLowerCase().trim();
+    const room = this.getRoom(cleanId);
+    if (!room || !room.messages) return null;
+
+    const targetId = String(messageId);
+    const msg = room.messages.find(
+      m => String(m.id || m.timestamp) === targetId || String(m.id) === targetId || String(m.timestamp) === targetId
+    );
+    if (!msg || !Array.isArray(msg.pollOptions)) return null;
+
+    const voterId = String(voter?.userId || voter?.name || 'anon');
+    const alreadyVotedThis = msg.pollOptions.some(
+      opt => String(opt.id) === String(optionId) && Array.isArray(opt.votes) && opt.votes.some(v => String(v.userId) === voterId)
+    );
+
+    msg.pollOptions = msg.pollOptions.map(opt => {
+      const filteredVotes = Array.isArray(opt.votes)
+        ? opt.votes.filter(v => String(v.userId) !== voterId)
+        : [];
+      if (String(opt.id) === String(optionId) && !alreadyVotedThis) {
+        filteredVotes.push({
+          userId: voterId,
+          name: voter?.name || 'Guest',
+          avatar: voter?.avatar || null
+        });
+      }
+      return { ...opt, votes: filteredVotes };
+    });
+
+    return msg.pollOptions;
+  }
+
   static removeUserFromRoom(roomId, socketId) {
     const cleanId = (roomId || '').toLowerCase().trim();
     const room = roomsDB.get(cleanId);
@@ -159,11 +220,12 @@ class RoomStore {
     }
 
     // Schedule cleanup if room is empty (2 hours inactivity)
-    if (room.users.size === 0) {
+    if (room.users.size === 0 && room.emptyPolicy !== 'never') {
       if (room.cleanupTimer) clearTimeout(room.cleanupTimer);
       room.cleanupTimer = setTimeout(() => {
         if (roomsDB.has(cleanId) && roomsDB.get(cleanId).users.size === 0) {
           roomsDB.delete(cleanId);
+          DBService.deleteRoomReservation(cleanId);
           try {
             DBService.deleteRoomMessages(cleanId);
           } catch (err) {
@@ -171,7 +233,7 @@ class RoomStore {
           }
           console.log(`🧹 [Room Cleaned & Purged] Closed empty room "${cleanId}" and purged chat history after 2 hours of inactivity.`);
         }
-      }, ROOM_CLEANUP_INACTIVITY_MS);
+      }, room.emptyPolicy === 'now' ? 0 : room.emptyPolicy === '1h' ? 3600000 : ROOM_CLEANUP_INACTIVITY_MS);
     }
 
     return user;
@@ -206,7 +268,7 @@ class RoomStore {
       hostUser: room.hostUser,
       originalHostName: room.originalHostName,
       isPublic: room.isPublic,
-      hasPasscode: !!room.passcode,
+      hasPasscode: !!room.passcodeHash,
       maxCapacity: room.maxCapacity,
       onlineUsers: Array.from(room.users.values()),
       waitingCount: room.waitingUsers?.size || 0,
@@ -225,6 +287,8 @@ class RoomStore {
                      (room.originalHostEmail && room.originalHostEmail.toLowerCase() === cleanEmail);
       const isMember = Array.from(room.users.values()).some(u => (u.email && u.email.toLowerCase() === cleanEmail));
       const isApproved = room.approvedMembers && (room.approvedMembers.has(cleanEmail));
+
+      if (!isHost && !isMember && !isApproved) continue;
       
       activeRooms.push({
         roomId: room.roomId,
@@ -233,7 +297,7 @@ class RoomStore {
         isApproved: !!isApproved,
         onlineCount: room.users.size,
         maxCapacity: room.maxCapacity,
-        hasPasscode: !!room.passcode,
+        hasPasscode: !!room.passcodeHash,
         isPublic: room.isPublic,
         hostName: room.hostUser?.name || room.originalHostName || 'Host',
         messageCount: room.messages?.length || 0,
@@ -246,8 +310,8 @@ class RoomStore {
 
   static verifyPasscode(roomId, providedPasscode) {
     const room = this.getRoom(roomId);
-    if (!room || !room.passcode) return true; // No passcode set on room
-    return String(providedPasscode || '').trim() === room.passcode;
+    if (!room || !room.passcodeHash) return true;
+    return bcrypt.compareSync(String(providedPasscode || '').trim(), room.passcodeHash);
   }
 }
 

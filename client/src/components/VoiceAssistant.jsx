@@ -150,15 +150,16 @@ export default function VoiceAssistant({ onCommand, onSearchMovie, onGlobalVoice
     <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
       <button
         onClick={toggleListen}
+        aria-label={isListening ? 'Stop voice commands' : 'Start voice commands'}
         className="voice-assistant-btn"
         style={{
           height: '34px',
           padding: showLabel ? '0 12px' : '0',
           width: showLabel ? 'auto' : '34px',
           borderRadius: '20px',
-          background: isListening ? 'rgba(239, 68, 68, 0.18)' : T.pillBg,
-          border: isListening ? '1.5px solid #ef4444' : `1px solid ${T.pillBorder}`,
-          color: isListening ? '#ef4444' : (T.isLight ? '#7e22ce' : '#c084fc'),
+          background: isListening ? 'transparent' : 'var(--card)',
+          border: isListening ? '1px solid #ef4444' : '1px solid var(--line)',
+          color: isListening ? '#ef4444' : 'var(--fg)',
           display: 'inline-flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -167,13 +168,11 @@ export default function VoiceAssistant({ onCommand, onSearchMovie, onGlobalVoice
           transition: 'all 0.2s ease',
           fontSize: '12px',
           fontWeight: '700',
-          boxShadow: isListening
-            ? '0 0 16px rgba(239, 68, 68, 0.5)'
-            : (T.isLight ? '0 2px 6px rgba(0,0,0,0.05)' : 'none')
+          boxShadow: 'none'
         }}
         title="ViAM AI Voice Assistant (Speak: 'Play <movie>', 'Open Cinema', 'Open AI')"
       >
-        <Mic size={14} color={isListening ? '#ef4444' : (T.isLight ? '#7e22ce' : '#c084fc')} />
+        <Mic size={14} color={isListening ? '#ef4444' : 'var(--fg)'} />
         {showLabel && <span className="mobile-text-hidden">{isListening ? 'Listening...' : 'Voice AI'}</span>}
       </button>
 

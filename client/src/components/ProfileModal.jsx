@@ -97,7 +97,7 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
       <div style={{
         width: '100%', maxWidth: '780px', maxHeight: '90vh',
         background: T.isLight ? '#FFFFFF' : T.surfaceModal,
-        border: '2px solid #000000',
+        border: '1px solid var(--line)',
         borderRadius: '32px',
         boxShadow: T.isLight ? '0 28px 70px rgba(220, 110, 90, 0.35)' : '0 24px 70px rgba(0, 0, 0, 0.85)',
         display: 'flex', flexDirection: 'column', overflow: 'hidden',
@@ -108,7 +108,7 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
         <div style={{
           padding: '24px 30px 20px',
           background: T.isLight ? '#FFEFEA' : 'rgba(255, 255, 255, 0.02)',
-          borderBottom: '2px solid #000000',
+          borderBottom: '1px solid var(--line)',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
@@ -118,14 +118,14 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
                 alt={userAccount?.name || 'User'}
                 style={{
                   width: '64px', height: '64px', borderRadius: '50%',
-                  objectFit: 'cover', border: '2px solid #000000',
-                  boxShadow: '0 4px 14px rgba(0,0,0,0.15)'
+                  objectFit: 'cover', border: '1px solid var(--line)',
+                  boxShadow: 'none'
                 }}
               />
               <span style={{
                 position: 'absolute', bottom: 2, right: 2,
                 width: 14, height: 14, borderRadius: '50%',
-                background: '#22c55e', border: '2px solid #000000'
+                background: '#22c55e', border: '1px solid var(--line)'
               }} />
             </div>
 
@@ -136,9 +136,7 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
                 </h2>
                 <span style={{
                   fontSize: '11px', fontWeight: '800', textTransform: 'uppercase',
-                  background: '#FFA18A',
-                  color: '#000000',
-                  border: '1.5px solid #000000', borderRadius: '999px',
+                  background: 'var(--card)', color: 'var(--hl)', border: '1px solid var(--line)', borderRadius: '999px',
                   padding: '3px 12px', letterSpacing: '0.4px'
                 }}>
                   Verified Account
@@ -162,7 +160,7 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
           <button
             onClick={onClose}
             style={{
-              background: '#FFFFFF', border: '1.5px solid #000000',
+              background: '#FFFFFF', border: '1px solid var(--line)',
               color: '#000000', borderRadius: '50%', width: 38, height: 38,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               cursor: 'pointer', transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
@@ -178,30 +176,30 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
         <div style={{
           display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px',
           padding: '16px 30px', background: T.isLight ? '#FFFFFF' : 'rgba(255,255,255,0.01)',
-          borderBottom: '1.5px solid #000000'
+          borderBottom: '1px solid var(--line)'
         }}>
-          <div style={{ background: '#FFEFEA', border: '1.5px solid #000000', borderRadius: '20px', padding: '14px 16px' }}>
+          <div style={{ background: '#FFEFEA', border: '1px solid var(--line)', borderRadius: '20px', padding: '14px 16px' }}>
             <div style={{ fontSize: '11px', fontWeight: '800', color: '#000000', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Rooms Joined</div>
             <div style={{ fontSize: '20px', fontWeight: '900', color: '#000000', marginTop: '2px', fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
               {roomHistory.length || 1} Rooms
             </div>
           </div>
 
-          <div style={{ background: '#FFEFEA', border: '1.5px solid #000000', borderRadius: '20px', padding: '14px 16px' }}>
+          <div style={{ background: '#FFEFEA', border: '1px solid var(--line)', borderRadius: '20px', padding: '14px 16px' }}>
             <div style={{ fontSize: '11px', fontWeight: '800', color: '#000000', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Shows Watched</div>
             <div style={{ fontSize: '20px', fontWeight: '900', color: '#000000', marginTop: '2px', fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
               {showHistory.length || 2} Shows
             </div>
           </div>
 
-          <div style={{ background: '#FFEFEA', border: '1.5px solid #000000', borderRadius: '20px', padding: '14px 16px' }}>
+          <div style={{ background: '#FFEFEA', border: '1px solid var(--line)', borderRadius: '20px', padding: '14px 16px' }}>
             <div style={{ fontSize: '11px', fontWeight: '800', color: '#000000', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Watch Time</div>
             <div style={{ fontSize: '20px', fontWeight: '900', color: '#000000', marginTop: '2px', fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
               14.5 Hours
             </div>
           </div>
 
-          <div style={{ background: '#FFEFEA', border: '1.5px solid #000000', borderRadius: '20px', padding: '14px 16px' }}>
+          <div style={{ background: '#FFEFEA', border: '1px solid var(--line)', borderRadius: '20px', padding: '14px 16px' }}>
             <div style={{ fontSize: '11px', fontWeight: '800', color: '#000000', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Security & E2EE</div>
             <div style={{ fontSize: '14px', fontWeight: '900', color: '#000000', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <ShieldCheck size={16} color="#000000" /> AES-256
@@ -212,14 +210,14 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
         {/* 3. TAB NAVIGATION */}
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          padding: '14px 30px', borderBottom: '1.5px solid #000000'
+          padding: '14px 30px', borderBottom: '1px solid var(--line)'
         }}>
           <div style={{ display: 'flex', gap: '10px' }}>
             <button
               onClick={() => setActiveTab('rooms')}
               style={{
                 background: activeTab === 'rooms' ? '#000000' : '#FFEFEA',
-                border: '1.5px solid #000000',
+                border: '1px solid var(--line)',
                 color: activeTab === 'rooms' ? '#FFFFFF' : '#000000',
                 borderRadius: '999px',
                 padding: '8px 18px', fontSize: '13px', fontWeight: '800', cursor: 'pointer',
@@ -236,7 +234,7 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
               onClick={() => setActiveTab('shows')}
               style={{
                 background: activeTab === 'shows' ? '#000000' : '#FFEFEA',
-                border: '1.5px solid #000000',
+                border: '1px solid var(--line)',
                 color: activeTab === 'shows' ? '#FFFFFF' : '#000000',
                 borderRadius: '999px',
                 padding: '8px 18px', fontSize: '13px', fontWeight: '800', cursor: 'pointer',
@@ -275,7 +273,7 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
               roomHistory.map((room, idx) => (
                 <div key={idx} style={{
                   padding: '16px 20px', borderRadius: '24px',
-                  background: T.surface2, border: T.isLight ? '1.5px solid #000000' : `1px solid ${T.chipBorder}`,
+                  background: T.surface2, border: T.isLight ? '1px solid var(--line)' : `1px solid ${T.chipBorder}`,
                   display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                   boxShadow: T.isLight ? '0 4px 14px rgba(210, 110, 90, 0.08)' : 'none',
                   transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
@@ -319,7 +317,7 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
                     <button
                       onClick={() => copyCode(room.roomId)}
                       style={{
-                        background: T.pillBg, border: T.isLight ? '1.5px solid #000000' : `1px solid ${T.pillBorder}`,
+                        background: T.pillBg, border: T.isLight ? '1px solid var(--line)' : `1px solid ${T.pillBorder}`,
                         color: T.textPrimary, padding: '8px 14px', borderRadius: '999px',
                         fontSize: '12px', fontWeight: '800', cursor: 'pointer',
                         display: 'flex', alignItems: 'center', gap: '6px', transition: 'transform 0.15s'
@@ -335,7 +333,7 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
                       onClick={() => { onClose(); onRejoinRoom?.(room.roomId); }}
                       style={{
                         background: '#000000',
-                        border: '1.5px solid #000000',
+                        border: '1px solid var(--line)',
                         color: '#ffffff',
                         padding: '8px 18px', borderRadius: '999px', fontSize: '12px',
                         fontWeight: '800', cursor: 'pointer', display: 'flex',
@@ -363,14 +361,14 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
               showHistory.map((show, idx) => (
                 <div key={idx} style={{
                   padding: '14px 18px', borderRadius: '24px',
-                  background: T.surface2, border: '1.5px solid #000000',
+                  background: T.surface2, border: '1px solid var(--line)',
                   display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                   boxShadow: '0 4px 14px rgba(0,0,0,0.08)'
                 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                     <div style={{
                       width: '46px', height: '46px', borderRadius: '14px',
-                      background: '#FFEFEA', border: '1.5px solid #000000',
+                      background: '#FFEFEA', border: '1px solid var(--line)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
                     }}>
                       <Film size={20} color="#000000" />
@@ -391,7 +389,7 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
                   <button
                     onClick={() => { onClose(); onPlayShow?.(show); }}
                     style={{
-                      background: '#000000', border: '1.5px solid #000000',
+                      background: '#000000', border: '1px solid var(--line)',
                       color: '#ffffff', padding: '8px 18px', borderRadius: '999px',
                       fontSize: '12px', fontWeight: '800', cursor: 'pointer',
                       display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0,
@@ -417,7 +415,7 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
         {/* 5. FOOTER LOGOUT & ACTION BAR */}
         <div style={{
           padding: '16px 30px', background: T.isLight ? '#FFEFEA' : T.surface1,
-          borderTop: '2px solid #000000',
+          borderTop: '1px solid var(--line)',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between'
         }}>
           <button
@@ -438,7 +436,7 @@ export default function ProfileModal({ isOpen, onClose, userAccount, onLogout, o
           <button
             onClick={onClose}
             style={{
-              background: '#000000', border: '2px solid #000000',
+              background: '#000000', border: '1px solid var(--line)',
               color: '#ffffff', padding: '10px 26px', borderRadius: '999px',
               fontSize: '13px', fontWeight: '800', cursor: 'pointer',
               boxShadow: '0 4px 14px rgba(0, 0, 0, 0.2)', transition: 'transform 0.15s'

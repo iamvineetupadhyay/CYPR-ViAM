@@ -69,20 +69,8 @@ export function getWebRTCConfiguration(customServers = null) {
     iceServers.push(...cachedDynamicIceServers);
   }
 
-  // 2. Check Vite client environment variables
-  const envTurnUrl = typeof import.meta !== 'undefined' && import.meta.env?.VITE_TURN_URL;
-  const envTurnUser = typeof import.meta !== 'undefined' && import.meta.env?.VITE_TURN_USERNAME;
-  const envTurnPass = typeof import.meta !== 'undefined' && import.meta.env?.VITE_TURN_CREDENTIAL;
-
-  if (envTurnUrl && envTurnUser && envTurnPass) {
-    iceServers.push({
-      urls: envTurnUrl.includes(',') ? envTurnUrl.split(',').map(u => u.trim()) : envTurnUrl.trim(),
-      username: envTurnUser.trim(),
-      credential: envTurnPass.trim()
-    });
-  }
-
-  // 3. Fallback to Verified Global Anycast STUN Servers
+  // TURN credentials are issued by the server. Secrets must never ship in a Vite bundle.
+  // Fallback to public STUN servers when no relay service is configured.
   if (iceServers.length === 0) {
     iceServers.push(...STUN_SERVERS);
   }

@@ -11,12 +11,6 @@ function registerWebRTCHandlers(io, socket, state) {
         senderSocketId: socket.id,
         sender
       });
-    } else {
-      socket.to(state.currentRoom).emit('webrtc-offer', {
-        offer,
-        senderSocketId: socket.id,
-        sender
-      });
     }
   });
 
@@ -26,11 +20,6 @@ function registerWebRTCHandlers(io, socket, state) {
     const room = RoomStore.getRoom(state.currentRoom);
     if (room && targetSocketId && room.users.has(socket.id) && room.users.has(targetSocketId)) {
       socket.to(targetSocketId).emit('webrtc-answer', {
-        answer,
-        senderSocketId: socket.id
-      });
-    } else {
-      socket.to(state.currentRoom).emit('webrtc-answer', {
         answer,
         senderSocketId: socket.id
       });
@@ -46,18 +35,13 @@ function registerWebRTCHandlers(io, socket, state) {
         candidate,
         senderSocketId: socket.id
       });
-    } else {
-      socket.to(state.currentRoom).emit('webrtc-ice-candidate', {
-        candidate,
-        senderSocketId: socket.id
-      });
     }
   });
 
   // Peer Ready Signaling (Triggers other peers in room to create an offer)
   socket.on('peer-ready', (data) => {
     const roomId = data?.roomId || state.currentRoom;
-    if (!roomId) return;
+    if (roomId !== state.currentRoom || !RoomStore.getRoom(roomId)?.users.has(socket.id)) return;
     socket.to(roomId).emit('peer-ready', {
       initiatorId: socket.id,
       user: data?.user || { name: state.currentUser?.name || 'Peer', socketId: socket.id }

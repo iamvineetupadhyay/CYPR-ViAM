@@ -18,16 +18,25 @@ function registerMediaHandlers(io, socket, state) {
     const room = RoomStore.getRoom(state.currentRoom);
     if (!room || !room.users.has(socket.id)) return;
 
+    if (room.hostOnlyControl && room.hostSocketId !== socket.id) return;
     if (!mediaControlLimiter(socket.id)) return;
 
     // Clean up old local stream if replaced by another stream or an online movie
     const isLocal = Boolean(newMedia?.isLocalSharedStream || newMedia?.localBlobUrl);
     if (room.mediaState?.streamId && (!isLocal || room.mediaState.streamId !== newMedia?.streamId)) {
-      StreamManager.cleanStream(room.mediaState.streamId);
+      StreamManager.trackRoomPlayback(room.mediaState.streamId, false);
     }
 
+    const stream = isLocal && StreamManager.getStream(newMedia.streamId);
+    if (isLocal && (!stream?.uploadedAt || stream.roomId !== state.currentRoom)) return;
+    if (stream) {
+      StreamManager.onPlaybackStarted(stream.streamId);
+      StreamManager.trackRoomPlayback(stream.streamId, true);
+    }
     room.mediaState = {
       ...newMedia,
+      hostOnlyControl: Boolean(room.hostOnlyControl),
+      hostSocketId: room.hostSocketId,
       localBlobUrl: isLocal ? newMedia.localBlobUrl : null,
       isLocalSharedStream: isLocal,
       streamId: isLocal ? (newMedia.streamId || null) : null,
@@ -41,6 +50,11 @@ function registerMediaHandlers(io, socket, state) {
     // Log watch activity to DB for AI personalization & memory
     if (newMedia && newMedia.title && newMedia.title !== 'No movie selected') {
       DBService.logActivity(state.currentUser?.email, state.currentUser?.name, state.currentRoom, 'watch', newMedia.title);
+      DBService.recordAnalytics('movies_played');
+      DBService.recordSystemEvent({ category: 'playback', action: 'movie_started', actorId: state.currentUser?.id, targetId: state.currentRoom, details: { sourceType: String(newMedia.sourceType || 'unknown').slice(0, 32) } });
+      if (state.currentUser?.email) {
+        DBService.addWatchHistory({ userEmail: state.currentUser.email, roomId: state.currentRoom, movieTitle: newMedia.title, moviePoster: newMedia.poster, sourceType: newMedia.sourceType, url: newMedia.url });
+      }
     }
 
     io.to(state.currentRoom).emit('media-changed', room.mediaState);
@@ -51,11 +65,13 @@ function registerMediaHandlers(io, socket, state) {
     const room = RoomStore.getRoom(state.currentRoom);
     if (!room || !room.users.has(socket.id)) return;
 
+    if (room.hostOnlyControl && room.hostSocketId !== socket.id) return;
     if (!mediaControlLimiter(socket.id)) return;
 
     const timeVal = payload?.currentTime !== undefined ? payload.currentTime : payload;
     const safeTime = sanitizeTime(timeVal);
     room.mediaState.isPlaying = true;
+    if (room.mediaState.streamId) StreamManager.trackRoomPlayback(room.mediaState.streamId, true);
     room.mediaState.currentTime = safeTime;
     room.mediaState.syncMasterId = socket.id;
     room.mediaState.updatedAt = Date.now();
@@ -73,11 +89,13 @@ function registerMediaHandlers(io, socket, state) {
     const room = RoomStore.getRoom(state.currentRoom);
     if (!room || !room.users.has(socket.id)) return;
 
+    if (room.hostOnlyControl && room.hostSocketId !== socket.id) return;
     if (!mediaControlLimiter(socket.id)) return;
 
     const timeVal = payload?.currentTime !== undefined ? payload.currentTime : payload;
     const safeTime = sanitizeTime(timeVal);
     room.mediaState.isPlaying = false;
+    if (room.mediaState.streamId) StreamManager.trackRoomPlayback(room.mediaState.streamId, false);
     room.mediaState.currentTime = safeTime;
     room.mediaState.syncMasterId = socket.id;
     room.mediaState.updatedAt = Date.now();
@@ -95,6 +113,7 @@ function registerMediaHandlers(io, socket, state) {
     const room = RoomStore.getRoom(state.currentRoom);
     if (!room || !room.users.has(socket.id)) return;
 
+    if (room.hostOnlyControl && room.hostSocketId !== socket.id) return;
     if (!mediaControlLimiter(socket.id)) return;
 
     const timeVal = payload?.currentTime !== undefined ? payload.currentTime : payload;
@@ -128,6 +147,16 @@ function registerMediaHandlers(io, socket, state) {
       room.mediaState.syncMasterId = socket.id;
     }
 
+    const now = Date.now();
+    const previous = room.lastWatchSample || now;
+    room.lastWatchSample = now;
+    if (room.mediaState.isPlaying && room.mediaState.url) {
+      const watchSeconds = Math.floor(Math.max(0, Math.min(10, (now - previous) / 1000)));
+      if (watchSeconds) {
+        const accountIds = new Set([...room.users.values()].map(user => user.id).filter(Boolean));
+        for (const accountId of accountIds) DBService.trackPlatform({ accountId, service: 'watch', watchSeconds });
+      }
+    }
     const timeVal = payload?.currentTime !== undefined ? payload.currentTime : payload;
     const safeTime = sanitizeTime(timeVal);
     room.mediaState.currentTime = safeTime;
@@ -144,6 +173,19 @@ function registerMediaHandlers(io, socket, state) {
     });
   });
 
+  socket.on('host-control-toggle', (payload) => {
+    if (!state.currentRoom) return;
+    const room = RoomStore.getRoom(state.currentRoom);
+    if (!room || !room.users.has(socket.id)) return;
+
+    if (room.hostSocketId !== socket.id) return;
+    room.hostOnlyControl = Boolean(payload?.hostOnly);
+    io.to(state.currentRoom).emit('host-control-updated', {
+      hostOnly: room.hostOnlyControl,
+      senderId: socket.id
+    });
+  });
+
   socket.on('media-sync-request', () => {
     if (!state.currentRoom) return;
     const room = RoomStore.getRoom(state.currentRoom);
@@ -156,7 +198,9 @@ function registerMediaHandlers(io, socket, state) {
       }
       socket.emit('initial-media-state', {
         ...room.mediaState,
-        currentTime: currentPosition
+        currentTime: currentPosition,
+        hostSocketId: room.hostSocketId,
+        hostOnlyControl: Boolean(room.hostOnlyControl)
       });
     }
   });

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Lock, Globe, Copy, Check, RefreshCw, Share2, ArrowRight, Users, X, LogIn, Plus, Sparkles, Key, Heart } from 'lucide-react';
+import { Lock, Globe, Copy, Check, RefreshCw, Share2, ArrowRight, Users, X, LogIn, Plus, Sparkles, Key, Heart, Film } from 'lucide-react';
 import { getT } from '../utils/themeTokens';
 
 function generateRandomRoomCode() {
@@ -11,7 +11,7 @@ function generateRandomRoomCode() {
   return `viam-${suffix}`;
 }
 
-export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, initialMode = 'create', userAccount, theme }) {
+export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, initialMode = 'create', userAccount, theme, pageMode = false }) {
   const currentTheme = theme || (typeof document !== 'undefined' && document.body.classList.contains('light-theme') ? 'light' : 'dark');
   const T = getT(currentTheme);
 
@@ -96,12 +96,12 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
   const capacityList = [2, 4, 8, 16];
 
   return (
-    <div style={{
+    <div className={pageMode ? 'room-modal-page' : undefined} style={{
       position: 'fixed', inset: 0, zIndex: 9999,
       background: T.isLight ? 'rgba(30, 24, 18, 0.6)' : 'rgba(5, 5, 7, 0.88)', backdropFilter: 'blur(16px)',
       display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px'
     }}>
-      <div style={{
+      <div className={pageMode ? 'room-modal-card' : undefined} style={{
         maxWidth: '460px', width: '100%',
         background: T.isLight ? '#FFFFFF' : T.surfaceModal,
         border: '2px solid #000000',
@@ -114,8 +114,8 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
             onClick={onClose}
             style={{
               position: 'absolute', top: '18px', right: '18px',
-              background: '#FFEFEA',
-              border: '1.5px solid #000000',
+              background: 'var(--card)',
+              border: '1px solid var(--line)',
               color: '#000000', borderRadius: '50%',
               width: '32px', height: '32px', cursor: 'pointer',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -137,7 +137,7 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
             </span>
           </div>
           <h2 style={{ fontSize: '20px', fontWeight: '900', color: T.isLight ? '#000000' : T.textPrimary, margin: 0, letterSpacing: '-0.3px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-            {mode === 'create' ? <Heart size={18} color="#FFA18A" fill="#FFA18A" /> : <Key size={18} color="#000000" />}
+            {mode === 'create' ? <Film size={18} /> : <Key size={18} color="#000000" />}
             <span>{mode === 'create' ? 'Create Private Sanctuary' : 'Enter Lounge'}</span>
           </h2>
           <p style={{ fontSize: '12.5px', color: T.isLight ? '#443330' : T.textMuted2, margin: '6px 0 0 0', fontWeight: 600 }}>
@@ -146,7 +146,7 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
         </div>
 
         {/* Mode Selector Tabs (Create vs Join) */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', background: '#FFEFEA', padding: '5px', borderRadius: '48px', border: '2px solid #000000', marginBottom: '18px' }}>
+        <div className={pageMode ? 'room-mode-tabs' : undefined} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', background: 'var(--card)', padding: '5px', borderRadius: '48px', border: '2px solid #000000', marginBottom: '18px' }}>
           <button
             type="button"
             onClick={() => {
@@ -194,7 +194,7 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
               onChange={(e) => setUserName(e.target.value)}
               style={{
                 width: '100%', height: '42px', background: T.isLight ? '#FFFFFF' : T.inputBg,
-                border: '1.5px solid #000000', borderRadius: '12px',
+                border: '1px solid var(--line)', borderRadius: '12px',
                 padding: '0 14px', fontSize: '14px', color: T.textPrimary, outline: 'none',
                 fontWeight: '600',
                 transition: 'border-color 0.2s'
@@ -211,7 +211,7 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
               <label style={{ display: 'block', fontSize: '11px', fontWeight: '700', color: T.isLight ? '#000000' : T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>
                 Access Type
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', background: '#FFEFEA', padding: '4px', borderRadius: '12px', border: '1.5px solid #000000' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', background: 'var(--card)', padding: '4px', borderRadius: '12px', border: '1px solid var(--line)' }}>
                 <button
                   type="button"
                   onClick={() => setRoomType('private')}
@@ -257,7 +257,7 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
                     style={{
                       height: '38px', borderRadius: '10px', cursor: 'pointer',
                       background: maxCapacity === num ? '#000000' : '#FFEFEA',
-                      border: '1.5px solid #000000',
+                      border: '1px solid var(--line)',
                       color: maxCapacity === num ? '#FFFFFF' : '#000000', fontSize: '13px', fontWeight: '800',
                       display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px',
                       transition: 'all 0.15s'
@@ -301,7 +301,7 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
               readOnly={mode === 'join' && !!defaultRoomId}
               style={{
                 width: '100%', height: '42px', background: T.isLight ? '#FFEFEA' : T.inputBg,
-                border: '1.5px solid #000000', borderRadius: '12px',
+                border: '1px solid var(--line)', borderRadius: '12px',
                 padding: '0 14px', fontSize: '14px', color: '#000000', outline: 'none',
                 fontFamily: 'monospace', fontWeight: '800', letterSpacing: '1px',
                 opacity: mode === 'join' && !!defaultRoomId ? 0.9 : 1
@@ -313,8 +313,8 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
           {mode === 'create' && (
             <div style={{
               display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              background: '#FFEFEA',
-              border: '1.5px solid #000000',
+              background: 'var(--card)',
+              border: '1px solid var(--line)',
               borderRadius: '12px', padding: '8px 12px', fontSize: '12px'
             }}>
               <span style={{ color: '#000000', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '280px', fontWeight: 600 }}>
@@ -324,7 +324,7 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
                 type="button"
                 onClick={handleCopyLink}
                 style={{
-                  background: copied ? '#10B981' : '#000000', border: '1.5px solid #000000',
+                  background: copied ? '#10B981' : '#000000', border: '1px solid var(--line)',
                   color: '#FFFFFF', padding: '6px 14px', borderRadius: '48px',
                   fontSize: '11px', fontWeight: '800', cursor: 'pointer',
                   display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0,
@@ -353,7 +353,7 @@ export default function RoomModal({ isOpen, onClose, onJoinRoom, defaultRoomId, 
               onChange={(e) => setPasscode(e.target.value)}
               style={{
                 width: '100%', height: '42px', background: T.isLight ? '#FFFFFF' : T.inputBg,
-                border: '1.5px solid #000000', borderRadius: '12px',
+                border: '1px solid var(--line)', borderRadius: '12px',
                 padding: '0 14px', fontSize: '13px', color: T.textPrimary, outline: 'none',
                 fontFamily: 'monospace', letterSpacing: '2px', fontWeight: '700'
               }}

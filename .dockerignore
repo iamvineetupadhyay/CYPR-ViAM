@@ -2,6 +2,11 @@ node_modules
 .git
 .gitignore
 .env
+**/.env
+**/.env.*
+server/data
+server/uploads
+.agents
 client/node_modules
 client/dist
 server/node_modules

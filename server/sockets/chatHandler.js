@@ -13,7 +13,7 @@ function sanitizeString(str, maxLength = 2000) {
   return s.slice(0, maxLength).trim();
 }
 
-async function resolveMovieForPlay(queryOrUrl) {
+async function resolveMovieForPlay(queryOrUrl, email) {
   const q = (queryOrUrl || '').trim();
   if (!q) return null;
 
@@ -58,7 +58,7 @@ async function resolveMovieForPlay(queryOrUrl) {
 
   // 3. Try Neural Search Resolver via Groq
   try {
-    const matches = await GroqService.resolveNeuralSearch(q);
+    const matches = email && DBService.reserveAiCredit(email) && await GroqService.resolveNeuralSearch(q);
     if (matches && matches.length > 0) {
       const topMatch = matches[0];
       const tmdbRes = await fetch(`https://api.themoviedb.org/3/search/movie?query=${encodeURIComponent(topMatch.title)}&api_key=15d2ea6d0dc1d476efbca3eba2b9bbfb`, {
@@ -128,17 +128,13 @@ function registerChatHandlers(io, socket, state) {
     const cleanRoomId = (roomId || state.currentRoom || '').toLowerCase().trim();
     if (!cleanRoomId) return;
     const room = RoomStore.getRoom(cleanRoomId);
-    let messages = room?.messages;
-    if (!messages || messages.length === 0) {
-      messages = DBService.getRoomMessages(cleanRoomId) || [];
-      if (room) room.messages = messages;
-    }
-    socket.emit('initial-chat-history', messages || []);
+    socket.emit('initial-chat-history', RoomStore.visibleMessages(room, socket));
   });
 
   // Text message (Group or Direct 1-on-1)
   socket.on('chat-message', async (msg) => {
     if (!state.currentRoom) return;
+    if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return;
     const room = RoomStore.getRoom(state.currentRoom);
     if (!room || !room.users.has(socket.id)) return;
 
@@ -147,7 +143,10 @@ function registerChatHandlers(io, socket, state) {
     }
 
     const cleanText = typeof msg.text === 'string' ? sanitizeString(msg.text, 5000) : '';
-    const isMedia = ['image', 'file', 'voice', 'gif', 'sticker'].includes(msg.type) && !!msg.content;
+    const mediaType = ['image', 'file', 'voice', 'gif', 'sticker'].includes(msg.type);
+    if (msg.recipientSocketId && msg.recipientSocketId !== 'group' && msg.recipientSocketId !== 'viam-ai-bot' && !room.users.has(msg.recipientSocketId)) return;
+    const content = typeof msg.content === 'string' ? sanitizeString(msg.content, 8 * 1024 * 1024) : '';
+    const isMedia = mediaType && Boolean(content);
 
     // Reject message only if neither text nor media content is present
     if (!cleanText && !isMedia) return;
@@ -161,7 +160,7 @@ function registerChatHandlers(io, socket, state) {
           id: 'ai_' + Date.now(),
           text: `🍿 **ViAM AI Cinema Play Command:**\n\nMovie chalane ke liye command aise likhein:\n- \`/play Inception\`\n- \`/play Interstellar\`\n- \`/play <Direct Video / YouTube / MP4 URL>\``,
           senderId: 'viam-ai-bot',
-          senderName: 'ViAM AI 🤖',
+          senderName: 'ViAM',
           timestamp: Date.now(),
           isAI: true
         };
@@ -170,9 +169,9 @@ function registerChatHandlers(io, socket, state) {
       }
 
       // Show typing indicator
-      socket.emit('partner-typing', { senderName: 'ViAM AI 🤖', senderSocketId: 'viam-ai-bot', isDirect: false });
+      socket.emit('partner-typing', { senderName: 'ViAM', senderSocketId: 'viam-ai-bot', isDirect: false });
 
-      const resolved = await resolveMovieForPlay(targetQuery);
+      const resolved = await resolveMovieForPlay(targetQuery, socket.data.jwtUser?.email);
 
       if (resolved) {
         const newMedia = {
@@ -189,7 +188,7 @@ function registerChatHandlers(io, socket, state) {
           id: 'ai_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
           text: `🎬 **Ab shuru ho rahi hai: ${newMedia.title}**! 🍿\n\nRoom ke sabhi members ke liye Cinema mode me synchronized streaming start ho gayi hai! Enjoy the movie! ✨`,
           senderId: 'viam-ai-bot',
-          senderName: 'ViAM AI 🤖',
+          senderName: 'ViAM',
           timestamp: Date.now(),
           isAI: true,
           target: 'group',
@@ -203,7 +202,7 @@ function registerChatHandlers(io, socket, state) {
           id: 'ai_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
           text: `⚠️ **Arre! Mujhe "${targetQuery}" ka direct stream nahi mil paaya!** 🎬\n\nKya aapke paas is film ka koi direct streaming link, HDHub4u link ya MP4 URL hai? 🔗\n\nAap direct paste kar sakte hain: \`/play <link>\` aur main use sabhi members ke liye turant live synchronized play kar dunga! ✨`,
           senderId: 'viam-ai-bot',
-          senderName: 'ViAM AI 🤖',
+          senderName: 'ViAM',
           timestamp: Date.now(),
           isAI: true,
           target: 'group',
@@ -215,12 +214,29 @@ function registerChatHandlers(io, socket, state) {
       return;
     }
 
+    const preferences = DBService.getUserSettings(state.currentUser.email);
+    const history = preferences.hist || '30d';
+    const media = room.mediaState;
+    const elapsed = media?.isPlaying && media.updatedAt ? Math.max(0, (Date.now() - media.updatedAt) / 1000) : 0;
+    const days = history === '7d' ? 7 : 30;
     const outMsg = {
       ...msg,
+      filmSeconds: preferences.tag && media?.url ? Math.floor((Number(media.currentTime) || 0) + elapsed) : null,
+      authorAccountId: socket.data.jwtUser.id,
+      recipientAccountId: room.users.get(msg.recipientSocketId)?.id || null,
+      historyExpiresAt: history === 'forever' ? null : Date.now() + days * 86400000,
       id: msg.id || (Date.now() + '-' + Math.random().toString(36).substr(2, 6)),
       type: msg.type || 'text',
       text: cleanText,
-      content: isMedia ? msg.content : (msg.content || undefined),
+      pollQuestion: msg.type === 'poll' ? sanitizeString(msg.pollQuestion || cleanText, 240) : undefined,
+      pollOptions: msg.type === 'poll' && Array.isArray(msg.pollOptions)
+        ? msg.pollOptions.slice(0, 6).map((opt, idx) => ({
+            id: sanitizeString(String(opt?.id || `opt_${idx}`), 40),
+            label: sanitizeString(String(opt?.label || `Option ${idx + 1}`), 120),
+            votes: []
+          }))
+        : undefined,
+      content: isMedia ? content : undefined,
       fileName: msg.fileName ? sanitizeString(msg.fileName, 255) : undefined,
       fileSize: msg.fileSize ? sanitizeString(msg.fileSize, 50) : undefined,
       duration: msg.duration ? sanitizeString(msg.duration, 50) : undefined,
@@ -235,30 +251,33 @@ function registerChatHandlers(io, socket, state) {
         io.to(msg.recipientSocketId).emit('chat-message-received', outMsg);
       }
       socket.emit('chat-message-received', outMsg);
-      RoomStore.addMessage(state.currentRoom, outMsg);
+      if (history !== 'none') RoomStore.addMessage(state.currentRoom, outMsg);
     } else {
       // Main Lounge Group Message: broadcast to everyone in the room
       const groupMsg = { ...outMsg, target: 'group', chatId: 'group' };
       io.to(state.currentRoom).emit('chat-message-received', groupMsg);
-      RoomStore.addMessage(state.currentRoom, groupMsg);
+      if (history !== 'none') RoomStore.addMessage(state.currentRoom, groupMsg);
     }
 
-    // AI Companion Bot Auto-Responder (@ai, @viam, or direct message to viam-ai-bot)
+    // AI Companion Bot Auto-Responder (/ai, @ai, @viam, or direct message to viam-ai-bot)
     const lowerText = cleanText ? cleanText.toLowerCase() : '';
-    const isAiMention = lowerText && (lowerText.includes('@ai') || lowerText.includes('@viam') || lowerText.startsWith('ai ') || lowerText.startsWith('hey ai') || msg.recipientSocketId === 'viam-ai-bot');
+    const isAiMention = lowerText && (lowerText.startsWith('/ai') || lowerText.includes('@ai') || lowerText.includes('@viam') || lowerText.startsWith('ai ') || lowerText.startsWith('hey ai') || msg.recipientSocketId === 'viam-ai-bot');
 
     if (isAiMention) {
-      const userPrompt = cleanText.replace(/@ai|@viam-ai|@viam|hey ai/gi, '').trim();
+      const email = socket.data.jwtUser?.email;
+      if (!email || !DBService.reserveAiCredit(email)) {
+        socket.emit('chat-message-received', { id: 'ai-limit-' + Date.now(), kind: 'quota', text: 'Free plan limit reached (10 AI messages per day, 70 per week).', senderId: 'viam-ai-bot', senderName: 'ViAM AI', timestamp: Date.now(), isAI: true, chatId: msg.recipientSocketId === 'viam-ai-bot' ? 'dm_viam-ai-bot' : 'group' });
+        return;
+      }
+      const userPrompt = cleanText.replace(/^\/ai\s*/i, '').replace(/@ai|@viam-ai|@viam|hey ai/gi, '').trim();
 
       // Log AI chat activity for personalized AI memory
-      DBService.logActivity(state.currentUser?.email, state.currentUser?.name, state.currentRoom, 'ai_chat', userPrompt || cleanText);
-      const userMemory = DBService.getUserMemory(state.currentUser?.name, state.currentUser?.email, 12);
 
       // Emit typing indicator
       if (msg.recipientSocketId === 'viam-ai-bot') {
-        socket.emit('partner-typing', { senderName: 'ViAM AI 🤖', senderSocketId: 'viam-ai-bot', isDirect: true });
+        socket.emit('partner-typing', { senderName: 'ViAM', senderSocketId: 'viam-ai-bot', isDirect: true });
       } else {
-        io.to(state.currentRoom).emit('partner-typing', { senderName: 'ViAM AI 🤖', isDirect: false });
+        io.to(state.currentRoom).emit('partner-typing', { senderName: 'ViAM', isDirect: false });
       }
 
       setTimeout(async () => {
@@ -266,15 +285,14 @@ function registerChatHandlers(io, socket, state) {
           const aiReply = await GroqService.getCompanionResponse(
             userPrompt || 'Hey ViAM AI, what can you do?',
             [],
-            room.mediaState,
-            userMemory
+            room.mediaState
           );
 
           const aiMsg = {
             id: 'ai_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
             text: aiReply,
             senderId: 'viam-ai-bot',
-            senderName: 'ViAM AI 🤖',
+            senderName: 'ViAM',
             avatar: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=200&q=80',
             timestamp: Date.now(),
             isAI: true
@@ -299,6 +317,7 @@ function registerChatHandlers(io, socket, state) {
   // Rich media message (image, GIF, voice note, sticker)
   socket.on('chat-media', (msg) => {
     if (!state.currentRoom) return;
+    if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return;
     const room = RoomStore.getRoom(state.currentRoom);
     if (!room || !room.users.has(socket.id)) return;
 
@@ -306,8 +325,16 @@ function registerChatHandlers(io, socket, state) {
       return socket.emit('rate-limit-warning', { message: 'Media sharing rate limit reached.' });
     }
 
+    if (!['image', 'file', 'voice', 'gif', 'sticker'].includes(msg.type) || typeof msg.content !== 'string' || msg.content.length > 8 * 1024 * 1024) return;
+    if (msg.recipientSocketId && msg.recipientSocketId !== 'group' && !room.users.has(msg.recipientSocketId)) return;
+
+    const history = DBService.getUserSettings(state.currentUser.email).hist || '30d';
     const outMsg = {
       ...msg,
+      authorAccountId: socket.data.jwtUser.id,
+      recipientAccountId: room.users.get(msg.recipientSocketId)?.id || null,
+      historyExpiresAt: history === 'forever' ? null : Date.now() + (history === '7d' ? 7 : 30) * 86400000,
+      content: sanitizeString(msg.content, 8 * 1024 * 1024),
       senderId: socket.id,
       senderName: state.currentUser?.name || msg.senderName || 'Anonymous',
       timestamp: Date.now()
@@ -316,16 +343,17 @@ function registerChatHandlers(io, socket, state) {
     if (msg.recipientSocketId && msg.recipientSocketId !== 'group') {
       io.to(msg.recipientSocketId).emit('chat-message-received', outMsg);
       socket.emit('chat-message-received', outMsg);
-      RoomStore.addMessage(state.currentRoom, outMsg);
+      if (history !== 'none') RoomStore.addMessage(state.currentRoom, outMsg);
     } else {
       const groupMsg = { ...outMsg, target: 'group', chatId: 'group' };
       io.to(state.currentRoom).emit('chat-message-received', groupMsg);
-      RoomStore.addMessage(state.currentRoom, groupMsg);
+      if (history !== 'none') RoomStore.addMessage(state.currentRoom, groupMsg);
     }
   });
 
   // Typing indicator
   socket.on('typing-start', (data) => {
+    if (!socket.data.jwtUser || DBService.getUserSettings(socket.data.jwtUser.email).typing === false) return;
     if (!state.currentRoom) return;
     const recipientSocketId = data?.recipientSocketId;
     if (recipientSocketId && recipientSocketId !== 'group') {
@@ -344,6 +372,7 @@ function registerChatHandlers(io, socket, state) {
   });
 
   socket.on('typing-stop', (data) => {
+    if (!socket.data.jwtUser || DBService.getUserSettings(socket.data.jwtUser.email).typing === false) return;
     if (!state.currentRoom) return;
     const recipientSocketId = data?.recipientSocketId;
     if (recipientSocketId && recipientSocketId !== 'group') {
@@ -381,6 +410,31 @@ function registerChatHandlers(io, socket, state) {
     });
   });
 
+  // Watch Poll Vote
+  socket.on('poll-vote', ({ messageId, optionId }) => {
+    if (!state.currentRoom) return;
+    const room = RoomStore.getRoom(state.currentRoom);
+    if (!room || !room.users.has(socket.id)) return;
+
+    const cleanMsgId = sanitizeString(String(messageId || ''), 100);
+    const cleanOptId = sanitizeString(String(optionId || ''), 40);
+    if (!cleanMsgId || !cleanOptId) return;
+
+    const voter = {
+      userId: socket.data.jwtUser?.id || state.currentUser?.email || socket.id,
+      name: state.currentUser?.name || 'Guest',
+      avatar: state.currentUser?.avatar || null
+    };
+
+    const updatedOptions = RoomStore.togglePollVote(state.currentRoom, cleanMsgId, cleanOptId, voter);
+    if (updatedOptions) {
+      io.to(state.currentRoom).emit('poll-updated', {
+        messageId: cleanMsgId,
+        pollOptions: updatedOptions
+      });
+    }
+  });
+
   // Floating reactions
   socket.on('send-reaction', (reaction) => {
     if (!state.currentRoom) return;
@@ -402,6 +456,7 @@ function registerChatHandlers(io, socket, state) {
   });
 
   socket.on('message-seen', ({ messageId }) => {
+    if (!socket.data.jwtUser || DBService.getUserSettings(socket.data.jwtUser.email).typing === false) return;
     if (!state.currentRoom || !messageId) return;
     io.to(state.currentRoom).emit('message-status-update', { messageId, status: 'seen' });
   });
@@ -424,7 +479,8 @@ function registerChatHandlers(io, socket, state) {
   });
 
   socket.on('call-accepted', () => {
-    if (!state.currentRoom) return;
+    if (!state.currentRoom || !RoomStore.getRoom(state.currentRoom)?.users.has(socket.id)) return;
+    DBService.recordSystemEvent({ category: 'call', action: 'call_accepted', actorId: state.currentUser?.id });
     socket.to(state.currentRoom).emit('call-accepted', {
       fromSocketId: socket.id,
       fromName: state.currentUser?.name
@@ -458,7 +514,7 @@ function registerChatHandlers(io, socket, state) {
       id: 'ai_err_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
       text: `⚠️ **Video Playback Error / 404 Offline Alert!** 🎬\n\n"${title}" ka video stream load nahi ho pa raha hai ya server 404 offline hai!\n\n👉 **Kya aapke paas iska koi direct working link ya alternate URL hai?**\nBas chat me command likhein: \`/play <movie URL ya YouTube link>\`\n\nMain use turant sabhi room members ke liye live synchronized play kar dunga! ✨`,
       senderId: 'viam-ai-bot',
-      senderName: 'ViAM AI 🤖',
+      senderName: 'ViAM',
       avatar: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=200&q=80',
       timestamp: Date.now(),
       isAI: true,

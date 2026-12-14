@@ -143,11 +143,7 @@ export default function GlobalIncomingCallModal({
         style={{
           width: '100%',
           maxWidth: '400px',
-          background: 'linear-gradient(165deg, rgba(22, 24, 35, 0.98) 0%, rgba(12, 14, 22, 0.98) 100%)',
-          border: '1.5px solid rgba(255, 85, 0, 0.45)',
-          borderRadius: '28px',
-          padding: '32px 24px',
-          boxShadow: '0 25px 70px rgba(0, 0, 0, 0.9), 0 0 35px rgba(255, 85, 0, 0.25)',
+          background: 'var(--card)', border: '1px solid var(--line)', borderRadius: '1.25rem', backdropFilter: 'blur(24px)', boxShadow: 'none', color: 'var(--fg)',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -164,7 +160,7 @@ export default function GlobalIncomingCallModal({
             width: '200px',
             height: '200px',
             borderRadius: '50%',
-            background: isVideo ? 'radial-gradient(circle, rgba(255,85,0,0.35) 0%, transparent 70%)' : 'radial-gradient(circle, rgba(34,197,94,0.35) 0%, transparent 70%)',
+            background: isVideo ? 'radial-gradient(circle, var(--tint) 0%, transparent 70%)' : 'radial-gradient(circle, rgba(34,197,94,0.35) 0%, transparent 70%)',
             pointerEvents: 'none'
           }}
         />
@@ -176,7 +172,7 @@ export default function GlobalIncomingCallModal({
               position: 'absolute',
               inset: '-12px',
               borderRadius: '50%',
-              border: '2px solid rgba(255, 85, 0, 0.4)',
+              border: '2px solid var(--tint)',
               animation: 'pulse 1.8s infinite'
             }}
           />
@@ -185,7 +181,7 @@ export default function GlobalIncomingCallModal({
               position: 'absolute',
               inset: '-22px',
               borderRadius: '50%',
-              border: '1px solid rgba(255, 85, 0, 0.2)',
+              border: '1px solid var(--tint)',
               animation: 'pulse 1.8s infinite 0.4s'
             }}
           />
@@ -194,14 +190,14 @@ export default function GlobalIncomingCallModal({
               width: '84px',
               height: '84px',
               borderRadius: '50%',
-              background: 'linear-gradient(135deg, #ff5500, #e11d48)',
+              background: 'linear-gradient(135deg, var(--fg), #e11d48)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               fontSize: '34px',
               fontWeight: '900',
               color: '#ffffff',
-              boxShadow: '0 10px 30px rgba(255, 85, 0, 0.4)',
+              boxShadow: '0 10px 30px var(--tint)',
               position: 'relative',
               zIndex: 2
             }}
@@ -219,11 +215,11 @@ export default function GlobalIncomingCallModal({
               height: '28px',
               borderRadius: '50%',
               background: '#090a0f',
-              border: '2px solid #ff5500',
+              border: '2px solid var(--fg)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#ff5500',
+              color: 'var(--fg)',
               zIndex: 3
             }}
           >

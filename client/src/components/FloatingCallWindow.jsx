@@ -75,7 +75,7 @@ export default function FloatingCallWindow({
       remoteAudioRef.current.srcObject = remoteStream;
       remoteAudioRef.current.play().catch(err => console.warn('[Floating remote audio play error]', err));
     }
-  }, [remoteStream]);
+  }, [remoteStream, isVideoCall, isCallConnected]);
 
   // Drag handlers
   const handleMouseDown = (e) => {
@@ -192,10 +192,10 @@ export default function FloatingCallWindow({
         }}>
           <div style={{
             width: '54px', height: '54px', borderRadius: '50%',
-            background: '#09090b', border: '2px solid #ff5500',
+            background: '#09090b', border: '2px solid var(--fg)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             fontSize: '22px', fontWeight: '800', color: '#ffffff',
-            boxShadow: '0 0 20px rgba(255,85,0,0.3)'
+            boxShadow: '0 0 20px var(--tint)'
           }}>
             {(partnerName || 'P')[0].toUpperCase()}
           </div>

@@ -12,6 +12,7 @@ const activeTransmitters = new Map();
 export class LocalStreamTransmitter {
   constructor(file, roomId, onProgress) {
     this.file = file;
+    this.fileSize = file?.size || 0;
     this.roomId = (roomId || 'default').toLowerCase().trim();
     this.onProgress = onProgress;
     this.aborted = false;
@@ -20,16 +21,23 @@ export class LocalStreamTransmitter {
     // Stream Identifiers & Config
     const sanitizedRoom = this.roomId.replace(/[^a-zA-Z0-9_-]/g, '') || 'room';
     this.streamId = `stream_${sanitizedRoom}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-    this.fileName = file.name;
-    this.fileSize = file.size;
-    this.mimeType = file.type || 'video/mp4';
+    this.fileName = file?.name || 'video.mp4';
+    let detectedMime = file?.type;
+    if (!detectedMime) {
+      const lower = (this.fileName || '').toLowerCase();
+      if (lower.endsWith('.mkv')) detectedMime = 'video/x-matroska';
+      else if (lower.endsWith('.webm')) detectedMime = 'video/webm';
+      else if (lower.endsWith('.mov')) detectedMime = 'video/quicktime';
+      else detectedMime = 'video/mp4';
+    }
+    this.mimeType = detectedMime;
 
     // 4MB chunk size for smooth streaming and quick first-byte playback
     this.chunkSize = 4 * 1024 * 1024;
     this.totalChunks = Math.max(1, Math.ceil(this.fileSize / this.chunkSize));
 
     // Instant local zero-delay blob URL for host
-    this.localBlobUrl = URL.createObjectURL(file);
+    this.localBlobUrl = file instanceof Blob ? URL.createObjectURL(file) : '';
 
     // Remote HTTP range stream URL accessible to all peers on any network
     this.streamUrl = `${SERVER_URL}/api/stream/video/${this.streamId}`;
@@ -52,6 +60,7 @@ export class LocalStreamTransmitter {
 
     const controller = new AbortController();
     this.activeControllers.add(controller);
+    const timeout = setTimeout(() => controller.abort(), 120000);
 
     try {
       const response = await fetch(`${SERVER_URL}/api/stream/upload-chunk`, {
@@ -65,14 +74,35 @@ export class LocalStreamTransmitter {
           'x-total-chunks': String(this.totalChunks),
           'x-file-size': String(this.fileSize),
           'x-file-name': encodeURIComponent(this.fileName),
-          'x-mime-type': this.mimeType
+          'x-mime-type': this.mimeType,
+          'Authorization': `Bearer ${sessionStorage.getItem('cypr_auth_token') || localStorage.getItem('cypr_auth_token') || ''}`
         },
         body: chunkBlob,
         signal: controller.signal
       });
 
       if (!response.ok) {
-        throw new Error(`Chunk ${chunkIndex} upload failed with status ${response.status}`);
+        let message = `Chunk ${chunkIndex} upload failed with status ${response.status}`;
+        let code;
+        let resetAt;
+        try {
+          const result = await response.json();
+          message = result.error || message;
+          code = result.code;
+          resetAt = result.quota?.resetAt;
+        } catch {}
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('cypr-stream-error', { detail: { streamId: this.streamId, message } }));
+        }
+        throw Object.assign(new Error(message), { retryable: response.status >= 500, code, resetAt });
+      }
+
+      const uploadResult = await response.json();
+      if (uploadResult?.accessToken) {
+        this.streamUrl = `${SERVER_URL}/api/stream/video/${this.streamId}?token=${encodeURIComponent(uploadResult.accessToken)}`;
+      }
+      if (typeof window !== 'undefined' && uploadResult?.quota && chunkIndex === 0) {
+        window.dispatchEvent(new Event('user-quota-updated'));
       }
 
       this.uploadedBytes += chunkBlob.size;
@@ -109,6 +139,7 @@ export class LocalStreamTransmitter {
         isComplete: this.uploadedChunks >= this.totalChunks
       });
     } finally {
+      clearTimeout(timeout);
       this.activeControllers.delete(controller);
     }
   }
@@ -136,11 +167,13 @@ export class LocalStreamTransmitter {
       await this.uploadSingleChunk(0);
     } catch (err) {
       if (this.aborted) return;
+      if (err.retryable === false) throw err;
       console.error('[LocalStreamer] Initial chunk upload failed, retrying...', err);
       try {
         await this.uploadSingleChunk(0);
       } catch (retryErr) {
         console.error('[LocalStreamer] Fatal error uploading initial chunk:', retryErr);
+        throw retryErr;
       }
     }
 
@@ -151,6 +184,7 @@ export class LocalStreamTransmitter {
     }
 
     const CONCURRENCY = 3;
+    const retries = new Map();
     const worker = async () => {
       while (remainingIndices.length > 0 && !this.aborted) {
         const nextIndex = remainingIndices.shift();
@@ -159,6 +193,9 @@ export class LocalStreamTransmitter {
           await this.uploadSingleChunk(nextIndex);
         } catch (err) {
           if (!this.aborted) {
+            const attempts = (retries.get(nextIndex) || 0) + 1;
+            if (err.retryable === false || attempts >= 3) throw err;
+            retries.set(nextIndex, attempts);
             console.warn(`[LocalStreamer] Chunk ${nextIndex} failed, re-queueing:`, err.message);
             remainingIndices.push(nextIndex);
             // Brief pause before retry
@@ -175,7 +212,7 @@ export class LocalStreamTransmitter {
 
     await Promise.all(workers);
 
-    if (!this.aborted) {
+    if (!this.aborted && this.uploadedChunks >= this.totalChunks) {
       console.log(`✅ [LocalStreamer] Stream ${this.streamId} 100% uploaded and fully synchronized!`);
       this.notifyProgress({
         streamId: this.streamId,
@@ -225,7 +262,16 @@ export function startLocalStream(file, roomId, onProgress) {
 
   // Run upload in background (non-blocking)
   transmitter.start().catch((err) => {
-    console.warn('[LocalStreamer start background error]', err);
+    if (transmitter.aborted) return;
+    transmitter.abort();
+    transmitter.notifyProgress({
+      streamId: transmitter.streamId,
+      code: err.code,
+      resetAt: err.resetAt,
+      error: err.name === 'AbortError' ? 'The upload timed out. Select the video to try again.'
+        : err instanceof TypeError ? 'Could not reach the upload server. Check your connection and try again.'
+          : err.message || 'The upload failed. Select the video to try again.'
+    });
   });
 
   return {

@@ -1,13 +1,14 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'cypr_viam_ultra_secure_jwt_secret_key_2026_x99!';
+const JWT_SECRET = process.env.JWT_SECRET || (process.env.NODE_ENV === 'production' ? '' : 'local-development-only-change-before-deploy');
+if (!JWT_SECRET) throw new Error('JWT_SECRET must be set before starting in production.');
 
 /**
  * Hash a plain text password using bcrypt
  */
 async function hashPassword(password) {
-  const salt = await bcrypt.genSalt(10);
+  const salt = await bcrypt.genSalt(12);
   return bcrypt.hash(password, salt);
 }
 
@@ -30,7 +31,9 @@ function generateToken(userPayload) {
     {
       id: userPayload.id,
       email: userPayload.email,
-      name: userPayload.name
+      name: userPayload.name,
+      sessionVersion: userPayload.sessionVersion || 0,
+      handle: userPayload.handle
     },
     JWT_SECRET,
     { expiresIn: '7d' }
@@ -48,9 +51,23 @@ function verifyToken(token) {
   }
 }
 
+function generateStreamAccessToken(streamId, roomId, viewer) {
+  return jwt.sign({ scope: 'room-stream', streamId: String(streamId), roomId: String(roomId).toLowerCase(),
+    accountId: viewer.id, accountEmail: viewer.email, accountSession: viewer.sessionVersion || 0 }, JWT_SECRET, { expiresIn: '5h' });
+}
+
+function verifyStreamAccessToken(token, streamId) {
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    return decoded.scope === 'room-stream' && decoded.streamId === String(streamId) ? decoded : null;
+  } catch (err) { return null; }
+}
+
 module.exports = {
   hashPassword,
   comparePassword,
   generateToken,
-  verifyToken
+  verifyToken,
+  generateStreamAccessToken,
+  verifyStreamAccessToken
 };

@@ -402,7 +402,7 @@ async function searchAll(req, res) {
   if (!query) return res.json({ movies: [], youtube: [] });
 
   // Log search activity for AI personalization
-  DBService.logActivity(req.query.userEmail, req.query.userName, req.query.roomId, 'search', query);
+  if (req.user) DBService.logActivity(req.user.email, req.user.name, null, 'search', query);
 
   try {
     const fetchMoviePromise = fetch(`https://api.themoviedb.org/3/search/movie?query=${encodeURIComponent(query)}&api_key=15d2ea6d0dc1d476efbca3eba2b9bbfb`, {

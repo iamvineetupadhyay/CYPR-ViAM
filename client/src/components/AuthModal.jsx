@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   X, Mail, Lock, User, Phone, CheckCircle2,
-  AlertCircle, ArrowRight, Camera, UserPlus, LogIn, Sparkles, ShieldCheck, Key, Loader2, Heart
+  AlertCircle, ArrowRight, Camera, UserPlus, LogIn, Sparkles, ShieldCheck, Key, Loader2, Heart, Film
 } from 'lucide-react';
 import { SERVER_URL } from '../utils/apiUrl';
 import { getT } from '../utils/themeTokens';
@@ -14,10 +14,14 @@ const AVATAR_PRESETS = [
   'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=200&q=80'
 ];
 
-export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, initialTab = 'signup', inviteRoom = '', theme }) {
+export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, initialTab = 'signup', inviteRoom = '', theme, pageMode = false }) {
   const currentTheme = theme || (typeof document !== 'undefined' && document.body.classList.contains('light-theme') ? 'light' : 'dark');
   const T = getT(currentTheme);
   const [tab, setTab] = useState(initialTab); // 'login' | 'signup'
+
+  React.useEffect(() => {
+    if (initialTab) setTab(initialTab);
+  }, [initialTab]);
 
   const notifySuccess = (user) => {
     if (typeof onAuthSuccess === 'function') onAuthSuccess(user);
@@ -155,6 +159,10 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
 
       localStorage.setItem('cypr_user_account', JSON.stringify(data.user));
       localStorage.setItem('cypr_user_name', data.user.name);
+      if (data.token) {
+        sessionStorage.setItem('cypr_auth_token', data.token);
+        localStorage.setItem('cypr_auth_token', data.token);
+      }
       notifySuccess(data.user);
       onClose();
     } catch (err) {
@@ -192,6 +200,10 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
 
       localStorage.setItem('cypr_user_account', JSON.stringify(data.user));
       localStorage.setItem('cypr_user_name', data.user.name);
+      if (data.token) {
+        sessionStorage.setItem('cypr_auth_token', data.token);
+        localStorage.setItem('cypr_auth_token', data.token);
+      }
       notifySuccess(data.user);
       onClose();
     } catch (err) {
@@ -202,16 +214,16 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
   };
 
   return (
-    <div style={{
+    <div className={pageMode ? 'auth-modal-page' : undefined} style={{
       position: 'fixed', inset: 0, zIndex: 10000,
       background: T.isLight ? 'rgba(30, 24, 18, 0.6)' : 'rgba(5, 5, 7, 0.85)', backdropFilter: 'blur(16px)',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       padding: '16px'
     }}>
-      <div style={{
+      <div className={pageMode ? 'auth-modal-card' : undefined} style={{
         width: '100%', maxWidth: '440px',
         background: T.isLight ? '#FFFFFF' : T.surfaceModal,
-        border: '2px solid #000000',
+        border: '1px solid var(--line)',
         borderRadius: '32px', padding: '28px',
         boxShadow: T.isLight ? '0 25px 60px -12px rgba(220, 110, 90, 0.35)' : '0 25px 50px -12px rgba(0, 0, 0, 0.95)',
         position: 'relative', maxHeight: '90vh', overflowY: 'auto',
@@ -219,11 +231,12 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
       }}>
         {/* Close Button */}
         <button
+          className={pageMode ? 'auth-page-close' : undefined}
           onClick={onClose}
           style={{
             position: 'absolute', top: '18px', right: '18px',
             background: '#FFEFEA',
-            border: '1.5px solid #000000',
+            border: '1px solid var(--line)',
             color: '#000000', borderRadius: '50%',
             width: '32px', height: '32px', cursor: 'pointer',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -236,7 +249,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
         </button>
 
         {/* Header Logo */}
-        <div style={{ textAlign: 'center', marginBottom: '16px' }}>
+        <div className={pageMode ? 'auth-modal-heading' : undefined} style={{ textAlign: 'center', marginBottom: '16px' }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
             <img src="/viam_logo.png" alt="CYPR ViAM" style={{ height: '30px', width: 'auto', objectFit: 'contain' }} />
             <span style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '-0.03em', color: T.isLight ? '#000000' : '#FFFFFF' }}>
@@ -244,8 +257,8 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
             </span>
           </div>
           <h2 style={{ fontSize: '19px', fontWeight: '900', color: T.isLight ? '#000000' : T.textPrimary, margin: 0, letterSpacing: '-0.3px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-            <Heart size={18} color="#FFA18A" fill="#FFA18A" />
-            <span>{tab === 'signup' ? 'Enter The Sanctuary' : 'Welcome Back'}</span>
+            <Film size={18} />
+            <span>{tab === 'signup' ? 'Create your account' : 'Welcome back'}</span>
           </h2>
         </div>
 
@@ -253,8 +266,8 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
         {inviteRoom && (
           <div
             style={{
-              background: '#FFEFEA',
-              border: '2px solid #000000',
+              background: 'var(--card)',
+              border: '1px solid var(--line)',
               borderRadius: '16px',
               padding: '10px 14px',
               marginBottom: '16px',
@@ -277,9 +290,9 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
         )}
 
         {/* Tab Switcher */}
-        <div style={{
+        <div className={pageMode ? 'auth-mode-tabs' : undefined} style={{
           display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px',
-          background: '#FFEFEA', border: '2px solid #000000',
+          background: 'var(--card)', border: '1px solid var(--line)',
           padding: '4px', borderRadius: '48px', marginBottom: '20px'
         }}>
           <button
@@ -312,7 +325,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
             }}
           >
             <LogIn size={14} />
-            <span>Sign In</span>
+            <span>Sign in</span>
           </button>
         </div>
 
@@ -386,10 +399,10 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
               />
             </div>
 
-            {/* FULL NAME */}
+            {/* Display name */}
             <div>
               <label style={{ display: 'block', fontSize: '11px', fontWeight: '600', color: T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>
-                Full Name *
+                Full name *
               </label>
               <div style={{ position: 'relative' }}>
                 <input
@@ -453,7 +466,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
               </div>
             </div>
 
-            {/* DOB & Favourite Genre */}
+            {/* DOB & Favourite genre */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '11px', fontWeight: '600', color: T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>
@@ -473,7 +486,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: '11px', fontWeight: '600', color: T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>
-                  Favourite Genre
+                  Favourite genre
                 </label>
                 <select
                   value={favoriteGenre}
@@ -513,7 +526,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
             {/* Email & OTP */}
             <div>
               <label style={{ display: 'block', fontSize: '11px', fontWeight: '600', color: T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>
-                Email Address *
+                Email address *
               </label>
               <div style={{ display: 'flex', gap: '8px' }}>
                 <div style={{ position: 'relative', flex: 1 }}>
@@ -561,7 +574,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
             {otpSent && (
               <div style={{ background: T.surface1, border: `1px solid ${T.border}`, padding: '12px', borderRadius: '10px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                  <label style={{ fontSize: '11px', fontWeight: '600', color: T.textMuted2, textTransform: 'uppercase' }}>6-Digit OTP</label>
+                  <label style={{ fontSize: '11px', fontWeight: '600', color: T.textMuted2, textTransform: 'uppercase' }}>6-digit OTP</label>
                   <span style={{ fontSize: '10px', color: T.textMuted3 }}>Check inbox</span>
                 </div>
                 <div style={{ display: 'flex', gap: '8px' }}>
@@ -569,7 +582,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
                     type="text"
                     style={{
                       flex: 1, height: '38px', background: T.inputBg,
-                      border: '1.5px solid #000000', borderRadius: '10px',
+                      border: '1px solid var(--line)', borderRadius: '10px',
                       textTransform: 'uppercase', letterSpacing: '4px', fontWeight: '800',
                       fontSize: '15px', textAlign: 'center', color: '#000000', outline: 'none'
                     }}
@@ -585,7 +598,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
                     disabled={loading || otpVerified}
                     style={{
                       height: '38px', background: otpVerified ? '#10B981' : '#000000',
-                      border: '1.5px solid #000000', color: '#fff', borderRadius: '48px',
+                      border: '1px solid var(--line)', color: '#fff', borderRadius: '48px',
                       padding: '0 16px', fontSize: '12px', fontWeight: '800', cursor: 'pointer',
                       boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)'
                     }}
@@ -606,7 +619,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
                   type="password"
                   style={{
                     width: '100%', height: '42px', background: T.inputBg,
-                    border: '1.5px solid #000000', borderRadius: '12px',
+                    border: '1px solid var(--line)', borderRadius: '12px',
                     paddingLeft: '38px', paddingRight: '14px', fontSize: '14px',
                     color: T.textPrimary, outline: 'none', fontWeight: '600'
                   }}
@@ -629,12 +642,12 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
                 width: '100%', height: '48px', borderRadius: '48px',
                 fontSize: '15px', fontWeight: '800', color: '#FFFFFF',
                 background: '#000000',
-                border: '2px solid #000000', cursor: loading ? 'not-allowed' : 'pointer',
+                border: '1px solid var(--line)', cursor: loading ? 'not-allowed' : 'pointer',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
                 marginTop: '10px', boxShadow: '0 8px 24px rgba(0, 0, 0, 0.25)', transition: 'all 0.25s ease'
               }}
             >
-              <span>{loading ? 'Creating Account...' : 'Complete Sign Up'}</span>
+              <span>{loading ? 'Creating Account...' : 'Create account'}</span>
               <ArrowRight size={16} />
             </button>
           </form>
@@ -645,14 +658,14 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
           <form onSubmit={handleLoginSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <div>
               <label style={{ display: 'block', fontSize: '11px', fontWeight: '700', color: T.isLight ? '#000000' : T.textMuted2, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>
-                Email Address
+                Email address
               </label>
               <div style={{ position: 'relative' }}>
                 <input
                   type="email"
                   style={{
                     width: '100%', height: '42px', background: T.inputBg,
-                    border: '1.5px solid #000000', borderRadius: '12px',
+                    border: '1px solid var(--line)', borderRadius: '12px',
                     paddingLeft: '38px', paddingRight: '14px', fontSize: '14px',
                     color: T.textPrimary, outline: 'none', fontWeight: '600'
                   }}
@@ -674,7 +687,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
                   type="password"
                   style={{
                     width: '100%', height: '42px', background: T.inputBg,
-                    border: '1.5px solid #000000', borderRadius: '12px',
+                    border: '1px solid var(--line)', borderRadius: '12px',
                     paddingLeft: '38px', paddingRight: '14px', fontSize: '14px',
                     color: T.textPrimary, outline: 'none', fontWeight: '600'
                   }}
@@ -695,12 +708,12 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess, onSuccess, i
                 width: '100%', height: '48px', borderRadius: '48px',
                 fontSize: '15px', fontWeight: '800', color: '#FFFFFF',
                 background: '#000000',
-                border: '2px solid #000000', cursor: loading ? 'not-allowed' : 'pointer',
+                border: '1px solid var(--line)', cursor: loading ? 'not-allowed' : 'pointer',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
                 marginTop: '10px', boxShadow: '0 8px 24px rgba(0, 0, 0, 0.25)', transition: 'all 0.25s ease'
               }}
             >
-              <span>{loading ? 'Authenticating...' : 'Sign In'}</span>
+              <span>{loading ? 'Authenticating...' : 'Sign in'}</span>
               <ArrowRight size={16} />
             </button>
           </form>

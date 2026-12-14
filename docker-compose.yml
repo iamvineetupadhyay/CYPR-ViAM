@@ -6,15 +6,17 @@ services:
     container_name: cypr-moviehub
     restart: unless-stopped
     ports:
-      - "4000:4000"
+      - "127.0.0.1:${CYPR_HTTP_PORT:-4000}:4000"
+    env_file:
+      - server/.env
     environment:
       - NODE_ENV=production
       - PORT=4000
-      - JWT_SECRET=cypr_super_secret_jwt_key_2026
-      - RESEND_API_KEY=${RESEND_API_KEY}
     volumes:
       - cypr_sqlite_data:/app/server/data
+      - cypr_uploads:/app/server/uploads
 
 volumes:
   cypr_sqlite_data:
     driver: local
+  cypr_uploads:

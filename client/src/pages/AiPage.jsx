@@ -4,9 +4,10 @@ import {
   Volume2, VolumeX, Trash2, Plus, MessageSquare, Film, Home,
   Menu, X, Play, Compass, Lightbulb, HelpCircle, Film as MovieIcon,
   Flame, Clapperboard, ChevronRight, Share2, ExternalLink, Zap,
-  ThumbsUp, ThumbsDown, RefreshCw, MessageCircle, Sun, Moon
+  ThumbsUp, ThumbsDown, RefreshCw, MessageCircle, Sun, Moon,
+  PanelLeftClose, PanelLeftOpen, PanelLeft
 } from 'lucide-react';
-import HeaderProfileMenu from '../components/HeaderProfileMenu';
+import RoomServiceHeader from '../components/RoomServiceHeader';
 import FormattedAiResponse from '../components/FormattedAiResponse';
 import VoiceAssistant from '../components/VoiceAssistant';
 import { SERVER_URL } from '../utils/apiUrl';
@@ -22,11 +23,12 @@ export default function AiPage({
   onOpenHome,
   onOpenCinema,
   onOpenChat,
+  onOpenRooms,
   onOpenProfile,
   onLeave,
   onToggleTheme,
   onGlobalVoiceAction,
-  theme = 'dark'
+  theme = 'light'
 }) {
   const T = getT(theme);
 
@@ -59,7 +61,7 @@ export default function AiPage({
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed[0].id;
       }
-    } catch {}
+    } catch { }
     return 'session_init';
   });
 
@@ -74,7 +76,19 @@ export default function AiPage({
 
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(() => typeof window !== 'undefined' ? window.innerWidth > 768 : true);
+  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' ? window.innerWidth < 768 : false);
+  const [sidebarOpen, setSidebarOpen] = useState(() => typeof window !== 'undefined' ? window.innerWidth >= 768 : false);
+
+  useEffect(() => {
+    const handleResize = () => {
+      const mobile = window.innerWidth < 768;
+      setIsMobile(mobile);
+      if (mobile) setSidebarOpen(false);
+      else setSidebarOpen(true);
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
   const [copiedId, setCopiedId] = useState(null);
   const [speakingId, setSpeakingId] = useState(null);
   const [isListening, setIsListening] = useState(false);
@@ -269,9 +283,11 @@ export default function AiPage({
         content: m.text
       }));
 
+      const token = sessionStorage.getItem('cypr_auth_token') || localStorage.getItem('cypr_auth_token');
+      if (!token) throw new Error('Sign in again to use ViAM AI.');
       const res = await fetch(`${SERVER_URL}/api/ai/chat`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           message: textToSend,
           conversationHistory: convHistory,
@@ -279,7 +295,20 @@ export default function AiPage({
         })
       });
 
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) {
+        const error = await res.json().catch(() => ({}));
+        if (res.status === 401 || res.status === 403) throw new Error('Sign in again to use ViAM AI.');
+        if (res.status === 429 && (error.code === 'AI_CREDITS_EXHAUSTED' || error.error?.startsWith?.('Free plan limit reached'))) {
+          const limitNotice = {
+            id: `ai-limit-${Date.now()}`, role: 'assistant', kind: 'quota',
+            text: error.error, timestamp: Date.now()
+          };
+          setSessions(previous => previous.map(session => session.id === activeSessionId
+            ? { ...session, messages: [...session.messages, limitNotice] } : session));
+          return;
+        }
+        throw new Error(error.error || 'ViAM AI could not reply. Try again in a moment.');
+      }
       const data = await res.json();
 
       const aiReply = data.reply || 'I am having trouble processing that right now. Please try again!';
@@ -309,7 +338,7 @@ export default function AiPage({
       const errorMessage = {
         id: `ai-err-${Date.now()}`,
         role: 'assistant',
-        text: `⚠️ **Connection Note:** Could not connect to the Groq AI service. Please verify server connectivity or try again in a moment.\n\n*Error details: ${err.message}*`,
+        text: err instanceof TypeError ? 'Could not reach the CYPR server. Check your connection and try again.' : err.message,
         timestamp: Date.now()
       };
       setSessions(prev => prev.map(s => {
@@ -354,870 +383,734 @@ export default function AiPage({
   ];
 
   return (
-    <div style={{
+    <div className="ai-page app-surface" style={{
       display: 'flex',
+      flexDirection: 'column',
       height: '100dvh',
       minHeight: '100vh',
       width: '100vw',
       maxWidth: '100%',
-      background: T.isLight ? T.pageBg : '#08090e',
-      backgroundImage: T.isLight ? 'none' : `
-        radial-gradient(circle at 10% 20%, rgba(168, 85, 247, 0.08) 0%, transparent 45%),
-        radial-gradient(circle at 90% 80%, rgba(56, 189, 248, 0.06) 0%, transparent 45%),
-        radial-gradient(circle at 50% 50%, #0d0f17 0%, #06070a 100%)
-      `,
+      background: 'transparent',
       color: T.textPrimary,
-      fontFamily: 'Plus Jakarta Sans, Inter, sans-serif',
+      fontFamily: "var(--sans)",
       overflow: 'hidden',
+      position: 'relative',
       transition: 'background 0.4s ease, color 0.35s ease'
     }}>
+      {/* Persistent Pastel Tricolor Mesh Background */}
+      <div className="bg" aria-hidden="true"><i className="g"></i><i className="h"></i></div>
 
+      {/* Global Top Floating Pill Header (No Duplicate Sidebar Toggle) */}
+      <RoomServiceHeader
+        activePage="ai"
+        roomId={roomId}
+        currentUser={currentUser}
+        theme={theme}
+        onOpenHome={onOpenHome}
+        onOpenProfile={onOpenProfile}
+        onLeave={onLeave}
+        onToggleTheme={onToggleTheme}
+        onNavigate={(target) => target === 'home' ? onOpenHome?.() : target === 'cinema' ? onOpenCinema?.() : target === 'chat' ? onOpenChat?.() : target === 'rooms' ? onOpenRooms?.() : target === 'friends' ? onOpenHome?.() : null}
+        tools={<VoiceAssistant onGlobalVoiceAction={onGlobalVoiceAction} theme={theme} showLabel={false} />}
+      />
 
-      {/* ══════════════════════════════════════════════════════════════
-          1. GEMINI-STYLE COLLAPSIBLE SIDEBAR (PRESERVED SESSIONS ONLY)
-      ══════════════════════════════════════════════════════════════ */}
-      <aside style={{
-        width: sidebarOpen ? 290 : 0,
-        minWidth: sidebarOpen ? 290 : 0,
-        height: '100%',
-        background: T.sidebarBg,
-        backdropFilter: 'blur(24px)',
-        borderRight: sidebarOpen ? `1px solid ${T.sidebarBorder}` : 'none',
-        display: 'flex',
-        flexDirection: 'column',
-        transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-        overflow: 'hidden',
-        zIndex: 20
-      }}>
-        {/* Sidebar Brand Header */}
-        <div style={{
-          height: 64,
-          padding: '0 20px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          borderBottom: `1px solid ${T.sidebarBorder}`,
-          flexShrink: 0
-        }}>
-          <img
-            src="/viam_logo.png"
-            alt="ViAM AI"
+      {/* Workspace Body Below Header */}
+      <div style={{ flex: 1, display: 'flex', minHeight: 0, position: 'relative', overflow: 'hidden', zIndex: 2 }}>
+
+        {/* Mobile Backdrop */}
+        {sidebarOpen && isMobile && (
+          <div
+            onClick={() => setSidebarOpen(false)}
             style={{
-              height: 42,
-              width: 'auto',
-              objectFit: 'contain',
-              filter: 'drop-shadow(0 2px 10px rgba(168, 85, 247, 0.5))'
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(29, 29, 31, 0.25)',
+              backdropFilter: 'blur(6px)',
+              zIndex: 25
             }}
           />
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
+        )}
+
+        {/* STATE A: Collapsed Sidebar (Single Floating Top-Left Pill) */}
+        {!sidebarOpen && (
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(true)}
+            className="ai-floating-sidebar-toggle"
+            style={{
+              position: 'absolute',
+              top: '14px',
+              left: '20px',
+              zIndex: 30,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '8px 14px',
+              borderRadius: '9999px',
+              background: T.isLight ? 'rgba(255, 255, 255, 0.72)' : 'rgba(22, 22, 24, 0.82)',
+              backdropFilter: 'blur(20px) saturate(180%)',
+              WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+              border: T.isLight ? '1px solid rgba(255, 255, 255, 0.90)' : '1px solid rgba(255, 255, 255, 0.16)',
+              boxShadow: '0 6px 20px rgba(0, 0, 0, 0.04)',
+              cursor: 'pointer',
+              color: T.isLight ? '#1D1D1F' : '#fafafa'
+            }}
+            title="Open Conversations"
+            aria-label="Open Conversations"
+          >
+            <PanelLeftOpen size={16} strokeWidth={1.6} />
+            <span style={{ fontSize: '13.5px', fontWeight: 600 }}>Conversations</span>
             <span style={{
-              fontWeight: 800,
-              fontSize: 15,
-              letterSpacing: '0.5px',
-              background: 'linear-gradient(135deg, #ffffff 0%, #c084fc 100%)',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent'
+              width: '20px', height: '20px', borderRadius: '9999px',
+              background: T.isLight ? 'rgba(255, 255, 255, 0.9)' : 'rgba(255, 255, 255, 0.12)',
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: '11px', fontWeight: 600,
+              color: T.isLight ? '#515154' : '#d4d4d8'
             }}>
-              ViAM AI
+              {sessions.length}
             </span>
-            <span style={{ fontSize: 10, color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.6px' }}>
-              Cinema Intelligence
-            </span>
-          </div>
-        </div>
-
-        {/* "+ New Cinema Chat" Button (Pushed down nicely below header line) */}
-        <div style={{ padding: '16px 16px 10px', display: 'flex', alignItems: 'center' }}>
-          <button
-            onClick={handleCreateNewChat}
-            style={{
-              flex: 1,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 10,
-              background: T.isLight
-                ? 'linear-gradient(135deg, rgba(168, 85, 247, 0.12) 0%, rgba(236, 72, 153, 0.08) 100%)'
-                : 'linear-gradient(135deg, rgba(168, 85, 247, 0.16) 0%, rgba(236, 72, 153, 0.12) 100%)',
-              border: `1px solid ${T.isLight ? 'rgba(168, 85, 247, 0.35)' : 'rgba(168, 85, 247, 0.4)'}`,
-              borderRadius: 16,
-              padding: '12px 18px',
-              color: T.isLight ? '#7e22ce' : '#ffffff',
-              fontSize: '13.5px',
-              fontWeight: 800,
-              cursor: 'pointer',
-              transition: 'all 0.2s ease',
-              boxShadow: T.isLight ? '0 2px 10px rgba(168, 85, 247, 0.12)' : '0 4px 18px rgba(168, 85, 247, 0.25)'
-            }}
-            onMouseEnter={e => {
-              e.currentTarget.style.borderColor = '#c084fc';
-              e.currentTarget.style.boxShadow = '0 6px 24px rgba(168, 85, 247, 0.4)';
-              e.currentTarget.style.transform = 'translateY(-1px)';
-            }}
-            onMouseLeave={e => {
-              e.currentTarget.style.borderColor = 'rgba(168, 85, 247, 0.4)';
-              e.currentTarget.style.boxShadow = '0 4px 18px rgba(168, 85, 247, 0.25)';
-              e.currentTarget.style.transform = '';
-            }}
-          >
-            <Plus size={16} color={T.isLight ? '#7e22ce' : '#c084fc'} />
-            <span>+ New Cinema Chat</span>
           </button>
-        </div>
+        )}
 
-        {/* Recent Chat Sessions List (Gemini History) */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div style={{
-            fontSize: 11,
-            fontWeight: 800,
-            color: T.textMuted2,
-            padding: '6px 8px',
-            textTransform: 'uppercase',
-            letterSpacing: '0.8px',
+        {/* STATE B: Expanded Sidebar (Detached Floating Frosted Glass Card) */}
+        {sidebarOpen && (
+          <aside style={{
+            position: isMobile ? 'fixed' : 'relative',
+            top: isMobile ? '12px' : undefined,
+            left: isMobile ? '12px' : undefined,
+            bottom: isMobile ? '12px' : undefined,
+            width: isMobile ? 'min(82vw, 290px)' : '276px',
+            minWidth: isMobile ? undefined : '276px',
+            height: isMobile ? 'calc(100dvh - 24px)' : 'calc(100% - 28px)',
+            margin: isMobile ? 0 : '12px 0 16px 16px',
+            borderRadius: '26px',
+            background: T.isLight ? 'rgba(255, 255, 255, 0.62)' : 'rgba(18, 18, 20, 0.78)',
+            backdropFilter: 'blur(24px) saturate(180%)',
+            WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+            border: T.isLight ? '1px solid rgba(255, 255, 255, 0.88)' : '1px solid rgba(255, 255, 255, 0.14)',
+            boxShadow: '0 12px 36px rgba(0, 0, 0, 0.05)',
+            padding: '18px 14px',
             display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between'
+            flexDirection: 'column',
+            overflow: 'hidden',
+            zIndex: 30,
+            boxSizing: 'border-box'
           }}>
-            <span>Recent Chats</span>
-            <span style={{ fontSize: 10, color: '#475569' }}>{sessions.length}</span>
-          </div>
-
-          {sessions.map((session) => {
-            const isActive = session.id === activeSessionId;
-            return (
-              <div
-                key={session.id}
-                onClick={() => {
-                  setActiveSessionId(session.id);
-                  setStreamingMsgId(null);
-                  setStreamingText('');
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 10,
-                  padding: '10px 12px',
-                  borderRadius: 12,
-                  background: isActive
-                    ? T.aiSidebarSessionActive
-                    : T.aiSidebarSessionBg,
-                  border: isActive
-                    ? `1.5px solid ${T.aiSidebarSessionBorder}`
-                    : `1px solid ${T.border1}`,
-                  color: isActive ? (T.isLight ? '#7c3aed' : '#f8fafc') : T.textMuted1,
-                  fontSize: '12.5px',
-                  fontWeight: isActive ? 700 : 500,
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                  position: 'relative'
-                }}
-                onMouseEnter={e => {
-                  if (!isActive) {
-                    e.currentTarget.style.background = T.isLight ? 'rgba(0, 0, 0, 0.05)' : 'rgba(255, 255, 255, 0.06)';
-                    e.currentTarget.style.color = T.textPrimary;
-                  }
-                }}
-                onMouseLeave={e => {
-                  if (!isActive) {
-                    e.currentTarget.style.background = T.aiSidebarSessionBg;
-                    e.currentTarget.style.color = T.textMuted1;
-                  }
-                }}
-              >
-                <MessageSquare size={14} color={isActive ? '#a855f7' : T.textMuted3} />
-                <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {session.title || 'Cinema Chat'}
+            {/* Sidebar Header Row */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 4px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '15px', fontWeight: 700, color: T.isLight ? '#1D1D1F' : '#fafafa' }}>
+                  Conversations
                 </span>
-
-                {/* Delete Single Session Icon */}
-                <button
-                  onClick={(e) => handleDeleteSession(e, session.id)}
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    color: T.textMuted3,
-                    cursor: 'pointer',
-                    padding: 4,
-                    borderRadius: 6,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    opacity: isActive ? 1 : 0.6,
-                    transition: 'all 0.15s ease'
-                  }}
-                  onMouseEnter={e => {
-                    e.currentTarget.style.color = '#ef4444';
-                    e.currentTarget.style.opacity = '1';
-                  }}
-                  onMouseLeave={e => {
-                    e.currentTarget.style.color = T.textMuted3;
-                    e.currentTarget.style.opacity = isActive ? '1' : '0.6';
-                  }}
-                  title="Delete chat"
-                >
-                  <Trash2 size={12} />
-                </button>
+                <span style={{
+                  fontSize: '11px', fontWeight: 600,
+                  color: T.isLight ? '#515154' : '#d4d4d8',
+                  background: T.isLight ? 'rgba(255, 255, 255, 0.88)' : 'rgba(255, 255, 255, 0.12)',
+                  padding: '2px 8px', borderRadius: '9999px'
+                }}>
+                  {sessions.length}
+                </span>
               </div>
-            );
-          })}
-        </div>
-
-        {/* Sidebar Footer */}
-        <div style={{ padding: '16px', borderTop: `1px solid ${T.sidebarBorder}`, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11, color: T.textMuted3 }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              <Zap size={11} color="#22c55e" /> Groq 70B Fast
-            </span>
-            <span>Room: {roomId}</span>
-          </div>
-
-          <button
-            onClick={handleClearAllHistory}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 6,
-              background: 'rgba(239, 68, 68, 0.08)',
-              border: '1px solid rgba(239, 68, 68, 0.2)',
-              color: '#ef4444',
-              padding: '8px 12px',
-              borderRadius: 10,
-              fontSize: 11.5,
-              fontWeight: 600,
-              cursor: 'pointer',
-              transition: 'all 0.15s ease'
-            }}
-            onMouseEnter={e => e.currentTarget.style.background = 'rgba(239, 68, 68, 0.18)'}
-            onMouseLeave={e => e.currentTarget.style.background = 'rgba(239, 68, 68, 0.08)'}
-          >
-            <Trash2 size={12} />
-            <span>Clear All Chats</span>
-          </button>
-        </div>
-      </aside>
-
-      {/* ══════════════════════════════════════════════════════════════
-          2. MAIN GEMINI CONVERSATION CONTAINER
-      ══════════════════════════════════════════════════════════════ */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%', position: 'relative' }}>
-
-        {/* Top Header Bar */}
-        <header style={{
-          height: 64,
-          padding: '0 16px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          background: T.headerBg,
-          backdropFilter: 'blur(24px)',
-          borderBottom: `1px solid ${T.headerBorder}`,
-          zIndex: 50,
-          position: 'sticky',
-          top: 0,
-          flexShrink: 0,
-          transition: 'background 0.35s ease, border-color 0.3s ease'
-        }}>
-          {/* Left: Website Logo on Left + Sidebar Toggle Button on Right */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            {/* 1. Website Logo First */}
-            <div
-              onClick={onOpenHome}
-              style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }}
-              title="Return to Home Hub"
-            >
-              <img
-                src="/viam_logo.png"
-                alt="CYPR ViAM"
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(false)}
                 style={{
-                  height: 48,
-                  width: 'auto',
-                  objectFit: 'contain',
-                  filter: 'drop-shadow(0 2px 14px rgba(168,85,247,0.5))',
-                  transition: 'transform 0.2s ease'
+                  width: '32px', height: '32px', borderRadius: '9999px',
+                  background: T.isLight ? 'rgba(255, 255, 255, 0.82)' : 'rgba(255, 255, 255, 0.08)',
+                  border: T.isLight ? '1px solid #FFFFFF' : '1px solid rgba(255, 255, 255, 0.14)',
+                  color: T.isLight ? '#1D1D1F' : '#fafafa',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  cursor: 'pointer'
                 }}
-                onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.05)'}
-                onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
-              />
+                title="Collapse sidebar"
+                aria-label="Collapse sidebar"
+              >
+                <PanelLeftClose size={15} strokeWidth={1.6} />
+              </button>
             </div>
 
-            {/* 2. Sidebar Toggle Button on Right Side of Logo */}
+            {/* Primary New Chat Button */}
             <button
-              onClick={() => setSidebarOpen(!sidebarOpen)}
+              onClick={handleCreateNewChat}
+              type="button"
               style={{
-                background: T.pillBg,
-                border: `1px solid ${T.pillBorder}`,
-                color: T.textPrimary,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: 36,
-                height: 36,
-                borderRadius: 10,
-                transition: 'all 0.15s ease'
+                width: '100%',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px',
+                background: T.isLight ? '#1D1D1F' : '#fafafa',
+                color: T.isLight ? '#FFFFFF' : '#0a0a0a',
+                border: 'none',
+                padding: '11px 16px',
+                borderRadius: '9999px',
+                fontSize: '13.5px',
+                fontWeight: 600,
+                margin: '16px 0 20px',
+                cursor: 'pointer'
               }}
-              title="Toggle Sidebar"
-              onMouseEnter={e => e.currentTarget.style.background = T.border2}
-              onMouseLeave={e => e.currentTarget.style.background = T.pillBg}
             >
-              <Menu size={18} />
+              <Plus size={15} strokeWidth={1.8} />
+              <span>New cinema chat</span>
             </button>
-          </div>
 
-          {/* Right Navigation & Profile */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <div className="desktop-only-nav" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <button
-                onClick={onOpenHome}
-                className="cinema-header-pill"
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: '50%',
-                  background: T.pillBg,
-                  border: `1px solid ${T.pillBorder}`,
-                  color: T.pillText,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
-                }}
-                title="Return to Home Hub"
-              >
-                <Home size={16} />
-              </button>
+            {/* Recent Chat Sessions List */}
+            <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <div style={{
+                fontSize: '10.5px',
+                fontWeight: 600,
+                color: T.isLight ? '#515154' : '#a3a3a3',
+                padding: '0 8px',
+                marginBottom: '4px',
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em'
+              }}>
+                RECENT CHATS
+              </div>
 
-              <button
-                onClick={onOpenCinema}
-                className="cinema-header-pill"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  background: T.pillBg,
-                  border: `1px solid ${T.pillBorder}`,
-                  color: T.pillText,
-                  padding: '6px 14px',
-                  borderRadius: 20,
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: 'pointer'
-                }}
-                onMouseEnter={e => {
-                  e.currentTarget.style.background = 'rgba(255, 85, 0, 0.15)';
-                  e.currentTarget.style.borderColor = 'rgba(255, 85, 0, 0.4)';
-                  e.currentTarget.style.color = '#ff7733';
-                }}
-                onMouseLeave={e => {
-                  e.currentTarget.style.background = T.pillBg;
-                  e.currentTarget.style.borderColor = T.pillBorder;
-                  e.currentTarget.style.color = T.pillText;
-                }}
-                title="Open 4K Cinema Theater"
-              >
-                <Film size={15} color="#ff7733" />
-                <span className="mobile-text-hidden">Cinema</span>
-              </button>
+              {sessions.map((session) => {
+                const isActive = session.id === activeSessionId;
+                return (
+                  <div
+                    key={session.id}
+                    onClick={() => {
+                      setActiveSessionId(session.id);
+                      setStreamingMsgId(null);
+                      setStreamingText('');
+                      if (isMobile) setSidebarOpen(false);
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      padding: '10px 12px',
+                      borderRadius: '14px',
+                      background: isActive
+                        ? (T.isLight ? 'rgba(255, 255, 255, 0.85)' : 'rgba(255, 255, 255, 0.14)')
+                        : 'transparent',
+                      border: isActive
+                        ? (T.isLight ? '1px solid #FFFFFF' : '1px solid rgba(255, 255, 255, 0.2)')
+                        : '1px solid transparent',
+                      color: T.isLight ? (isActive ? '#1D1D1F' : '#515154') : '#fafafa',
+                      fontSize: '13px',
+                      fontWeight: isActive ? 600 : 500,
+                      cursor: 'pointer',
+                      transition: 'all 0.15s ease'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
+                      <MessageSquare size={14} strokeWidth={1.5} color={T.isLight ? '#1D1D1F' : '#fafafa'} style={{ flexShrink: 0 }} />
+                      <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {session.title || 'New Cinema Chat'}
+                      </span>
+                    </div>
 
-              <button
-                onClick={onOpenChat}
-                className="cinema-header-pill"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  background: T.pillBg,
-                  border: `1px solid ${T.pillBorder}`,
-                  color: T.pillText,
-                  padding: '6px 14px',
-                  borderRadius: 20,
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: 'pointer'
-                }}
-                onMouseEnter={e => {
-                  e.currentTarget.style.background = 'rgba(34, 197, 94, 0.12)';
-                  e.currentTarget.style.borderColor = 'rgba(34, 197, 94, 0.4)';
-                  e.currentTarget.style.color = '#22c55e';
-                }}
-                onMouseLeave={e => {
-                  e.currentTarget.style.background = T.pillBg;
-                  e.currentTarget.style.borderColor = T.pillBorder;
-                  e.currentTarget.style.color = T.pillText;
-                }}
-                title="Open Chatting Messenger"
-              >
-                <MessageSquare size={15} color="#22c55e" />
-                <span className="mobile-text-hidden">Chat</span>
-              </button>
+                    <button
+                      type="button"
+                      onClick={(e) => handleDeleteSession(e, session.id)}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: T.isLight ? '#515154' : '#a3a3a3',
+                        cursor: 'pointer',
+                        padding: '4px',
+                        borderRadius: '6px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0
+                      }}
+                      title="Delete chat"
+                    >
+                      <Trash2 size={13} strokeWidth={1.5} />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
 
-            {/* Voice Assistant */}
-            <VoiceAssistant onGlobalVoiceAction={onGlobalVoiceAction} theme={theme} />
-
-            <div style={{ width: 1, height: 20, background: T.border2, margin: '0 2px' }} />
-
-            <HeaderProfileMenu
-              userAccount={currentUser}
-              onOpenProfile={onOpenProfile}
-              onOpenHistory={onOpenProfile}
-              onLogout={onLeave}
-              theme={theme}
-            />
-          </div>
-        </header>
-
-        {/* Chat Scrollable Area */}
-        <div className="ai-messages-scroll-area" style={{
-          flex: 1,
-          overflowY: 'auto',
-          padding: '24px 24px 140px',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center'
-        }}>
-          <div style={{ maxWidth: 860, width: '100%', display: 'flex', flexDirection: 'column', gap: 28 }}>
-
-            {/* 🌟 Welcome Gemini Screen (When Current Session is Blank) */}
-            {messages.length === 0 && (
+            {/* Anchored Sidebar Footer */}
+            <div style={{ marginTop: 'auto', paddingTop: '12px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <div style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'flex-start',
-                marginTop: 40,
-                animation: 'fadeIn 0.3s ease'
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                fontSize: '11px', color: T.isLight ? '#515154' : '#a3a3a3', padding: '0 6px'
               }}>
-                <div style={{
-                  fontSize: 'clamp(26px, 5.5vw, 42px)',
-                  fontWeight: 900,
-                  fontFamily: 'Outfit, sans-serif',
-                  lineHeight: 1.2,
-                  marginBottom: 8,
-                  background: 'linear-gradient(135deg, #a855f7 0%, #ec4899 40%, #38bdf8 100%)',
-                  WebkitBackgroundClip: 'text',
-                  WebkitTextFillColor: 'transparent',
-                  wordBreak: 'break-word'
-                }}>
-                  Hello, {currentUser?.name || 'Cinephile'}
-                </div>
-
-                <div style={{ fontSize: 'clamp(16px, 3.8vw, 24px)', fontWeight: 700, color: T.textMuted1, marginBottom: 28, lineHeight: 1.3 }}>
-                  How can ViAM AI assist your Cinema experience today?
-                </div>
-
-                {/* Gemini Suggestion Prompt Grid */}
-                <div style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-                  gap: 14,
-                  width: '100%'
-                }}>
-                  {starterPrompts.map((item, idx) => (
-                    <div
-                      key={idx}
-                      onClick={() => handleSendMessage(item.prompt)}
-                      style={{
-                        background: T.aiCardBg,
-                        border: `1px solid ${T.aiCardBorder}`,
-                        borderRadius: 18,
-                        padding: '18px 20px',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between',
-                        minHeight: 110,
-                        transition: 'all 0.2s ease',
-                        boxShadow: T.isLight ? '0 4px 16px rgba(0,0,0,0.06)' : '0 8px 24px rgba(0,0,0,0.3)',
-                        backdropFilter: 'blur(12px)'
-                      }}
-                      onMouseEnter={e => {
-                        e.currentTarget.style.borderColor = '#c084fc';
-                        e.currentTarget.style.transform = 'translateY(-2px)';
-                        e.currentTarget.style.background = T.isLight ? 'rgba(168, 85, 247, 0.08)' : 'rgba(168, 85, 247, 0.12)';
-                      }}
-                      onMouseLeave={e => {
-                        e.currentTarget.style.borderColor = T.aiCardBorder;
-                        e.currentTarget.style.transform = '';
-                        e.currentTarget.style.background = T.aiCardBg;
-                      }}
-                    >
-                      <div style={{ fontSize: 14, fontWeight: 800, color: T.textPrimary, marginBottom: 6 }}>
-                        {item.title}
-                      </div>
-                      <div style={{ fontSize: 12, color: T.textMuted1, lineHeight: 1.4 }}>
-                        {item.subtitle}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <Zap size={11} strokeWidth={1.6} color={T.isLight ? '#1D1D1F' : '#9EEFE5'} /> Groq 70B Fast
+                </span>
+                <span>Room: {roomId}</span>
               </div>
-            )}
 
-            {/* 💬 Conversation Stream */}
-            {messages.map((msg) => {
-              const isUser = msg.role === 'user';
-              const isStreamingThis = streamingMsgId === msg.id;
-              const displayText = isStreamingThis ? streamingText : msg.text;
+              <button
+                type="button"
+                onClick={handleClearAllHistory}
+                style={{
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
+                  background: T.isLight ? 'rgba(232, 199, 202, 0.35)' : 'rgba(232, 199, 202, 0.15)',
+                  border: T.isLight ? '1px solid rgba(255, 255, 255, 0.80)' : '1px solid rgba(232, 199, 202, 0.3)',
+                  color: T.isLight ? '#8F3D3D' : '#f5b8bc',
+                  padding: '9px 12px',
+                  borderRadius: '14px',
+                  fontSize: '12.5px',
+                  fontWeight: 600,
+                  cursor: 'pointer'
+                }}
+              >
+                <Trash2 size={13} strokeWidth={1.6} />
+                <span>Clear all chats</span>
+              </button>
+            </div>
+          </aside>
+        )}
 
-              return (
-                <div
-                  key={msg.id}
-                  style={{
-                    display: 'flex',
-                    flexDirection: isUser ? 'row-reverse' : 'row',
-                    gap: 16,
-                    alignItems: 'flex-start',
-                    width: '100%'
-                  }}
-                >
-                  {/* Gemini Sparkle / User Avatar Icon */}
+        {/* ══════════════════════════════════════════════════════════════
+          2. CENTERED MAIN AI STAGE
+      ══════════════════════════════════════════════════════════════ */}
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0, position: 'relative' }}>
+          {/* Chat Scrollable / Centered Area */}
+          <div className="ai-messages-scroll-area" style={{
+            flex: 1,
+            overflowY: 'auto',
+            padding: messages.length === 0 ? '24px' : '24px 24px 120px',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: messages.length === 0 && !isMobile ? 'center' : 'flex-start'
+          }}>
+            <div style={{ maxWidth: messages.length === 0 ? 680 : 860, width: '100%', display: 'flex', flexDirection: 'column', gap: messages.length === 0 ? 0 : 28 }}>
+
+              {/* Welcome Screen with Symmetrical 2x2 Bento Grid */}
+              {messages.length === 0 && (
+                <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                  <div className="ph" style={{ marginBottom: '28px', marginTop: 0, textAlign: 'center', width: '100%' }}>
+                    <h1 style={{ fontFamily: 'var(--sans)', fontSize: 'clamp(26px, 2.8vw, 36px)', fontWeight: 800, margin: '0 0 8px', color: T.isLight ? '#1D1D1F' : '#fafafa', letterSpacing: '-0.025em' }}>
+                      Hello, {currentUser?.name || 'Cinephile'}
+                    </h1>
+                    <p style={{ fontSize: '14px', color: T.isLight ? '#515154' : '#a3a3a3', maxWidth: '520px', margin: '0 auto', lineHeight: 1.5 }}>
+                      Your private cinema AI companion for recommendations, trivia, and <span className="hl">Synchronized Viewing</span>.
+                    </p>
+                  </div>
+
+                  {/* 2x2 Symmetrical Bento Grid */}
+                  <div className="ai-starter-grid" style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(2, 1fr)',
+                    gap: '14px',
+                    width: '100%',
+                    maxWidth: '680px'
+                  }}>
+                    {starterPrompts.map((item, idx) => (
+                      <article
+                        key={idx}
+                        className="ai-starter-card"
+                        onClick={() => handleSendMessage(item.prompt)}
+                        style={{
+                          padding: '18px 20px',
+                          borderRadius: '20px',
+                          background: T.isLight ? 'rgba(255, 255, 255, 0.65)' : 'rgba(255, 255, 255, 0.06)',
+                          backdropFilter: 'blur(20px)',
+                          WebkitBackdropFilter: 'blur(20px)',
+                          border: T.isLight ? '1px solid rgba(255, 255, 255, 0.88)' : '1px solid rgba(255, 255, 255, 0.14)',
+                          boxShadow: '0 6px 24px rgba(0, 0, 0, 0.03)',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between',
+                          gap: '6px',
+                          transition: 'transform 0.16s ease, background 0.16s ease'
+                        }}
+                      >
+                        <div style={{ fontSize: '14.5px', fontWeight: 700, color: T.isLight ? '#1D1D1F' : '#fafafa' }}>
+                          {item.title}
+                        </div>
+                        <div style={{ fontSize: '12.5px', color: T.isLight ? '#515154' : '#a3a3a3', lineHeight: 1.4 }}>
+                          {item.subtitle}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 💬 Conversation Stream */}
+              {messages.map((msg) => {
+                if (msg.kind === 'quota' || (msg.role === 'assistant' && msg.text?.startsWith('Free plan limit reached'))) {
+                  return (
+                    <section key={msg.id} className="ai-quota-card" role="status">
+                      <MessageSquare size={20} aria-hidden="true" />
+                      <div>
+                        <h3>Free plan limit reached</h3>
+                        <p>You can send up to 10 AI messages per day and 70 per week.</p>
+                        <p>Try again when your credits reset.</p>
+                        <button type="button" className="btn solid ai-quota-recharge" onClick={() => onNavigate('upgrade')}>
+                          Add Credits
+                        </button>
+                        <button type="button" className="btn outline" onClick={() => onNavigate('usage')}>View usage</button>
+                      </div>
+                    </section>
+                  );
+                }
+                const isUser = msg.role === 'user';
+                const isStreamingThis = streamingMsgId === msg.id;
+                const displayText = isStreamingThis ? streamingText : msg.text;
+
+                return (
+                  <div
+                    key={msg.id}
+                    style={{
+                      display: 'flex',
+                      flexDirection: isUser ? 'row-reverse' : 'row',
+                      gap: 16,
+                      alignItems: 'flex-start',
+                      width: '100%'
+                    }}
+                  >
+                    {/* Gemini Sparkle / User Avatar Icon */}
+                    <div style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: '50%',
+                      background: isUser
+                        ? 'var(--fg)'
+                        : 'var(--soft-bg)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: isUser ? 'var(--bg)' : 'var(--soft-fg)',
+                      flexShrink: 0,
+                      boxShadow: isUser ? '0 4px 12px rgba(2, 132, 199, 0.3)' : '0 4px 18px var(--line)',
+                      marginTop: 4
+                    }}>
+                      {isUser ? (
+                        currentUser?.avatar ? (
+                          <img src={currentUser.avatar} alt="User" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
+                        ) : (
+                          currentUser?.name?.charAt(0)?.toUpperCase() || 'U'
+                        )
+                      ) : (
+                        <Sparkles size={18} />
+                      )}
+                    </div>
+
+                    {/* Message Content Bubble / Markdown Canvas */}
+                    <div style={{
+                      maxWidth: isUser ? '72%' : '90%',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 8,
+                      flex: isUser ? 'none' : 1
+                    }}>
+                      {isUser ? (
+                        <div style={{
+                          background: T.aiUserBubbleBg,
+                          border: `1px solid ${T.border3}`,
+                          borderRadius: '20px 20px 4px 20px',
+                          padding: '12px 18px',
+                          color: '#ffffff',
+                          fontSize: '14px',
+                          lineHeight: 1.55,
+                          boxShadow: '0 8px 24px rgba(0,0,0,0.2)',
+                          backdropFilter: 'blur(16px)'
+                        }}>
+                          {msg.text}
+                        </div>
+                      ) : (
+                        <div style={{
+                          background: T.aiBubbleBg,
+                          border: `1px solid ${T.aiBubbleBorder}`,
+                          borderRadius: '20px 20px 20px 4px',
+                          padding: '18px 22px',
+                          color: T.textPrimary,
+                          boxShadow: T.isLight ? '0 4px 16px rgba(0, 0, 0, 0.05)' : '0 10px 30px rgba(0, 0, 0, 0.45)',
+                          backdropFilter: 'blur(20px)',
+                          position: 'relative'
+                        }}>
+                          <FormattedAiResponse text={displayText} onPlayMovie={onOpenCinema} theme={theme} />
+
+                          {/* Animated Typewriter Cursor */}
+                          {isStreamingThis && (
+                            <span style={{
+                              display: 'inline-block',
+                              width: 3,
+                              height: 16,
+                              background: '#c084fc',
+                              marginLeft: 4,
+                              animation: 'pulse 0.8s infinite',
+                              verticalAlign: 'middle'
+                            }} />
+                          )}
+                        </div>
+                      )}
+
+                      {/* Gemini Action Toolbar for AI responses */}
+                      {!isUser && !isStreamingThis && (
+                        <div style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          paddingLeft: 4,
+                          flexWrap: 'wrap'
+                        }}>
+                          <button
+                            onClick={() => handleCopy(msg.text, msg.id)}
+                            style={{
+                              background: T.pillBg,
+                              border: `1px solid ${T.pillBorder}`,
+                              color: copiedId === msg.id ? '#22c55e' : T.textMuted1,
+                              cursor: 'pointer',
+                              padding: '4px 10px',
+                              borderRadius: 12,
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 5,
+                              fontSize: '11.5px',
+                              fontWeight: 600,
+                              transition: 'all 0.15s ease'
+                            }}
+                            title="Copy response"
+                          >
+                            {copiedId === msg.id ? <Check size={12} color="#22c55e" /> : <Copy size={12} />}
+                            <span>{copiedId === msg.id ? 'Copied' : 'Copy'}</span>
+                          </button>
+
+                          <button
+                            onClick={() => handleSpeak(msg.text, msg.id)}
+                            style={{
+                              background: T.pillBg,
+                              border: `1px solid ${T.pillBorder}`,
+                              color: speakingId === msg.id ? '#38bdf8' : T.textMuted1,
+                              cursor: 'pointer',
+                              padding: '4px 10px',
+                              borderRadius: 12,
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 5,
+                              fontSize: '11.5px',
+                              fontWeight: 600,
+                              transition: 'all 0.15s ease'
+                            }}
+                            title={speakingId === msg.id ? 'Stop Speaking' : 'Read Aloud'}
+                          >
+                            {speakingId === msg.id ? <VolumeX size={13} color="#38bdf8" /> : <Volume2 size={13} />}
+                            <span>{speakingId === msg.id ? 'Listening...' : 'Listen'}</span>
+                          </button>
+
+                          <button
+                            onClick={() => handleSendMessage(null, true)}
+                            style={{
+                              background: T.pillBg,
+                              border: `1px solid ${T.pillBorder}`,
+                              color: T.textMuted1,
+                              cursor: 'pointer',
+                              padding: '4px 10px',
+                              borderRadius: 12,
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 5,
+                              fontSize: '11.5px',
+                              fontWeight: 600,
+                              transition: 'all 0.15s ease'
+                            }}
+                            title="Regenerate answer"
+                          >
+                            <RefreshCw size={12} />
+                            <span>Regenerate</span>
+                          </button>
+
+                          {/* Quick Cinema Jump if message mentions /play */}
+                          {msg.text.includes('/play') && (
+                            <button
+                              onClick={onOpenCinema}
+                              style={{
+                                background: 'linear-gradient(135deg, var(--tint) 0%, var(--tint) 100%)',
+                                border: '1px solid var(--tint)',
+                                color: 'var(--fg)',
+                                padding: '4px 12px',
+                                borderRadius: 12,
+                                fontSize: '11.5px',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 5
+                              }}
+                            >
+                              <Play size={11} fill="var(--fg)" />
+                              <span>Launch Player in Cinema</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {/* 🌌 Gemini Shimmering Thinking Waves Animation */}
+              {isLoading && (
+                <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
                   <div style={{
                     width: 36,
                     height: 36,
                     borderRadius: '50%',
-                    background: isUser
-                      ? 'linear-gradient(135deg, #0284c7, #0369a1)'
-                      : 'linear-gradient(135deg, #a855f7 0%, #ec4899 50%, #38bdf8 100%)',
+                    background: 'var(--soft-bg)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    color: '#fff',
-                    flexShrink: 0,
-                    boxShadow: isUser ? '0 4px 12px rgba(2, 132, 199, 0.3)' : '0 4px 18px rgba(168, 85, 247, 0.45)',
+                    color: 'var(--soft-fg)',
+                    boxShadow: 'none', border: '1px solid var(--line)',
                     marginTop: 4
                   }}>
-                    {isUser ? (
-                      currentUser?.avatar ? (
-                        <img src={currentUser.avatar} alt="User" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
-                      ) : (
-                        currentUser?.name?.charAt(0)?.toUpperCase() || 'U'
-                      )
-                    ) : (
-                      <Sparkles size={18} />
-                    )}
+                    <Sparkles size={18} />
                   </div>
 
-                  {/* Message Content Bubble / Markdown Canvas */}
                   <div style={{
-                    maxWidth: isUser ? '72%' : '90%',
+                    background: T.aiBubbleBg,
+                    border: `1px solid ${T.aiBubbleBorder}`,
+                    borderRadius: '20px 20px 20px 4px',
+                    padding: '16px 20px',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: 8,
-                    flex: isUser ? 'none' : 1
+                    gap: 10,
+                    minWidth: 260
                   }}>
-                    {isUser ? (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '13px', color: '#c084fc', fontWeight: 700 }}>
+                      <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#c084fc', animation: 'pulse 1s infinite' }} />
+                      ViAM AI is thinking...
+                    </div>
+
+                    {/* Gemini Shimmering Wave Skeleton */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                       <div style={{
-                        background: T.aiUserBubbleBg,
-                        border: `1px solid ${T.border3}`,
-                        borderRadius: '20px 20px 4px 20px',
-                        padding: '12px 18px',
-                        color: '#ffffff',
-                        fontSize: '14px',
-                        lineHeight: 1.55,
-                        boxShadow: '0 8px 24px rgba(0,0,0,0.2)',
-                        backdropFilter: 'blur(16px)'
-                      }}>
-                        {msg.text}
-                      </div>
-                    ) : (
+                        height: 10,
+                        borderRadius: 6,
+                        background: 'linear-gradient(90deg, var(--line) 0%, rgba(56,189,248,0.25) 50%, var(--line) 100%)',
+                        backgroundSize: '200% 100%',
+                        animation: 'shimmer 1.5s infinite linear',
+                        width: '90%'
+                      }} />
                       <div style={{
-                        background: T.aiBubbleBg,
-                        border: `1px solid ${T.aiBubbleBorder}`,
-                        borderRadius: '20px 20px 20px 4px',
-                        padding: '18px 22px',
-                        color: T.textPrimary,
-                        boxShadow: T.isLight ? '0 4px 16px rgba(0, 0, 0, 0.05)' : '0 10px 30px rgba(0, 0, 0, 0.45)',
-                        backdropFilter: 'blur(20px)',
-                        position: 'relative'
-                      }}>
-                        <FormattedAiResponse text={displayText} onPlayMovie={onOpenCinema} theme={theme} />
-
-                        {/* Animated Typewriter Cursor */}
-                        {isStreamingThis && (
-                          <span style={{
-                            display: 'inline-block',
-                            width: 3,
-                            height: 16,
-                            background: '#c084fc',
-                            marginLeft: 4,
-                            animation: 'pulse 0.8s infinite',
-                            verticalAlign: 'middle'
-                          }} />
-                        )}
-                      </div>
-                    )}
-
-                    {/* Gemini Action Toolbar for AI responses */}
-                    {!isUser && !isStreamingThis && (
-                      <div style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        paddingLeft: 4,
-                        flexWrap: 'wrap'
-                      }}>
-                        <button
-                          onClick={() => handleCopy(msg.text, msg.id)}
-                          style={{
-                            background: T.pillBg,
-                            border: `1px solid ${T.pillBorder}`,
-                            color: copiedId === msg.id ? '#22c55e' : T.textMuted1,
-                            cursor: 'pointer',
-                            padding: '4px 10px',
-                            borderRadius: 12,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 5,
-                            fontSize: '11.5px',
-                            fontWeight: 600,
-                            transition: 'all 0.15s ease'
-                          }}
-                          title="Copy response"
-                        >
-                          {copiedId === msg.id ? <Check size={12} color="#22c55e" /> : <Copy size={12} />}
-                          <span>{copiedId === msg.id ? 'Copied' : 'Copy'}</span>
-                        </button>
-
-                        <button
-                          onClick={() => handleSpeak(msg.text, msg.id)}
-                          style={{
-                            background: T.pillBg,
-                            border: `1px solid ${T.pillBorder}`,
-                            color: speakingId === msg.id ? '#38bdf8' : T.textMuted1,
-                            cursor: 'pointer',
-                            padding: '4px 10px',
-                            borderRadius: 12,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 5,
-                            fontSize: '11.5px',
-                            fontWeight: 600,
-                            transition: 'all 0.15s ease'
-                          }}
-                          title={speakingId === msg.id ? 'Stop Speaking' : 'Read Aloud'}
-                        >
-                          {speakingId === msg.id ? <VolumeX size={13} color="#38bdf8" /> : <Volume2 size={13} />}
-                          <span>{speakingId === msg.id ? 'Listening...' : 'Listen'}</span>
-                        </button>
-
-                        <button
-                          onClick={() => handleSendMessage(null, true)}
-                          style={{
-                            background: T.pillBg,
-                            border: `1px solid ${T.pillBorder}`,
-                            color: T.textMuted1,
-                            cursor: 'pointer',
-                            padding: '4px 10px',
-                            borderRadius: 12,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 5,
-                            fontSize: '11.5px',
-                            fontWeight: 600,
-                            transition: 'all 0.15s ease'
-                          }}
-                          title="Regenerate answer"
-                        >
-                          <RefreshCw size={12} />
-                          <span>Regenerate</span>
-                        </button>
-
-                        {/* Quick Cinema Jump if message mentions /play */}
-                        {msg.text.includes('/play') && (
-                          <button
-                            onClick={onOpenCinema}
-                            style={{
-                              background: 'linear-gradient(135deg, rgba(255, 85, 0, 0.2) 0%, rgba(255, 85, 0, 0.1) 100%)',
-                              border: '1px solid rgba(255, 85, 0, 0.4)',
-                              color: '#ff7733',
-                              padding: '4px 12px',
-                              borderRadius: 12,
-                              fontSize: '11.5px',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 5
-                            }}
-                          >
-                            <Play size={11} fill="#ff7733" />
-                            <span>Launch Player in Cinema</span>
-                          </button>
-                        )}
-                      </div>
-                    )}
+                        height: 10,
+                        borderRadius: 6,
+                        background: 'linear-gradient(90deg, var(--line) 0%, rgba(56,189,248,0.25) 50%, var(--line) 100%)',
+                        backgroundSize: '200% 100%',
+                        animation: 'shimmer 1.5s infinite linear',
+                        width: '65%'
+                      }} />
+                    </div>
                   </div>
                 </div>
-              );
-            })}
+              )}
 
-            {/* 🌌 Gemini Shimmering Thinking Waves Animation */}
-            {isLoading && (
-              <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
-                <div style={{
+              <div ref={messagesEndRef} />
+            </div>
+          </div>
+
+          {/* ══════════════════════════════════════════════════════════════
+            3. GEMINI FLOATING OMNIBAR INPUT CAPSULE
+        ══════════════════════════════════════════════════════════════ */}
+          {/* Floating Bottom Input Pill */}
+          <div className="ai-omnibar-container ai-composer-wrap" style={{
+            position: messages.length === 0 && !isMobile ? 'relative' : 'absolute',
+            bottom: messages.length === 0 && !isMobile ? undefined : 0,
+            left: 0,
+            right: 0,
+            marginTop: messages.length === 0 && !isMobile ? '0' : undefined,
+            padding: messages.length === 0 && !isMobile ? '4px 24px 24px' : '12px clamp(12px, 3vw, 24px) max(14px, env(safe-area-inset-bottom))',
+            background: 'transparent',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: '8px'
+          }}>
+            <div className="ai-composer-pill" style={{
+              maxWidth: 680,
+              width: '100%',
+              background: T.isLight ? 'rgba(255, 255, 255, 0.82)' : 'rgba(255, 255, 255, 0.08)',
+              border: T.isLight ? '1px solid #FFFFFF' : '1px solid rgba(255, 255, 255, 0.16)',
+              borderRadius: '9999px',
+              padding: '7px 9px 7px 20px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              boxShadow: '0 8px 28px rgba(0, 0, 0, 0.05)',
+              backdropFilter: 'blur(24px)',
+              WebkitBackdropFilter: 'blur(24px)',
+              transition: 'all 0.2s ease'
+            }}>
+              <textarea
+                ref={textareaRef}
+                value={input}
+                onChange={e => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Ask ViAM AI"
+                rows={1}
+                style={{
+                  flex: 1,
+                  background: 'transparent',
+                  border: 'none',
+                  color: T.isLight ? '#1D1D1F' : '#fafafa',
+                  fontSize: '14px',
+                  outline: 'none',
+                  resize: 'none',
+                  maxHeight: 120,
+                  fontFamily: 'inherit',
+                  lineHeight: 1.4
+                }}
+              />
+
+              <button
+                className="ai-composer-mic"
+                onClick={toggleSpeechRecognition}
+                style={{
                   width: 36,
                   height: 36,
                   borderRadius: '50%',
-                  background: 'linear-gradient(135deg, #a855f7 0%, #ec4899 50%, #38bdf8 100%)',
+                  background: isListening ? '#dc2626' : (T.isLight ? 'rgba(255, 255, 255, 0.88)' : 'rgba(255, 255, 255, 0.1)'),
+                  border: T.isLight ? '1px solid rgba(29, 29, 31, 0.08)' : '1px solid rgba(255, 255, 255, 0.14)',
+                  color: isListening ? '#fff' : (T.isLight ? '#1D1D1F' : '#fafafa'),
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: '#fff',
-                  boxShadow: '0 4px 18px rgba(168, 85, 247, 0.45)',
-                  marginTop: 4
-                }}>
-                  <Sparkles size={18} />
-                </div>
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease',
+                  flexShrink: 0
+                }}
+                title={isListening ? 'Stop Listening' : 'Voice Input'}
+              >
+                {isListening ? <MicOff size={16} strokeWidth={1.6} /> : <Mic size={16} strokeWidth={1.6} />}
+              </button>
 
-                <div style={{
-                  background: T.aiBubbleBg,
-                  border: `1px solid ${T.aiBubbleBorder}`,
-                  borderRadius: '20px 20px 20px 4px',
-                  padding: '16px 20px',
+              <button
+                onClick={() => handleSendMessage()}
+                disabled={!input.trim() || isLoading}
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: '50%',
+                  background: T.isLight ? '#1D1D1F' : '#fafafa',
+                  border: 'none',
+                  color: T.isLight ? '#FFFFFF' : '#0a0a0a',
+                  opacity: (!input.trim() || isLoading) ? 0.55 : 1,
                   display: 'flex',
-                  flexDirection: 'column',
-                  gap: 10,
-                  minWidth: 260
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '13px', color: '#c084fc', fontWeight: 700 }}>
-                    <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#c084fc', animation: 'pulse 1s infinite' }} />
-                    ViAM AI is thinking...
-                  </div>
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: input.trim() && !isLoading ? 'pointer' : 'default',
+                  transition: 'all 0.2s ease',
+                  flexShrink: 0
+                }}
+                title="Send to ViAM AI"
+              >
+                <Send size={15} strokeWidth={1.6} />
+              </button>
+            </div>
 
-                  {/* Gemini Shimmering Wave Skeleton */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <div style={{
-                      height: 10,
-                      borderRadius: 6,
-                      background: 'linear-gradient(90deg, rgba(168,85,247,0.1) 0%, rgba(56,189,248,0.25) 50%, rgba(168,85,247,0.1) 100%)',
-                      backgroundSize: '200% 100%',
-                      animation: 'shimmer 1.5s infinite linear',
-                      width: '90%'
-                    }} />
-                    <div style={{
-                      height: 10,
-                      borderRadius: 6,
-                      background: 'linear-gradient(90deg, rgba(168,85,247,0.1) 0%, rgba(56,189,248,0.25) 50%, rgba(168,85,247,0.1) 100%)',
-                      backgroundSize: '200% 100%',
-                      animation: 'shimmer 1.5s infinite linear',
-                      width: '65%'
-                    }} />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <div ref={messagesEndRef} />
-          </div>
-        </div>
-
-        {/* ══════════════════════════════════════════════════════════════
-            3. GEMINI FLOATING OMNIBAR INPUT CAPSULE
-        ══════════════════════════════════════════════════════════════ */}
-        <div className="ai-omnibar-container" style={{
-          position: 'absolute',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          padding: '16px 24px 20px',
-          background: T.aiOmnibarGradient,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: 8
-        }}>
-          <div style={{
-            maxWidth: 860,
-            width: '100%',
-            background: T.aiOmnibarBg,
-            border: T.aiOmnibarBorder,
-            borderRadius: 28,
-            padding: '10px 16px 10px 20px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 12,
-            boxShadow: T.isLight ? '0 12px 32px rgba(0, 0, 0, 0.08), 0 0 16px rgba(168, 85, 247, 0.1)' : '0 16px 40px rgba(0, 0, 0, 0.6), 0 0 24px rgba(168, 85, 247, 0.15)',
-            backdropFilter: 'blur(24px)',
-            transition: 'all 0.2s ease'
-          }}>
-            {/* Input Text Area */}
-            <textarea
-              ref={textareaRef}
-              value={input}
-              onChange={e => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Ask ViAM AI anything about movies, plots, endings, or type /play <movie>..."
-              rows={1}
-              style={{
-                flex: 1,
-                background: 'transparent',
-                border: 'none',
-                color: T.textPrimary,
-                fontSize: 14.5,
-                outline: 'none',
-                resize: 'none',
-                maxHeight: 120,
-                fontFamily: 'inherit',
-                lineHeight: 1.4
-              }}
-            />
-
-            {/* Voice Dictation Mic Button */}
-            <button
-              onClick={toggleSpeechRecognition}
-              style={{
-                width: 38,
-                height: 38,
-                borderRadius: '50%',
-                background: isListening ? '#ef4444' : T.pillBg,
-                border: `1px solid ${T.pillBorder}`,
-                color: isListening ? '#fff' : T.textPrimary,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
-              title={isListening ? 'Stop Listening' : 'Voice Input'}
-            >
-              {isListening ? <MicOff size={16} /> : <Mic size={16} />}
-            </button>
-
-            {/* Gradient Send Button */}
-            <button
-              onClick={() => handleSendMessage()}
-              disabled={!input.trim() || isLoading}
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: '50%',
-                background: input.trim() && !isLoading
-                  ? 'linear-gradient(135deg, #a855f7 0%, #ec4899 50%, #38bdf8 100%)'
-                  : (T.isLight ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.08)'),
-                border: 'none',
-                color: input.trim() && !isLoading ? '#fff' : (T.isLight ? '#94a3b8' : '#64748b'),
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: input.trim() && !isLoading ? 'pointer' : 'default',
-                transition: 'all 0.2s ease',
-                boxShadow: input.trim() && !isLoading ? '0 4px 16px rgba(168, 85, 247, 0.4)' : 'none'
-              }}
-              title="Send to ViAM AI"
-            >
-              <Send size={16} />
-            </button>
+            <span className="ai-omnibar-disclaimer" style={{ fontSize: 11, color: T.isLight ? '#515154' : '#a3a3a3' }}>
+              VIAM AI May Give Wrong Answers...
+            </span>
           </div>
 
-          <span className="ai-omnibar-disclaimer" style={{ fontSize: 11, color: T.textMuted3 }}>
-            ViAM AI Cinema Genie • Powered by Groq Llama 3.3 70B • Real-time cinema sync across lounge
-          </span>
         </div>
 
       </div>
-
     </div>
   );
 }

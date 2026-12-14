@@ -4,6 +4,7 @@
  * Non-blocking: guests without token are allowed read-only access.
  */
 const { verifyToken } = require('../utils/crypto');
+const DBService = require('../services/dbService');
 
 /**
  * Socket.IO middleware that optionally authenticates via JWT.
@@ -15,6 +16,10 @@ function socketAuthMiddleware(socket, next) {
   if (token) {
     const decoded = verifyToken(token);
     if (decoded) {
+      const user = decoded.email ? DBService.getUserByEmail(decoded.email) : null;
+      if (!user || user.id !== decoded.id || (decoded.sessionVersion || 0) !== user.sessionVersion || String(user.status || 'ACTIVE').toUpperCase() !== 'ACTIVE') {
+        return next(new Error('Account access is unavailable.'));
+      }
       socket.data.jwtUser = decoded;  // { id, email, name }
       socket.data.isAuthenticated = true;
       console.log(`🔐 [Socket Auth] Authenticated: ${decoded.email} (${socket.id})`);

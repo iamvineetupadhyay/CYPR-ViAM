@@ -36,7 +36,7 @@ export default function AiCinemaCompanion({ isOpen, onClose, currentMovie, socke
     try {
       const res = await fetch(`${getApiUrl()}/api/ai/trivia`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { Authorization: 'Bearer ' + (sessionStorage.getItem('cypr_auth_token') || localStorage.getItem('cypr_auth_token') || ''), 'Content-Type': 'application/json' },
         body: JSON.stringify({ movieTitle })
       });
       const data = await res.json();
@@ -62,10 +62,10 @@ export default function AiCinemaCompanion({ isOpen, onClose, currentMovie, socke
     try {
       const res = await fetch(`${getApiUrl()}/api/ai/chat`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { Authorization: 'Bearer ' + (sessionStorage.getItem('cypr_auth_token') || localStorage.getItem('cypr_auth_token') || ''), 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: textToSend.trim(),
-          conversationHistory: chatMessages.slice(-4),
+          conversationHistory: chatMessages.slice(-4).map(m => ({ role: m.isAI ? "assistant" : "user", content: m.text })),
           currentMovie: { title: movieTitle }
         })
       });
@@ -73,7 +73,7 @@ export default function AiCinemaCompanion({ isOpen, onClose, currentMovie, socke
       const aiMsg = {
         sender: 'ViAM AI',
         isAI: true,
-        text: data.reply || "I couldn't analyze this right now. Please check Groq API settings!"
+        text: data.reply || data.error || "Try again in a moment."
       };
       setChatMessages((prev) => [...prev, aiMsg]);
     } catch (err) {
@@ -100,9 +100,9 @@ export default function AiCinemaCompanion({ isOpen, onClose, currentMovie, socke
         height: 'calc(100vh - 84px)',
         background: T.surfaceModal,
         backdropFilter: 'blur(20px)',
-        border: '1px solid rgba(255, 85, 0, 0.25)',
+        border: '1px solid var(--tint)',
         borderRadius: '16px',
-        boxShadow: T.isLight ? '0 16px 40px rgba(0,0,0,0.12)' : '0 20px 50px rgba(0,0,0,0.8), 0 0 20px rgba(255, 85, 0, 0.15)',
+        boxShadow: T.isLight ? '0 16px 40px rgba(0,0,0,0.12)' : '0 20px 50px rgba(0,0,0,0.8), 0 0 20px var(--tint)',
         display: 'flex',
         flexDirection: 'column',
         zIndex: 100,
@@ -113,7 +113,7 @@ export default function AiCinemaCompanion({ isOpen, onClose, currentMovie, socke
       {/* Header */}
       <div style={{
         padding: '14px 16px',
-        background: T.isLight ? 'rgba(255,85,0,0.08)' : 'linear-gradient(135deg, rgba(255,85,0,0.15), rgba(0,0,0,0.4))',
+        background: T.isLight ? 'var(--tint)' : 'linear-gradient(135deg, var(--tint), rgba(0,0,0,0.4))',
         borderBottom: `1px solid ${T.borderDivider}`,
         display: 'flex',
         alignItems: 'center',
@@ -122,7 +122,7 @@ export default function AiCinemaCompanion({ isOpen, onClose, currentMovie, socke
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <div style={{
             width: '28px', height: '28px', borderRadius: '8px',
-            background: 'linear-gradient(135deg, #ff5500, #ea580c)',
+            background: 'linear-gradient(135deg, var(--fg), var(--fg))',
             display: 'flex', alignItems: 'center', justifyContent: 'center'
           }}>
             <Brain size={16} color="#fff" />
@@ -133,8 +133,8 @@ export default function AiCinemaCompanion({ isOpen, onClose, currentMovie, socke
                 ViAM AI Companion
               </span>
               <span style={{
-                fontSize: '9px', fontWeight: '800', background: 'rgba(255, 85, 0, 0.2)',
-                color: '#ff5500', padding: '2px 6px', borderRadius: '4px', border: '1px solid rgba(255, 85, 0, 0.4)'
+                fontSize: '9px', fontWeight: '800', background: 'var(--tint)',
+                color: 'var(--fg)', padding: '2px 6px', borderRadius: '4px', border: '1px solid var(--tint)'
               }}>
                 GROQ 70B
               </span>
@@ -169,8 +169,8 @@ export default function AiCinemaCompanion({ isOpen, onClose, currentMovie, socke
           style={{
             flex: 1, padding: '6px 8px', fontSize: '11px', fontWeight: '700', borderRadius: '8px',
             border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px',
-            background: activeTab === 'insights' ? 'rgba(255,85,0,0.18)' : 'transparent',
-            color: activeTab === 'insights' ? '#ea580c' : T.textMuted1
+            background: activeTab === 'insights' ? 'var(--tint)' : 'transparent',
+            color: activeTab === 'insights' ? 'var(--fg)' : T.textMuted1
           }}
         >
           <Sparkles size={12} /> Trivia & Secrets
@@ -180,8 +180,8 @@ export default function AiCinemaCompanion({ isOpen, onClose, currentMovie, socke
           style={{
             flex: 1, padding: '6px 8px', fontSize: '11px', fontWeight: '700', borderRadius: '8px',
             border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px',
-            background: activeTab === 'ask' ? 'rgba(255,85,0,0.18)' : 'transparent',
-            color: activeTab === 'ask' ? '#ea580c' : T.textMuted1
+            background: activeTab === 'ask' ? 'var(--tint)' : 'transparent',
+            color: activeTab === 'ask' ? 'var(--fg)' : T.textMuted1
           }}
         >
           <MessageSquare size={12} /> Ask ViAM AI
@@ -226,8 +226,8 @@ export default function AiCinemaCompanion({ isOpen, onClose, currentMovie, socke
                 onClick={fetchTrivia}
                 disabled={loadingTrivia}
                 style={{
-                  background: 'rgba(255,85,0,0.12)', border: '1px solid rgba(255,85,0,0.3)',
-                  color: '#ff7733', borderRadius: '20px', padding: '5px 12px', fontSize: '11px',
+                  background: 'var(--tint)', border: '1px solid var(--tint)',
+                  color: 'var(--fg)', borderRadius: '20px', padding: '5px 12px', fontSize: '11px',
                   fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px'
                 }}
               >
@@ -246,7 +246,7 @@ export default function AiCinemaCompanion({ isOpen, onClose, currentMovie, socke
               lineHeight: '1.6',
               color: T.textPrimary
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px', color: '#ff7733', fontWeight: '700' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px', color: 'var(--fg)', fontWeight: '700' }}>
                 <Zap size={14} />
                 <span>Cinema Insight</span>
               </div>
@@ -271,7 +271,7 @@ export default function AiCinemaCompanion({ isOpen, onClose, currentMovie, socke
                 style={{
                   alignSelf: msg.isAI ? 'flex-start' : 'flex-end',
                   maxWidth: '88%',
-                  background: msg.isAI ? T.surface2 : 'linear-gradient(135deg, #ff5500, #ea580c)',
+                  background: msg.isAI ? T.surface2 : 'linear-gradient(135deg, var(--fg), var(--fg))',
                   border: msg.isAI ? `1px solid ${T.border1}` : 'none',
                   borderRadius: '12px',
                   padding: '10px 12px',
@@ -280,7 +280,7 @@ export default function AiCinemaCompanion({ isOpen, onClose, currentMovie, socke
                   color: msg.isAI ? T.textPrimary : '#fff'
                 }}
               >
-                <div style={{ fontSize: '10px', fontWeight: '700', marginBottom: '3px', color: msg.isAI ? '#ff5500' : 'rgba(255,255,255,0.9)' }}>
+                <div style={{ fontSize: '10px', fontWeight: '700', marginBottom: '3px', color: msg.isAI ? 'var(--fg)' : 'rgba(255,255,255,0.9)' }}>
                   {msg.sender}
                 </div>
                 <div style={{ whiteSpace: 'pre-wrap' }}>{msg.text}</div>
@@ -293,7 +293,7 @@ export default function AiCinemaCompanion({ isOpen, onClose, currentMovie, socke
                 borderRadius: '10px',
                 padding: '8px 12px',
                 fontSize: '11px',
-                color: '#ff5500',
+                color: 'var(--fg)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px'
@@ -339,7 +339,7 @@ export default function AiCinemaCompanion({ isOpen, onClose, currentMovie, socke
             type="submit"
             disabled={!chatInput.trim()}
             style={{
-              background: '#ff5500',
+              background: 'var(--fg)',
               border: 'none',
               borderRadius: '8px',
               padding: '0 12px',

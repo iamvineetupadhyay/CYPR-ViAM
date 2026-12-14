@@ -2,14 +2,19 @@ const express = require('express');
 const router = express.Router();
 const GroqService = require('../services/groqService');
 
+const { authenticateToken } = require('../middleware/authMiddleware');
+const requireAiCredit = require('../middleware/aiCredit');
+router.use(authenticateToken);
+
 // 1. AI Chat Endpoint
 router.post('/chat', async (req, res) => {
   try {
     const { message, conversationHistory, currentMovie } = req.body || {};
-    if (!message || !message.trim()) {
+    if (typeof message !== 'string' || !message.trim() || message.length > 6000) {
       return res.status(400).json({ error: 'Message is required.' });
     }
 
+    if (!require('../services/dbService').reserveAiCredit(req.user.email)) return res.status(429).json({ code: 'AI_CREDITS_EXHAUSTED', error: 'Free plan limit reached (10 AI messages per day, 70 per week).' });
     const reply = await GroqService.getCompanionResponse(message, conversationHistory, currentMovie);
     res.json({ reply, timestamp: Date.now() });
   } catch (error) {
@@ -19,7 +24,7 @@ router.post('/chat', async (req, res) => {
 });
 
 // 2. AI Movie Recommendations & Smart Search (Watch History & Preference Aware)
-router.post('/recommend', async (req, res) => {
+router.post('/recommend', requireAiCredit, async (req, res) => {
   try {
     const { query, genre, mood, history, preferences } = req.body || {};
     let promptQuery = query || '';
@@ -94,7 +99,7 @@ router.post('/recommend', async (req, res) => {
 });
 
 // 3. AI Smart Replies Generator
-router.post('/smart-replies', async (req, res) => {
+router.post('/smart-replies', requireAiCredit, async (req, res) => {
   try {
     const { lastMessage, currentMovie } = req.body || {};
     const replies = await GroqService.getSmartReplies(lastMessage || 'Hey', currentMovie);
@@ -106,7 +111,7 @@ router.post('/smart-replies', async (req, res) => {
 });
 
 // 4. AI Movie Trivia
-router.post('/trivia', async (req, res) => {
+router.post('/trivia', requireAiCredit, async (req, res) => {
   try {
     const { movieTitle } = req.body || {};
     if (!movieTitle) return res.status(400).json({ error: 'Movie title is required.' });

@@ -1,508 +1,1199 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from 'react';
 import {
-  ArrowLeft, User, Mail, Phone, ShieldCheck, Film, Users,
-  Copy, Check, Trash2, ArrowRight, Video, Calendar, Heart,
-  Edit3, Save, X, Sparkles, Clock, Award, Star,
-  RefreshCw, LogOut
-} from "lucide-react";
-import HeaderProfileMenu from "../components/HeaderProfileMenu";
-import VoiceAssistant from "../components/VoiceAssistant";
-import { SERVER_URL } from "../utils/apiUrl";
-import { getT } from "../utils/themeTokens";
+  Activity, ArrowLeft, ArrowUpRight, User, Shield, Lock, Bell, Video, Mic,
+  MessageSquare, HardDrive, Film, Crown, Trash2, Download, RefreshCw,
+  Check, Key, Eye, EyeOff, Radio, Smartphone, AlertTriangle, X, Search, ChevronRight
+} from 'lucide-react';
+import AccountActivity from '../components/AccountActivity';
+import { SERVER_URL } from '../utils/apiUrl';
+import RoomServiceHeader from '../components/RoomServiceHeader';
+import Footer from '../components/Footer';
 
-const AVATAR_PRESETS = [
-  "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80",
-  "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80",
-  "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=200&q=80",
-  "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80",
-  "https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=200&q=80",
-  "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=80",
-  "https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&w=200&q=80",
-  "https://images.unsplash.com/photo-1552058544-f2b08422138a?auto=format&fit=crop&w=200&q=80",
-];
+  // Reusable ChaiUI Setting Row
+  const SettingRow = ({ title, description, children }) => (
+    <div className="sr">
+      <div>
+        <b>{title}</b>
+        {description && <small>{description}</small>}
+      </div>
+      <div>{children}</div>
+    </div>
+  );
 
-const GENRE_OPTIONS = ["Action", "Sci-Fi", "Romance", "Horror", "Comedy", "Thriller", "Anime", "Drama", "Documentary", "Fantasy"];
+export default function ProfilePage(props) {
+  const [profile, setProfile] = useState(null);
+  const [error, setError] = useState('');
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    const token = sessionStorage.getItem('cypr_auth_token') || localStorage.getItem('cypr_auth_token');
+    setError('');
+    setProfile(null);
+    fetch(SERVER_URL + '/api/auth/profile', { headers: { Authorization: 'Bearer ' + token }, signal: controller.signal, cache: 'no-store' })
+      .then(async response => {
+        if (!response.ok) throw new Error('Could not load settings. Check your connection and sign-in session.');
+        const data = await response.json();
+        if (!controller.signal.aborted) setProfile(data.user);
+      }).catch(error => { if (!controller.signal.aborted) setError(error.message); });
+    return () => controller.abort();
+  }, [props.userAccount?.email, attempt]);
+  if (!profile) return (
+    <div className="profile-page app-surface" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <div className="bg" aria-hidden="true"><i className="g"></i><i className="h"></i></div>
+      <main className="wrap" style={{ maxWidth: '520px', margin: '4rem auto', flex: 1 }}>
+        <div className="card" style={{ textAlign: 'center', padding: '2rem' }}>
+          <h1 style={{ fontFamily: 'var(--mont)', fontSize: '1.35rem', fontWeight: 600, margin: '0 0 0.5rem' }}>Settings</h1>
+          <p role="status" style={{ color: 'var(--mut)', marginBottom: '1.5rem' }}>{error || 'Loading your settings...'}</p>
+          <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+            {error && <button type="button" className="btn solid sm" onClick={() => retry(value => value + 1)}>Retry</button>}
+            <button type="button" className="btn outline sm" onClick={props.onBack}>Back to home</button>
+          </div>
+        </div>
+      </main>
+      <Footer onNavigate={props.onNavigate} />
+    </div>
+  );
+  return <ProfileForm {...props} userAccount={profile} onSaved={user => { setProfile(user); props.onSaved?.(user); }} />;
+}
 
-export default function ProfilePage({ userAccount, onBack, onRejoinRoom, onPlayShow, onOpenRooms, onLogout, onGlobalVoiceAction, theme = 'dark' }) {
-  const T = getT(theme);
+function ProfileForm({
+  userAccount,
+  roomId,
+  onSaved,
+  onBack,
+  onLogout,
+  onNavigate,
+  onToggleTheme,
+  theme = 'light'
+}) {
+  const [saving, setSaving] = useState(false);
+  const [toastMsg, setToastMsg] = useState('');
+  const [confirmDialog, setConfirmDialog] = useState(null); // { title, body, confirmLabel, requireText, onConfirm }
+  const [confirmInput, setConfirmInput] = useState('');
+  const cancelBtnRef = useRef(null);
 
-  const inp = {
-    width: "100%",
-    padding: "10px 14px",
-    background: T.profileInputBg,
-    border: `1px solid ${T.profileBorder}`,
-    borderRadius: "10px",
-    color: T.textPrimary,
-    fontSize: "13px",
-    outline: "none",
-    boxSizing: "border-box",
-    transition: "border-color 0.2s"
-  };
-
-  const lbl = {
-    fontSize: "11px",
-    fontWeight: "600",
-    color: T.textMuted2,
-    textTransform: "uppercase",
-    letterSpacing: "0.6px",
-    marginBottom: "6px",
-    display: "block"
-  };
-
-  const [activeTab, setActiveTab] = useState("profile");
-  const [roomHistory, setRoomHistory] = useState([]);
-  const [showHistory, setShowHistory] = useState([]);
-  const [copiedCode, setCopiedCode] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [saveMsg, setSaveMsg] = useState("");
-  const [historyLoading, setHistoryLoading] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
-
-  const user = userAccount || (() => {
-    try { return JSON.parse(localStorage.getItem("cypr_user_account")); } catch { return null; }
+  // Load existing user or defaults
+  const savedUser = (() => {
+    try {
+      return userAccount || JSON.parse(localStorage.getItem('cypr_user_account')) || {};
+    } catch {
+      return {};
+    }
   })();
 
-  const [editName, setEditName] = useState(user?.name || "");
-  const [editPhone, setEditPhone] = useState(user?.phone || "");
-  const [editDob, setEditDob] = useState(user?.dob || "");
-  const [editGender, setEditGender] = useState(user?.gender || "Male");
-  const [editGenre, setEditGenre] = useState(user?.favoriteGenre || "Sci-Fi");
-  const [editBio, setEditBio] = useState(user?.bio || "");
-  const [editAvatar, setEditAvatar] = useState(user?.avatar || AVATAR_PRESETS[0]);
-  const [customAvatarUrl, setCustomAvatarUrl] = useState("");
-  const [preferredQuality, setPreferredQuality] = useState(user?.preferredQuality || "1080p");
-  const [preferredLanguage, setPreferredLanguage] = useState(user?.preferredLanguage || "en");
-  const [subtitlesEnabled, setSubtitlesEnabled] = useState(user?.subtitlesEnabled !== undefined ? !!user.subtitlesEnabled : true);
-  const [autoPlayNext, setAutoPlayNext] = useState(user?.autoPlayNext !== undefined ? !!user.autoPlayNext : true);
-  const [prefTheme, setPrefTheme] = useState(user?.theme || "dark");
+  const defaultHandle = savedUser.handle || (savedUser.email ? '@' + savedUser.email.split('@')[0] : (savedUser.name ? '@' + savedUser.name.toLowerCase().replace(/\s+/g, '') : '@user'));
+  const [name, setName] = useState(savedUser.name || localStorage.getItem('cypr_user_name') || 'User');
+  const [handle, setHandle] = useState(defaultHandle);
+  const [avatar, setAvatar] = useState(savedUser.avatar || '');
+  const [about, setAbout] = useState(savedUser.about ?? savedUser.bio ?? '');
 
+  // Room settings
+  const [maxp, setMaxp] = useState(savedUser.maxp || '2');
+  const [empty, setEmpty] = useState(savedUser.empty || '1h');
+  const [ctl, setCtl] = useState(savedUser.ctl || 'everyone');
+  const [appr, setAppr] = useState(savedUser.appr !== undefined ? !!savedUser.appr : true);
+  const [pw, setPw] = useState(savedUser.pw !== undefined ? !!savedUser.pw : false);
+  const [exp, setExp] = useState(savedUser.exp || '24h');
+
+  // Chat settings
+  const [enter, setEnter] = useState(savedUser.enter !== undefined ? !!savedUser.enter : true);
+  const [tag, setTag] = useState(savedUser.tag !== undefined ? !!savedUser.tag : false);
+  const [size, setSize] = useState(savedUser.size || 'md');
+
+  // Audio and video
+  const [echo, setEcho] = useState(savedUser.echo !== undefined ? !!savedUser.echo : true);
+  const [coff, setCoff] = useState(savedUser.coff !== undefined ? !!savedUser.coff : false);
+  const [moff, setMoff] = useState(savedUser.moff !== undefined ? !!savedUser.moff : false);
+
+  // Notifications
+  const [nm, setNm] = useState(savedUser.nm !== undefined ? !!savedUser.nm : true);
+  const [ni, setNi] = useState(savedUser.ni !== undefined ? !!savedUser.ni : true);
+  const [nj, setNj] = useState(savedUser.nj !== undefined ? !!savedUser.nj : true);
+  const [ns, setNs] = useState(savedUser.ns !== undefined ? !!savedUser.ns : false);
+
+  // Privacy
+  const [preset, setPreset] = useState(savedUser.preset || 'balanced');
+  const [findme, setFindme] = useState(savedUser.findme || 'friends');
+  const [inviteme, setInviteme] = useState(savedUser.inviteme || 'friends');
+  const [online, setOnline] = useState(savedUser.online !== undefined ? !!savedUser.online : true);
+  const [act, setAct] = useState(savedUser.act !== undefined ? !!savedUser.act : true);
+  const [typing, setTyping] = useState(savedUser.typing !== undefined ? !!savedUser.typing : true);
+  const [relay, setRelay] = useState(savedUser.relay !== undefined ? !!savedUser.relay : false);
+  const [hist, setHist] = useState(savedUser.hist || '30d');
+
+  // Security
+  const [twofa, setTwofa] = useState(savedUser.twofa !== undefined ? !!savedUser.twofa : false);
+  const [lock, setLock] = useState(savedUser.lock !== undefined ? !!savedUser.lock : false);
+  const [idle, setIdle] = useState(savedUser.idle || 'never');
+
+  // Appearance
+  const [motion, setMotion] = useState(savedUser.motion !== undefined ? !!savedUser.motion : false);
+
+  const [activeSection, setActiveSection] = useState('profile');
+  const [settingsSearch, setSettingsSearch] = useState('');
+
+  // Focus cancel button on confirm dialog open
   useEffect(() => {
-    if ((activeTab === "rooms" || activeTab === "shows") && user?.email) fetchHistory();
-  }, [activeTab]);
-
-  const fetchHistory = async () => {
-    if (!user?.email) return;
-    setHistoryLoading(true);
-    try {
-      const [rr, sr] = await Promise.all([
-        fetch(SERVER_URL + "/api/auth/history/room?email=" + encodeURIComponent(user.email)),
-        fetch(SERVER_URL + "/api/auth/history/watch?email=" + encodeURIComponent(user.email))
-      ]);
-      const rd = await rr.json(); const sd = await sr.json();
-      if (rd.success) setRoomHistory(rd.history || []);
-      if (sd.success) setShowHistory(sd.history || []);
-    } catch {
-      try {
-        const r = localStorage.getItem("cypr_room_history");
-        const s = localStorage.getItem("cypr_show_history");
-        if (r) setRoomHistory(JSON.parse(r));
-        if (s) setShowHistory(JSON.parse(s));
-      } catch {}
+    if (confirmDialog && cancelBtnRef.current) {
+      cancelBtnRef.current.focus();
     }
-    setHistoryLoading(false);
+  }, [confirmDialog]);
+
+  const applyPreset = (p) => {
+    setPreset(p);
+    if (p === 'strict') {
+      setFindme('nobody');
+      setInviteme('friends');
+      setOnline(false);
+      setAct(false);
+      setTyping(false);
+      setRelay(true);
+      setHist('none');
+      setAppr(true);
+      showToast('Strict privacy preset applied');
+    } else {
+      setFindme('friends');
+      setInviteme('friends');
+      setOnline(true);
+      setAct(true);
+      setTyping(true);
+      setRelay(false);
+      setHist('30d');
+      setAppr(true);
+      showToast('Balanced privacy preset applied');
+    }
+  };
+
+  const showToast = (msg) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(''), 2400);
+  };
+
+  const scrollToSec = (id) => {
+    setActiveSection(id);
   };
 
   const handleSave = async () => {
-    if (!user?.email) return;
-    setLoading(true); setSaveMsg("");
+    setSaving(true);
+    const updated = {
+      name: name.trim() || savedUser.name || 'User',
+      handle: handle.trim(),
+      avatar, about: about.trim(),
+      maxp, empty, ctl, appr, pw, exp,
+      enter, tag, size,
+      echo, coff, moff,
+      nm, ni, nj, ns,
+      preset, findme, inviteme, online, act, typing, relay, hist,
+      twofa, lock, idle,
+      theme, motion
+    };
+
     try {
-      const res = await fetch(SERVER_URL + "/api/auth/profile", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: user.email,
-          name: editName.trim(),
-          phone: editPhone.trim(),
-          dob: editDob,
-          gender: editGender,
-          favoriteGenre: editGenre,
-          bio: editBio.trim(),
-          avatar: customAvatarUrl.trim() || editAvatar,
-          preferredQuality,
-          preferredLanguage,
-          subtitlesEnabled,
-          autoPlayNext,
-          theme: prefTheme
-        })
+      const token = sessionStorage.getItem('cypr_auth_token') || localStorage.getItem('cypr_auth_token');
+      const response = await fetch(SERVER_URL + '/api/auth/profile', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify(Object.fromEntries(Object.entries(updated).filter(([key, value]) => savedUser[key] !== value)))
       });
-      const data = await res.json();
-      setLoading(false);
-      if (data.success) {
-        localStorage.setItem("cypr_user_account", JSON.stringify({ ...user, ...data.user }));
-        setIsEditing(false); setSaveMsg("Profile & Personalization saved!");
-      } else { setSaveMsg(data.error || "Update failed."); }
-    } catch {
-      setLoading(false);
-      localStorage.setItem("cypr_user_account", JSON.stringify({
-        ...user,
-        name: editName,
-        phone: editPhone,
-        dob: editDob,
-        gender: editGender,
-        favoriteGenre: editGenre,
-        bio: editBio,
-        avatar: customAvatarUrl.trim() || editAvatar,
-        preferredQuality,
-        preferredLanguage,
-        subtitlesEnabled,
-        autoPlayNext,
-        theme: prefTheme
-      }));
-      setIsEditing(false); setSaveMsg("Saved locally (offline)");
+      const data = await response.json();
+      if (!response.ok || !data.user) throw new Error(data.error || 'Could not save settings. Try again.');
+      localStorage.setItem('cypr_user_account', JSON.stringify(data.user));
+      localStorage.setItem('cypr_user_name', data.user.name);
+      onSaved(data.user);
+      showToast('Settings saved');
+    } catch (error) {
+      showToast(error.message || 'Could not save settings. Try again.');
+    } finally {
+      setSaving(false);
     }
-    setTimeout(() => setSaveMsg(""), 3000);
   };
 
-  const handleCancel = () => {
-    setEditName(user?.name || ""); setEditPhone(user?.phone || ""); setEditDob(user?.dob || "");
-    setEditGender(user?.gender || "Male"); setEditGenre(user?.favoriteGenre || "Sci-Fi");
-    setEditBio(user?.bio || ""); setEditAvatar(user?.avatar || AVATAR_PRESETS[0]);
-    setPreferredQuality(user?.preferredQuality || "1080p");
-    setPreferredLanguage(user?.preferredLanguage || "en");
-    setSubtitlesEnabled(user?.subtitlesEnabled !== undefined ? !!user.subtitlesEnabled : true);
-    setAutoPlayNext(user?.autoPlayNext !== undefined ? !!user.autoPlayNext : true);
-    setPrefTheme(user?.theme || "dark");
-    setCustomAvatarUrl(""); setIsEditing(false);
+  const accountAction = async (path, method, onSuccess) => {
+    const token = sessionStorage.getItem('cypr_auth_token') || localStorage.getItem('cypr_auth_token');
+    try {
+      const response = await fetch(SERVER_URL + '/api/auth/' + path, { method, headers: { Authorization: 'Bearer ' + token } });
+      if (!response.ok) throw new Error();
+      await onSuccess(response);
+      setConfirmDialog(null);
+    } catch { showToast('Could not finish this action. Check your connection and try again.'); }
   };
 
-  const copyCode = (code) => {
-    navigator.clipboard.writeText(window.location.origin + "/?room=" + encodeURIComponent(code));
-    setCopiedCode(code); setTimeout(() => setCopiedCode(""), 2000);
-  };
-
-  const clearHistory = () => {
-    if (!confirm("Clear all watch & room history?")) return;
-    localStorage.removeItem("cypr_room_history"); localStorage.removeItem("cypr_show_history");
-    setRoomHistory([]); setShowHistory([]);
-  };
-
-  const fmtDate = (ts) => {
-    if (!ts) return "Just now";
-    return new Date(ts).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
-  };
-
-  const displayAvatar = customAvatarUrl.trim() || editAvatar || user?.avatar || AVATAR_PRESETS[0];
-  const tabs = [
-    { id: "profile", label: "My Profile", icon: <User size={14} /> },
-    { id: "rooms", label: "Rooms (" + roomHistory.length + ")", icon: <Users size={14} /> },
-    { id: "shows", label: "Watched (" + showHistory.length + ")", icon: <Film size={14} /> },
-    { id: "security", label: "Security", icon: <ShieldCheck size={14} /> },
+  const SECTIONS = [
+    { id: 'profile', label: 'Profile', icon: User },
+    { id: 'rooms', label: 'Room settings', icon: Film },
+    { id: 'account', label: 'Account', icon: Key },
+    { id: 'privacy', label: 'Privacy & security', icon: Shield },
+    { id: 'plan', label: 'Credits & plan', icon: Crown },
+    { id: 'av', label: 'Audio & video', icon: Video },
+    { id: 'chat', label: 'Chat', icon: MessageSquare },
+    { id: 'notif', label: 'Notifications', icon: Bell },
+    { id: 'appearance', label: 'Appearance', icon: Eye },
+    { id: 'activity', label: 'Activity', icon: Activity },
+    { id: 'data', label: 'Data & danger', icon: Trash2 }
   ];
 
+  const filteredSections = settingsSearch.trim()
+    ? SECTIONS.filter(s => s.label.toLowerCase().includes(settingsSearch.trim().toLowerCase()))
+    : SECTIONS;
+
   return (
-    <div style={{ minHeight: "100vh", width: "100vw", background: T.pageBg, color: T.textPrimary, display: "flex", flexDirection: "column", fontFamily: "Inter, Plus Jakarta Sans, sans-serif", transition: "background 0.4s ease, color 0.35s ease" }}>
+    <div className="profile-page app-surface" style={{ minHeight: '100vh', paddingBottom: '5rem' }}>
+      {/* Background hexagon layer */}
+      <div className="bg"><i className="g"></i><i className="h"></i></div>
 
-      <header style={{ height: "64px", background: T.headerBg, borderBottom: `1px solid ${T.border2}`, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 32px", position: "sticky", top: 0, zIndex: 50, backdropFilter: "blur(16px)", transition: "background 0.4s ease, border-color 0.35s ease" }}>
+      {/* Floating Pill Header */}
+      <RoomServiceHeader
+        activePage="profile"
+        roomId={roomId}
+        currentUser={userAccount}
+        theme={theme}
+        onNavigate={onNavigate}
+        onOpenHome={onBack}
+        onOpenProfile={() => onNavigate?.('profile')}
+        onLeave={onLogout}
+        onToggleTheme={onToggleTheme || (() => window.dispatchEvent(new CustomEvent('cypr-toggle-theme')))}
+        pageAction={
+          onBack ? (
+            <button type="button" className="room-service-action" onClick={onBack}>
+              <ArrowLeft size={14} strokeWidth={1.5} />
+              <span>Back</span>
+            </button>
+          ) : null
+        }
+      />
 
-        <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-          <button
-            onClick={onBack}
-            style={{
-              background: T.isLight ? "#FFFFFF" : T.pillBg,
-              border: T.isLight ? "1.5px solid #000000" : `1px solid ${T.pillBorder}`,
-              color: T.isLight ? "#000000" : T.textPrimary,
-              borderRadius: "48px",
-              padding: "7px 16px",
-              fontSize: "12.5px",
-              fontWeight: "700",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-              transition: "all 0.2s ease"
-            }}
-            onMouseEnter={e => {
-              e.currentTarget.style.transform = "translateY(-1px)";
-              e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,0,0,0.12)";
-            }}
-            onMouseLeave={e => {
-              e.currentTarget.style.transform = "translateY(0)";
-              e.currentTarget.style.boxShadow = "none";
-            }}
-          >
-            <ArrowLeft size={14} /><span>Back to Lounge</span>
-          </button>
-
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <img src="/viam_logo.png" alt="CYPR ViAM" style={{ height: "30px", objectFit: "contain" }} />
-            <span className="mobile-brand-title" style={{ fontSize: "19px", fontWeight: 800, letterSpacing: "-0.03em", color: T.isLight ? "#000000" : "#FFFFFF" }}>
-              CYPR ViAM
-            </span>
-          </div>
+      {/* Main Content Area: Apple System Settings Two-Column Layout */}
+      <main className="settings-apple-wrap" style={{ paddingBottom: '2rem' }}>
+        <div className="ph" style={{ textAlign: 'left', marginBottom: '1.5rem' }}>
+          <h1 style={{ margin: '0 0 4px' }}>Settings</h1>
+          <p style={{ margin: 0 }}>
+            Your profile, your rooms and the platform,{' '}
+            <span className="hl">all in one place you control</span>.
+          </p>
         </div>
-        {saveMsg && <div style={{ fontSize: "12px", fontWeight: "600", padding: "6px 14px", borderRadius: "8px", background: saveMsg.includes("saved") || saveMsg.includes("Profile") ? "rgba(34,197,94,0.15)" : "rgba(239,68,68,0.15)", color: saveMsg.includes("saved") || saveMsg.includes("Profile") ? "#22c55e" : "#ef4444", border: "1px solid rgba(34,197,94,0.3)" }}>{saveMsg}</div>}
-        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          <VoiceAssistant onGlobalVoiceAction={onGlobalVoiceAction} theme={theme} showLabel={false} />
-          <HeaderProfileMenu
-            userAccount={user}
-            onOpenProfile={() => setActiveTab("profile")}
-            onOpenHistory={() => setActiveTab("shows")}
-            onOpenRooms={onOpenRooms}
-            onLogout={onLogout}
-            theme={theme}
-          />
-        </div>
-      </header>
 
-      <main className="page-mobile-padded" style={{ flex: 1, maxWidth: "1280px", width: "100%", margin: "0 auto", padding: "clamp(16px, 3vw, 32px) clamp(14px, 3vw, 32px) 60px", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: "28px" }}>
-        <aside style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-          <div style={{ background: T.profileCardBg, border: `1px solid ${T.profileBorder}`, borderRadius: "16px", padding: "24px", textAlign: "center", boxShadow: T.isLight ? '0 4px 18px rgba(0,0,0,0.05)' : 'none' }}>
-            <img src={displayAvatar} alt={user?.name || "User"} onError={e => { e.target.src = AVATAR_PRESETS[0]; }} style={{ width: "88px", height: "88px", borderRadius: "50%", objectFit: "cover", border: "3px solid #ff5500", display: "block", margin: "0 auto 14px" }} />
-            <h2 style={{ margin: 0, fontSize: "17px", fontWeight: "700", color: T.textPrimary }}>{user?.name || "CYPR Member"}</h2>
-            {user?.bio && <p style={{ fontSize: "12px", color: T.textMuted1, margin: "6px 0 0", lineHeight: 1.4 }}>{user.bio}</p>}
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "4px", marginTop: "10px", fontSize: "11px", fontWeight: "600", background: "rgba(255,85,0,0.12)", color: "#ff5500", borderRadius: "6px", padding: "3px 10px", border: "1px solid rgba(255,85,0,0.25)" }}>
-              <Sparkles size={10} /> Pro Member
-            </span>
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginTop: "16px", textAlign: "left", background: T.profileSubcardBg, padding: "12px", borderRadius: "10px", border: `1px solid ${T.border1}` }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", color: T.textMuted1 }}><Mail size={13} /><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{user?.email}</span></div>
-              {user?.phone && <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", color: T.textMuted1 }}><Phone size={13} /><span>{user.phone}</span></div>}
-              {user?.dob && <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", color: T.textMuted1 }}><Calendar size={13} /><span>{fmtDate(user.dob)}</span></div>}
-              {user?.favoriteGenre && <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", color: T.textMuted1 }}><Heart size={13} color="#ff5500" /><span>Loves {user.favoriteGenre}</span></div>}
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", color: T.textMuted1 }}><ShieldCheck size={13} color="#22c55e" /><span>AES-256 Verified</span></div>
-            </div>
-          </div>
-
-          <div style={{ background: T.profileCardBg, border: `1px solid ${T.profileBorder}`, borderRadius: "14px", padding: "6px", display: "flex", flexDirection: "column", gap: "3px" }}>
-            {tabs.map(t => (
-              <button key={t.id} onClick={() => setActiveTab(t.id)} style={{ width: "100%", padding: "10px 14px", borderRadius: "8px", background: activeTab === t.id ? (T.isLight ? "rgba(0,0,0,0.06)" : "#27272a") : "transparent", border: "none", color: activeTab === t.id ? T.textPrimary : T.textMuted2, fontSize: "13px", fontWeight: "600", cursor: "pointer", display: "flex", alignItems: "center", gap: "8px", transition: "all 0.15s" }}>
-                {t.icon}<span>{t.label}</span>
-              </button>
-            ))}
-          </div>
-
-          <button onClick={onLogout} style={{ width: "100%", padding: "10px 14px", borderRadius: "10px", background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)", color: "#ef4444", fontSize: "13px", fontWeight: "600", cursor: "pointer", display: "flex", alignItems: "center", gap: "8px" }} onMouseEnter={e => e.currentTarget.style.background = "rgba(239,68,68,0.15)"} onMouseLeave={e => e.currentTarget.style.background = "rgba(239,68,68,0.08)"}>
-            <LogOut size={14} /><span>Log Out</span>
-          </button>
-        </aside>
-
-        <section style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "12px" }}>
-            {[
-              { label: "Rooms Joined", value: roomHistory.length || "—", icon: <Users size={16} color="#ff5500" /> },
-              { label: "Shows Watched", value: showHistory.length || "—", icon: <Film size={16} color="#a855f7" /> },
-              { label: "Fav Genre", value: user?.favoriteGenre || "Sci-Fi", icon: <Heart size={16} color="#ec4899" /> },
-              { label: "Encryption", value: "AES-256", icon: <ShieldCheck size={16} color="#22c55e" /> },
-            ].map((s, i) => (
-              <div key={i} style={{ background: T.profileCardBg, border: `1px solid ${T.profileBorder}`, borderRadius: "14px", padding: "16px", boxShadow: T.isLight ? '0 2px 10px rgba(0,0,0,0.03)' : 'none' }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "8px" }}>{s.icon}<span style={{ fontSize: "11px", fontWeight: "600", color: T.textMuted2, textTransform: "uppercase", letterSpacing: "0.5px" }}>{s.label}</span></div>
-                <div style={{ fontSize: "18px", fontWeight: "700", color: T.textPrimary }}>{s.value}</div>
-              </div>
-            ))}
-          </div>
-
-          {activeTab === "profile" && (
-            <div style={{ background: T.profileCardBg, border: `1px solid ${T.profileBorder}`, borderRadius: "16px", padding: "24px", display: "flex", flexDirection: "column", gap: "20px", boxShadow: T.isLight ? '0 4px 20px rgba(0,0,0,0.04)' : 'none' }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: `1px solid ${T.borderDivider}`, paddingBottom: "16px" }}>
-                <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "700", color: T.textPrimary }}>Profile Information</h3>
-                {!isEditing
-                  ? <button onClick={() => setIsEditing(true)} style={{ background: "#ff5500", border: "none", color: "#fff", fontSize: "12px", fontWeight: "600", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", borderRadius: "8px", padding: "7px 14px" }}><Edit3 size={13} /> Edit Profile</button>
-                  : <div style={{ display: "flex", gap: "8px" }}>
-                      <button onClick={handleCancel} style={{ background: T.pillBg, border: `1px solid ${T.pillBorder}`, color: T.textMuted1, fontSize: "12px", fontWeight: "600", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", borderRadius: "8px", padding: "7px 14px" }}><X size={13} /> Cancel</button>
-                      <button onClick={handleSave} disabled={loading} style={{ background: "#22c55e", border: "none", color: "#fff", fontSize: "12px", fontWeight: "600", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", borderRadius: "8px", padding: "7px 14px", opacity: loading ? 0.7 : 1 }}><Save size={13} /> {loading ? "Saving..." : "Save Changes"}</button>
-                    </div>
-                }
-              </div>
-
-              {isEditing && (
-                <div>
-                  <label style={lbl}>Choose Avatar</label>
-                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "10px" }}>
-                    {AVATAR_PRESETS.map((av, i) => (
-                      <img key={i} src={av} alt="" onClick={() => { setEditAvatar(av); setCustomAvatarUrl(""); }} style={{ width: "44px", height: "44px", borderRadius: "50%", objectFit: "cover", cursor: "pointer", border: editAvatar === av && !customAvatarUrl ? "2px solid #ff5500" : `2px solid ${T.profileBorder}` }} />
-                    ))}
-                  </div>
-                  <input type="url" placeholder="Or paste a custom avatar URL..." value={customAvatarUrl} onChange={e => setCustomAvatarUrl(e.target.value)} style={inp} onFocus={e => e.target.style.borderColor = "#ff5500"} onBlur={e => e.target.style.borderColor = T.profileBorder} />
+        <div className="settings-apple-grid">
+          {/* Left Settings Navigation Sidebar */}
+          <aside className="settings-apple-sidebar" aria-label="Settings sections">
+            <div className="settings-apple-profile-mini">
+              {avatar ? (
+                <img
+                  src={avatar}
+                  alt={name}
+                  style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover', flexShrink: 0, border: '1px solid rgba(255,255,255,0.9)' }}
+                />
+              ) : (
+                <div style={{
+                  width: 40, height: 40, borderRadius: '50%', flexShrink: 0,
+                  background: 'rgba(255, 255, 255, 0.85)', border: '1px solid rgba(29,29,31,0.08)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  fontWeight: 700, fontSize: 15, color: '#1D1D1F'
+                }}>
+                  {(name || 'U')[0].toUpperCase()}
                 </div>
               )}
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
-                {[
-                  { label: "Full Name", val: user?.name, el: <input type="text" value={editName} onChange={e => setEditName(e.target.value)} placeholder="Your full name" style={inp} onFocus={e => e.target.style.borderColor = "#ff5500"} onBlur={e => e.target.style.borderColor = T.profileBorder} /> },
-                  { label: "Gender", val: user?.gender, el: <select value={editGender} onChange={e => setEditGender(e.target.value)} style={{ ...inp, cursor: "pointer" }} onFocus={e => e.target.style.borderColor = "#ff5500"} onBlur={e => e.target.style.borderColor = T.profileBorder}>{["Male", "Female", "Non-binary", "Rather not say"].map(g => <option key={g} value={g} style={{ background: T.surface2, color: T.textPrimary }}>{g}</option>)}</select> },
-                  { label: "Phone Number", val: user?.phone, el: <input type="tel" value={editPhone} onChange={e => setEditPhone(e.target.value)} placeholder="+91 9876543210" style={inp} onFocus={e => e.target.style.borderColor = "#ff5500"} onBlur={e => e.target.style.borderColor = T.profileBorder} /> },
-                  { label: "Date of Birth", val: user?.dob ? fmtDate(user.dob) : "—", el: <input type="date" value={editDob} onChange={e => setEditDob(e.target.value)} style={{ ...inp, colorScheme: T.isLight ? "light" : "dark" }} onFocus={e => e.target.style.borderColor = "#ff5500"} onBlur={e => e.target.style.borderColor = T.profileBorder} /> },
-                  { label: "Favourite Genre", val: user?.favoriteGenre, el: <select value={editGenre} onChange={e => setEditGenre(e.target.value)} style={{ ...inp, cursor: "pointer" }} onFocus={e => e.target.style.borderColor = "#ff5500"} onBlur={e => e.target.style.borderColor = T.profileBorder}>{GENRE_OPTIONS.map(g => <option key={g} value={g} style={{ background: T.surface2, color: T.textPrimary }}>{g}</option>)}</select> },
-                  { label: "Stream Quality", val: user?.preferredQuality || "1080p Ultra HD", el: <select value={preferredQuality} onChange={e => setPreferredQuality(e.target.value)} style={{ ...inp, cursor: "pointer" }} onFocus={e => e.target.style.borderColor = "#ff5500"} onBlur={e => e.target.style.borderColor = T.profileBorder}>{["1080p", "720p", "4K", "Auto"].map(q => <option key={q} value={q} style={{ background: T.surface2, color: T.textPrimary }}>{q}</option>)}</select> },
-                  { label: "Preferred Language", val: user?.preferredLanguage === "hi" ? "Hindi" : user?.preferredLanguage === "es" ? "Spanish" : user?.preferredLanguage === "ja" ? "Japanese" : "English", el: <select value={preferredLanguage} onChange={e => setPreferredLanguage(e.target.value)} style={{ ...inp, cursor: "pointer" }} onFocus={e => e.target.style.borderColor = "#ff5500"} onBlur={e => e.target.style.borderColor = T.profileBorder}>{[{ id: "en", name: "English" }, { id: "hi", name: "Hindi" }, { id: "es", name: "Spanish" }, { id: "ja", name: "Japanese" }].map(l => <option key={l.id} value={l.id} style={{ background: T.surface2, color: T.textPrimary }}>{l.name}</option>)}</select> },
-                  { label: "Subtitles Default", val: (user?.subtitlesEnabled !== undefined ? user.subtitlesEnabled : true) ? "Enabled (Auto)" : "Disabled", el: <select value={subtitlesEnabled ? "1" : "0"} onChange={e => setSubtitlesEnabled(e.target.value === "1")} style={{ ...inp, cursor: "pointer" }} onFocus={e => e.target.style.borderColor = "#ff5500"} onBlur={e => e.target.style.borderColor = T.profileBorder}><option value="1" style={{ background: T.surface2, color: T.textPrimary }}>Enabled (Auto)</option><option value="0" style={{ background: T.surface2, color: T.textPrimary }}>Disabled</option></select> },
-                  { label: "Autoplay Next Episode", val: (user?.autoPlayNext !== undefined ? user.autoPlayNext : true) ? "Enabled" : "Disabled", el: <select value={autoPlayNext ? "1" : "0"} onChange={e => setAutoPlayNext(e.target.value === "1")} style={{ ...inp, cursor: "pointer" }} onFocus={e => e.target.style.borderColor = "#ff5500"} onBlur={e => e.target.style.borderColor = T.profileBorder}><option value="1" style={{ background: T.surface2, color: T.textPrimary }}>Enabled</option><option value="0" style={{ background: T.surface2, color: T.textPrimary }}>Disabled</option></select> },
-                ].map(({ label, val, el }) => (
-                  <div key={label}>
-                    <label style={lbl}>{label}</label>
-                    {isEditing ? el : <div style={{ ...inp, color: T.textPrimary, cursor: "default" }}>{val || "—"}</div>}
-                  </div>
-                ))}
-                <div>
-                  <label style={lbl}>Email (Verified)</label>
-                  <div style={{ ...inp, color: T.textMuted2, cursor: "not-allowed", display: "flex", alignItems: "center", gap: "6px" }}><ShieldCheck size={13} color="#22c55e" />{user?.email || "—"}</div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 13.5, fontWeight: 700, color: theme === 'light' ? '#1D1D1F' : '#fafafa', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {name || 'User'}
+                </div>
+                <div style={{ fontSize: 11.5, color: theme === 'light' ? '#515154' : '#a3a3a3', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {handle || '@user'}
                 </div>
               </div>
-
-              <div>
-                <label style={lbl}>Bio / About Me</label>
-                {isEditing
-                  ? <textarea value={editBio} onChange={e => setEditBio(e.target.value)} placeholder="Tell your co-watch partner about yourself..." rows={3} style={{ ...inp, resize: "vertical", minHeight: "80px", lineHeight: "1.5" }} onFocus={e => e.target.style.borderColor = "#ff5500"} onBlur={e => e.target.style.borderColor = T.profileBorder} />
-                  : <div style={{ ...inp, color: T.textPrimary, cursor: "default", minHeight: "64px", lineHeight: "1.5", whiteSpace: "pre-wrap" }}>{user?.bio || "No bio added yet."}</div>
-                }
-              </div>
-              {user?.createdAt && <div style={{ fontSize: "12px", color: T.textMuted2, display: "flex", alignItems: "center", gap: "6px" }}><Clock size={12} /> Member since {fmtDate(user.createdAt)}</div>}
             </div>
-          )}
 
-          {activeTab === "rooms" && (
-            <div style={{ background: T.profileCardBg, border: `1px solid ${T.profileBorder}`, borderRadius: "16px", padding: "20px", display: "flex", flexDirection: "column", gap: "14px", boxShadow: T.isLight ? '0 4px 20px rgba(0,0,0,0.04)' : 'none' }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: `1px solid ${T.borderDivider}`, paddingBottom: "14px" }}>
-                <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "700", color: T.textPrimary }}>Room Co-Watching History</h3>
-                <div style={{ display: "flex", gap: "8px" }}>
-                  <button onClick={fetchHistory} style={{ background: T.pillBg, border: `1px solid ${T.pillBorder}`, color: T.textMuted1, cursor: "pointer", borderRadius: "7px", padding: "6px 10px", display: "flex", alignItems: "center", gap: "4px", fontSize: "11px", fontWeight: "600" }}><RefreshCw size={12} /> Refresh</button>
-                  <button onClick={clearHistory} style={{ background: "transparent", border: "none", color: T.textMuted2, fontSize: "12px", fontWeight: "600", cursor: "pointer", display: "flex", alignItems: "center", gap: "4px" }} onMouseEnter={e => e.currentTarget.style.color = "#ef4444"} onMouseLeave={e => e.currentTarget.style.color = T.textMuted2}><Trash2 size={13} /> Clear</button>
+            <div className="settings-apple-search">
+              <Search size={13} strokeWidth={1.6} color={theme === 'light' ? '#515154' : '#a3a3a3'} />
+              <input
+                type="text"
+                placeholder="Search settings..."
+                value={settingsSearch}
+                onChange={(e) => setSettingsSearch(e.target.value)}
+                aria-label="Search settings"
+              />
+            </div>
+
+            <nav className="settings-apple-nav-list">
+              {filteredSections.map((s) => {
+                const Icon = s.icon;
+                const isActive = activeSection === s.id;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    className={`settings-apple-nav-btn ${isActive ? 'is-active' : ''}`}
+                    aria-current={isActive ? 'page' : undefined}
+                    onClick={() => scrollToSec(s.id)}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                      <span className="settings-apple-nav-icon">
+                        <Icon size={14} strokeWidth={1.6} />
+                      </span>
+                      <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {s.label}
+                      </span>
+                    </span>
+                    <ChevronRight size={14} strokeWidth={1.5} className="settings-apple-nav-chevron" style={{ opacity: isActive ? 0.85 : 0.35, flexShrink: 0 }} />
+                  </button>
+                );
+              })}
+            </nav>
+          </aside>
+
+          {/* Right Independent Section Stage */}
+          <div className="settings-apple-stage" key={activeSection}>
+        {/* 1. Profile Section */}
+        {activeSection === 'profile' && (
+        <section id="s-profile" className="card" style={{ marginBottom: '1.5rem' }}>
+          <h3>Profile</h3>
+          <p>Your display identity visible inside private lounges and cinema sessions.</p>
+
+          <div style={{ marginTop: '1rem' }}>
+            <SettingRow title="Profile avatar" description="Initials or custom photo shown to viewers.">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <span className="av" style={{ width: '42px', height: '42px', fontSize: '1rem' }}>
+                  {avatar ? <img src={avatar} alt="Profile" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} /> : name.charAt(0).toUpperCase()}
+                </span>
+                <label className="btn outline sm" style={{ cursor: 'pointer' }}>Change photo
+                  <input type="file" className="sr-only" accept="image/jpeg,image/png,image/webp" onChange={event => {
+                    const file = event.target.files[0];
+                    if (!file) return;
+                    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 256000) {
+                      showToast('Choose a JPG, PNG or WebP smaller than 250 KB.'); return;
+                    }
+                    const reader = new FileReader();
+                    reader.onload = () => setAvatar(reader.result);
+                    reader.readAsDataURL(file);
+                  }} />
+                </label>
+              </div>
+            </SettingRow>
+
+            <SettingRow title="Display name" description="Your identity shown inside lounges.">
+              <input
+                className="fld"
+                style={{ maxWidth: '240px' }}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Your display name"
+              />
+            </SettingRow>
+
+            <SettingRow title="Unique handle" description="Others can find you via handle if privacy permits.">
+              <input
+                className="fld"
+                style={{ maxWidth: '240px' }}
+                value={handle}
+                onChange={(e) => setHandle(e.target.value)}
+                placeholder="@yourname"
+              />
+            </SettingRow>
+
+            <SettingRow title="About bio" description="A short line for people you watch with.">
+              <textarea
+                className="fld"
+                style={{ minHeight: '70px', maxWidth: '320px' }}
+                value={about}
+                onChange={(e) => setAbout(e.target.value)}
+                placeholder="Movie enthusiast. Loves sci-fi and psychological thrillers."
+              />
+            </SettingRow>
+          </div>
+        </section>
+        )}
+
+        {/* 2. Room Settings Section */}
+        {activeSection === 'rooms' && (
+        <section id="s-rooms" className="card" style={{ marginBottom: '1.5rem' }}>
+          <h3>Room settings</h3>
+          <p>Configure default access, capacity limits, and permissions for rooms you host.</p>
+
+          <div style={{ marginTop: '1rem' }}>
+            <SettingRow title="Maximum people per room" description="Free tier supports 2 peers. Bigger lounges require Plus.">
+              <select
+                className="fld"
+                style={{ maxWidth: '220px' }}
+                value={maxp}
+                onChange={(e) => setMaxp(e.target.value)}
+              >
+                <option value="2">2 people (Free)</option>
+                <option value="4" disabled={savedUser.tier === 'FREE'}>4 people (Plus)</option>
+                <option value="8" disabled={savedUser.tier === 'FREE'}>8 people (Plus)</option>
+              </select>
+            </SettingRow>
+
+            <SettingRow title="Auto-close empty rooms" description="Duration after which an unoccupied room is closed.">
+              <select
+                className="fld"
+                style={{ maxWidth: '220px' }}
+                value={empty}
+                onChange={(e) => setEmpty(e.target.value)}
+              >
+                <option value="now">Immediately</option>
+                <option value="1h">After 1 hour</option>
+                <option value="never">Never</option>
+              </select>
+            </SettingRow>
+
+            <SettingRow title="Playback control permissions" description="Decide who can play, pause, and seek the movie.">
+              <select
+                className="fld"
+                style={{ maxWidth: '220px' }}
+                value={ctl}
+                onChange={(e) => setCtl(e.target.value)}
+              >
+                <option value="everyone">Everyone in room</option>
+                <option value="host">Host only</option>
+              </select>
+            </SettingRow>
+
+            <SettingRow title="Approve people before they join" description="Host must explicitly approve knock requests before someone enters.">
+              <button
+                type="button"
+                className="sw"
+                role="switch"
+                aria-checked={appr}
+                aria-label="Approve knocks"
+                onClick={() => setAppr(!appr)}
+              />
+            </SettingRow>
+
+            <SettingRow title="Require room password" description="New rooms prompt guests for a passcode PIN.">
+              <button
+                type="button"
+                className="sw"
+                role="switch"
+                aria-checked={pw}
+                aria-label="Password protection"
+                onClick={() => setPw(!pw)}
+              />
+            </SettingRow>
+
+            <SettingRow title="Invite link expiration" description="Time before generated invite links become invalid.">
+              <select
+                className="fld"
+                style={{ maxWidth: '220px' }}
+                value={exp}
+                onChange={(e) => setExp(e.target.value)}
+              >
+                <option value="1h">1 hour</option>
+                <option value="24h">24 hours</option>
+                <option value="never">Never</option>
+              </select>
+            </SettingRow>
+          </div>
+        </section>
+        )}
+
+        {/* 3. Account Settings Section */}
+        {activeSection === 'account' && (
+        <section id="s-account" className="card" style={{ marginBottom: '1.5rem' }}>
+          <h3>Account settings</h3>
+          <p>Manage active sessions, authentication, and login credentials.</p>
+
+          <div style={{ marginTop: '1rem' }}>
+            <SettingRow title="Registered email" description="Used for account recovery and receipt confirmations.">
+              <span className="hl" style={{ fontSize: '0.92rem' }}>
+                {savedUser.email || 'guest@cypr.local'}
+              </span>
+            </SettingRow>
+
+            <SettingRow title="Active device sessions" description="Sign out all other browsers and phones currently signed into your account.">
+              <button
+                type="button"
+                className="btn outline sm"
+                onClick={() => {
+                  setConfirmDialog({
+                    title: 'Sign out other devices?',
+                    body: 'Every device except this one is signed out and must sign in again.',
+                    confirmLabel: 'Sign out devices',
+                    onConfirm: () => accountAction('sessions/revoke', 'POST', async response => {
+                      const { token } = await response.json();
+                      sessionStorage.setItem('cypr_auth_token', token);
+                      if (localStorage.getItem('cypr_auth_token')) localStorage.setItem('cypr_auth_token', token);
+                      window.location.reload();
+                    })
+                  });
+                }}
+              >
+                Sign out other devices
+              </button>
+            </SettingRow>
+
+            <SettingRow title="Account logout" description="End your session on this current browser.">
+              <button
+                type="button"
+                className="btn outline danger sm"
+                onClick={onLogout}
+              >
+                Sign out
+              </button>
+            </SettingRow>
+          </div>
+        </section>
+        )}
+
+        {/* 4. Privacy & Security Section */}
+        {activeSection === 'privacy' && (
+        <section id="s-privacy" className="card" style={{ marginBottom: '1.5rem' }}>
+          <h3>Privacy and security</h3>
+          <p>Complete control over your visibility, data retention, and connection shields.</p>
+
+          <div style={{ marginTop: '1rem' }}>
+            <SettingRow title="Privacy preset" description="Apply recommended security presets instantly.">
+              <div className="seg">
+                <button
+                  type="button"
+                  aria-pressed={preset === 'balanced'}
+                  onClick={() => applyPreset('balanced')}
+                >
+                  Balanced
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={preset === 'strict'}
+                  onClick={() => applyPreset('strict')}
+                >
+                  Strict
+                </button>
+              </div>
+            </SettingRow>
+
+            <SettingRow title="Who can search for my handle" description="Restrict who can find your profile through user search.">
+              <select
+                className="fld"
+                style={{ maxWidth: '220px' }}
+                value={findme}
+                onChange={(e) => setFindme(e.target.value)}
+              >
+                <option value="everyone">Everyone</option>
+                <option value="friends">People I have shared a room with</option>
+                <option value="nobody">Nobody</option>
+              </select>
+            </SettingRow>
+
+            <SettingRow title="Who can invite me to a lounge" description="Control incoming co-watching invites.">
+              <select
+                className="fld"
+                style={{ maxWidth: '220px' }}
+                value={inviteme}
+                onChange={(e) => setInviteme(e.target.value)}
+              >
+                <option value="friends">People I have shared a room with</option>
+                <option value="everyone">Anyone with my link</option>
+              </select>
+            </SettingRow>
+
+            <SettingRow title="Show online presence" description="Display when you are actively inside the platform.">
+              <button
+                type="button"
+                className="sw"
+                role="switch"
+                aria-checked={online}
+                aria-label="Online status"
+                onClick={() => setOnline(!online)}
+              />
+            </SettingRow>
+
+            <SettingRow title="Show what I am watching" description="Friends can see current movie title while you co-watch.">
+              <button
+                type="button"
+                className="sw"
+                role="switch"
+                aria-checked={act}
+                aria-label="Watching activity"
+                onClick={() => setAct(!act)}
+              />
+            </SettingRow>
+
+            <SettingRow title="Typing and read receipts" description="Broadcast typing indicator and delivery receipts in chat.">
+              <button
+                type="button"
+                className="sw"
+                role="switch"
+                aria-checked={typing}
+                aria-label="Typing status"
+                onClick={() => setTyping(!typing)}
+              />
+            </SettingRow>
+
+            <SettingRow title="Route media through relay proxy" description="Forces TURN relay to hide your public IP address (adds slight delay).">
+              <button
+                type="button"
+                className="sw"
+                role="switch"
+                aria-checked={relay}
+                aria-label="Relay IP shield"
+                onClick={() => setRelay(!relay)}
+              />
+            </SettingRow>
+
+            <SettingRow title="Chat message history retention" description="Time before chat messages are automatically purged from database.">
+              <select
+                className="fld"
+                style={{ maxWidth: '220px' }}
+                value={hist}
+                onChange={(e) => setHist(e.target.value)}
+              >
+                <option value="none">No retention (ephemeral)</option>
+                <option value="7d">7 days</option>
+                <option value="30d">30 days</option>
+                <option value="forever">Forever</option>
+              </select>
+            </SettingRow>
+
+            <SettingRow title="Two-step verification (2FA)" description="Require an email verification code when signing in.">
+              <button
+                type="button"
+                className="sw"
+                role="switch"
+                aria-checked={twofa}
+                aria-label="Two-factor auth"
+                onClick={() => setTwofa(!twofa)}
+              />
+            </SettingRow>
+
+            <SettingRow title="Sign in after reopening" description="Require a fresh sign-in when you reload or reopen the app.">
+              <button
+                type="button"
+                className="sw"
+                role="switch"
+                aria-checked={lock}
+                aria-label="Lock passcode"
+                onClick={() => setLock(!lock)}
+              />
+            </SettingRow>
+
+            <SettingRow title="Sign out when idle" description="Automatically lock account after inactivity.">
+              <select
+                className="fld"
+                style={{ maxWidth: '220px' }}
+                value={idle}
+                onChange={(e) => setIdle(e.target.value)}
+              >
+                <option value="never">Never</option>
+                <option value="15">After 15 minutes</option>
+                <option value="60">After 1 hour</option>
+              </select>
+            </SettingRow>
+          </div>
+        </section>
+        )}
+
+        {/* 5. Credits & Space Quota Section (Credit System of Space and Size) */}
+        {activeSection === 'plan' && (() => {
+          const q = savedUser.quota;
+          const rem = q?.remaining ?? 0;
+          const max = q?.maxAllowed ?? 1;
+          const pct = Math.min(100, Math.round((rem / Math.max(1, max)) * 100));
+          const tierLabel = q?.plan === 'night_owl_pass'
+            ? 'Night Owl Pass'
+            : `${String(q?.tier || savedUser.tier || 'free').toUpperCase()} TIER`;
+
+          return (
+            <section id="s-plan" className="card" style={{ marginBottom: '1.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '16px', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
+                  <span className="ib" style={{ width: '32px', height: '32px', borderRadius: '9999px', display: 'grid', placeItems: 'center' }}>
+                    <Crown size={15} strokeWidth={1.6} />
+                  </span>
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>Credits &amp; plan</h3>
+                    <small style={{ color: 'var(--mut)' }}>Weekly upload allowance and active tier</small>
+                  </div>
                 </div>
+                <span style={{
+                  padding: '4px 12px',
+                  borderRadius: '9999px',
+                  background: 'var(--soft-bg)',
+                  border: '1px solid var(--line)',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  letterSpacing: '0.03em',
+                  color: 'var(--fg)'
+                }}>
+                  {tierLabel}
+                </span>
               </div>
 
-              {/* Dedicated Rooms & Members Manager Banner */}
-              {onOpenRooms && (
-                <div
-                  style={{
-                    background: "linear-gradient(135deg, rgba(255,85,0,0.12) 0%, rgba(255,136,68,0.06) 100%)",
-                    border: "1px solid rgba(255,85,0,0.3)",
-                    borderRadius: "14px",
-                    padding: "16px 20px",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: "16px"
+              <div style={{
+                padding: '14px 16px',
+                borderRadius: '16px',
+                background: 'var(--tint)',
+                border: '1px solid var(--line)',
+                marginBottom: '14px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+                  <div>
+                    <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--fg)' }}>
+                      Upload credits
+                    </div>
+                    <div style={{ fontSize: '12.5px', color: 'var(--mut)', marginTop: '2px' }}>
+                      {q ? `${rem} of ${max} uploads available this week` : 'Usage is currently unavailable'}
+                    </div>
+                  </div>
+                  <button
+                    className="btn outline sm"
+                    type="button"
+                    onClick={() => onNavigate('usage')}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                  >
+                    <span>Usage &amp; credits</span>
+                    <ArrowUpRight size={13} strokeWidth={1.6} />
+                  </button>
+                </div>
+
+                {q && (
+                  <div style={{ width: '100%', height: '5px', borderRadius: '9999px', background: 'var(--line)', overflow: 'hidden' }}>
+                    <div style={{ width: `${pct}%`, height: '100%', borderRadius: '9999px', background: 'var(--fg)', transition: 'width 0.4s ease' }} />
+                  </div>
+                )}
+              </div>
+
+              <SettingRow
+                title="Upgrade to Plus"
+                description="View available plans, 10 weekly uploads, and extended lounge sessions."
+              >
+                <button
+                  type="button"
+                  className="btn solid sm"
+                  onClick={() => {
+                    if (onNavigate) {
+                      onNavigate('upgrade');
+                    } else {
+                      window.dispatchEvent(new CustomEvent('open-upi-upgrade', { detail: { planId: 'plus' } }));
+                    }
+                  }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                >
+                  <span>Manage plan</span>
+                  <ArrowUpRight size={13} strokeWidth={1.7} />
+                </button>
+              </SettingRow>
+            </section>
+          );
+        })()}
+
+        {/* 6. Audio and Video Section */}
+        {activeSection === 'av' && (
+        <section id="s-av" className="card" style={{ marginBottom: '1.5rem' }}>
+          <h3>Audio and video</h3>
+          <p>Hardware constraints, acoustic echo cancellation, and startup states.</p>
+
+          <div style={{ marginTop: '1rem' }}>
+            <SettingRow title="Acoustic echo cancellation" description="Reduces microphone loopback when viewing without headphones.">
+              <button
+                type="button"
+                className="sw"
+                role="switch"
+                aria-checked={echo}
+                aria-label="Echo cancellation"
+                onClick={() => setEcho(!echo)}
+              />
+            </SettingRow>
+
+            <SettingRow title="Join rooms with camera off" description="Preserves your video privacy until explicitly enabled.">
+              <button
+                type="button"
+                className="sw"
+                role="switch"
+                aria-checked={coff}
+                aria-label="Join camera off"
+                onClick={() => setCoff(!coff)}
+              />
+            </SettingRow>
+
+            <SettingRow title="Join rooms muted" description="Microphone starts in disabled state upon connection.">
+              <button
+                type="button"
+                className="sw"
+                role="switch"
+                aria-checked={moff}
+                aria-label="Join muted"
+                onClick={() => setMoff(!moff)}
+              />
+            </SettingRow>
+          </div>
+        </section>
+        )}
+
+        {/* 7. Chat Preferences */}
+        {activeSection === 'chat' && (
+        <section id="s-chat" className="card" style={{ marginBottom: '1.5rem' }}>
+          <h3>Chat preferences</h3>
+          <p>Customise message sending behaviours and timestamp tags.</p>
+
+          <div style={{ marginTop: '1rem' }}>
+            <SettingRow title="Enter key sends message" description="Disable to require Shift+Enter or tapping the send button.">
+              <button
+                type="button"
+                className="sw"
+                role="switch"
+                aria-checked={enter}
+                aria-label="Enter to send"
+                onClick={() => setEnter(!enter)}
+              />
+            </SettingRow>
+
+            <SettingRow title="Tag message with current movie timestamp" description="Attaches film playback time tag to chat bubbles.">
+              <button
+                type="button"
+                className="sw"
+                role="switch"
+                aria-checked={tag}
+                aria-label="Movie timestamp tag"
+                onClick={() => setTag(!tag)}
+              />
+            </SettingRow>
+
+            <SettingRow title="Message font size" description="Comfortable reading size for cinema lounge messaging.">
+              <div className="seg">
+                <button
+                  type="button"
+                  aria-pressed={size === 'sm'}
+                  onClick={() => setSize('sm')}
+                >
+                  Small
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={size === 'md'}
+                  onClick={() => setSize('md')}
+                >
+                  Medium
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={size === 'lg'}
+                  onClick={() => setSize('lg')}
+                >
+                  Large
+                </button>
+              </div>
+            </SettingRow>
+          </div>
+        </section>
+        )}
+
+        {/* 8. Notifications */}
+        {activeSection === 'notif' && (
+        <section id="s-notif" className="card" style={{ marginBottom: '1.5rem' }}>
+          <h3>Notifications</h3>
+          <p>Choose what alerts interrupt your cinema co-watching experience.</p>
+
+          <div style={{ marginTop: '1rem' }}>
+            <SettingRow title="New chat messages" description="Receive alert when a member speaks in lounge chat.">
+              <button
+                type="button"
+                className="sw"
+                role="switch"
+                aria-checked={nm}
+                aria-label="New messages"
+                onClick={() => setNm(!nm)}
+              />
+            </SettingRow>
+
+            <SettingRow title="Room invites" description="Receive alert when a contact invites you to watch.">
+              <button
+                type="button"
+                className="sw"
+                role="switch"
+                aria-checked={ni}
+                aria-label="Room invites"
+                onClick={() => setNi(!ni)}
+              />
+            </SettingRow>
+
+            <SettingRow title="Knock requests" description="Alert host when a guest knocks to join room.">
+              <button
+                type="button"
+                className="sw"
+                role="switch"
+                aria-checked={nj}
+                aria-label="Join requests"
+                onClick={() => setNj(!nj)}
+              />
+            </SettingRow>
+
+            <SettingRow title="Audio alert chime" description="Play a subtle sound effect for notifications.">
+              <button
+                type="button"
+                className="sw"
+                role="switch"
+                aria-checked={ns}
+                aria-label="Play sound"
+                onClick={() => setNs(!ns)}
+              />
+            </SettingRow>
+          </div>
+        </section>
+        )}
+
+        {/* 9. Appearance */}
+        {activeSection === 'appearance' && (
+        <section id="s-appearance" className="card" style={{ marginBottom: '1.5rem' }}>
+          <h3>Appearance</h3>
+          <p>Interface colorway and motion preferences.</p>
+
+          <div style={{ marginTop: '1rem' }}>
+            <SettingRow title="Theme colorway" description="Dark is the calm cinema default. Light stays warm and glare-free.">
+              <div className="seg">
+                <button
+                  type="button"
+                  aria-pressed={theme === 'dark'}
+                  onClick={() => {
+                    if (theme !== 'dark' && onToggleTheme) onToggleTheme();
                   }}
                 >
-                  <div>
-                    <div style={{ fontSize: "14px", fontWeight: "700", color: T.textPrimary, display: "flex", alignItems: "center", gap: "8px" }}>
-                      <Sparkles size={16} color="#ff5500" />
-                      <span>Dedicated Lounges & Member Manager</span>
-                    </div>
-                    <div style={{ fontSize: "12px", color: T.textMuted1, marginTop: "4px", lineHeight: 1.4 }}>
-                      Manage active online members, throw/kick users as Host, view real-time audit timelines with timestamps, and monitor all active rooms.
-                    </div>
-                  </div>
-
-                  <button
-                    onClick={onOpenRooms}
-                    style={{
-                      background: "#ff5500",
-                      border: "none",
-                      color: "#fff",
-                      padding: "8px 16px",
-                      borderRadius: "8px",
-                      fontSize: "12px",
-                      fontWeight: "600",
-                      cursor: "pointer",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "6px",
-                      whiteSpace: "nowrap"
-                    }}
-                  >
-                    <span>Open Rooms Page</span>
-                    <ArrowRight size={13} />
-                  </button>
-                </div>
-              )}
-              {historyLoading ? <div style={{ textAlign: "center", padding: "40px", color: T.textMuted2 }}>Loading...</div>
-               : roomHistory.length > 0 ? roomHistory.map((room, idx) => (
-                <div key={room.id || idx} style={{ padding: "14px 18px", borderRadius: "12px", background: T.profileSubcardBg, border: `1px solid ${T.border1}`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-                    <div style={{ width: 38, height: 38, borderRadius: "50%", background: T.pillBg, border: `1px solid ${T.pillBorder}`, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                      <Video size={16} color={room.isHost ? "#ff5500" : T.textMuted2} />
-                    </div>
-                    <div>
-                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                        <span style={{ fontSize: "14px", fontWeight: "700", color: T.textPrimary, fontFamily: "monospace" }}>{room.roomId}</span>
-                        <span style={{ fontSize: "10px", fontWeight: "600", background: room.isHost ? "rgba(255,85,0,0.15)" : T.pillBg, color: room.isHost ? "#ff5500" : T.textMuted2, padding: "2px 8px", borderRadius: "6px", border: room.isHost ? "1px solid rgba(255,85,0,0.3)" : `1px solid ${T.pillBorder}` }}>{room.isHost ? "HOST" : "Guest"}</span>
-                      </div>
-                      <div style={{ fontSize: "12px", color: T.textMuted1, marginTop: "2px" }}>Joined {fmtDate(room.joinedAt || room.createdAt)}</div>
-                    </div>
-                  </div>
-                  <div style={{ display: "flex", gap: "8px" }}>
-                    <button onClick={() => copyCode(room.roomId)} style={{ background: T.pillBg, border: `1px solid ${T.pillBorder}`, color: T.textPrimary, padding: "6px 10px", borderRadius: "8px", cursor: "pointer", display: "flex", alignItems: "center" }}>
-                      {copiedCode === room.roomId ? <Check size={12} color="#22c55e" /> : <Copy size={12} />}
-                    </button>
-                    <button onClick={() => onRejoinRoom?.(room.roomId)} style={{ background: "#ff5500", border: "none", color: "#fff", padding: "6px 14px", borderRadius: "8px", fontSize: "12px", fontWeight: "600", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px" }}>
-                      Rejoin <ArrowRight size={13} />
-                    </button>
-                  </div>
-                </div>
-               )) : (
-                <div style={{ textAlign: "center", padding: "48px", color: T.textMuted2 }}>
-                  <Video size={32} style={{ margin: "0 auto 12px", display: "block", opacity: 0.4 }} />
-                  <div style={{ fontSize: "14px", fontWeight: "600", color: T.textPrimary }}>No room history yet</div>
-                  <div style={{ fontSize: "12px", marginTop: "4px" }}>Create or join a watch room to see your history here.</div>
-                </div>
-               )}
-            </div>
-          )}
-
-          {activeTab === "shows" && (
-            <div style={{ background: T.profileCardBg, border: `1px solid ${T.profileBorder}`, borderRadius: "16px", padding: "20px", display: "flex", flexDirection: "column", gap: "14px", boxShadow: T.isLight ? '0 4px 20px rgba(0,0,0,0.04)' : 'none' }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: `1px solid ${T.borderDivider}`, paddingBottom: "14px" }}>
-                <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "700", color: T.textPrimary }}>Watched Shows History</h3>
-                <div style={{ display: "flex", gap: "8px" }}>
-                  <button onClick={fetchHistory} style={{ background: T.pillBg, border: `1px solid ${T.pillBorder}`, color: T.textMuted1, cursor: "pointer", borderRadius: "7px", padding: "6px 10px", display: "flex", alignItems: "center", gap: "4px", fontSize: "11px", fontWeight: "600" }}><RefreshCw size={12} /> Refresh</button>
-                  <button onClick={clearHistory} style={{ background: "transparent", border: "none", color: T.textMuted2, fontSize: "12px", fontWeight: "600", cursor: "pointer", display: "flex", alignItems: "center", gap: "4px" }} onMouseEnter={e => e.currentTarget.style.color = "#ef4444"} onMouseLeave={e => e.currentTarget.style.color = T.textMuted2}><Trash2 size={13} /> Clear</button>
-                </div>
+                  Dark
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={theme === 'light'}
+                  onClick={() => {
+                    if (theme !== 'light' && onToggleTheme) onToggleTheme();
+                  }}
+                >
+                  Warm light
+                </button>
               </div>
-              {historyLoading ? <div style={{ textAlign: "center", padding: "40px", color: T.textMuted2 }}>Loading...</div>
-               : showHistory.length > 0 ? showHistory.map((show, idx) => (
-                <div key={show.id || idx} style={{ padding: "14px 18px", borderRadius: "12px", background: T.profileSubcardBg, border: `1px solid ${T.border1}`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-                    {show.moviePoster || show.thumbnail
-                      ? <img src={show.moviePoster || show.thumbnail} alt={show.movieTitle || show.title} style={{ width: "64px", height: "42px", borderRadius: "6px", objectFit: "cover" }} onError={e => { e.target.style.display = "none"; }} />
-                      : <div style={{ width: "64px", height: "42px", borderRadius: "6px", background: T.pillBg, display: "flex", alignItems: "center", justifyContent: "center" }}><Film size={16} color={T.textMuted2} /></div>
-                    }
-                    <div>
-                      <div style={{ fontSize: "14px", fontWeight: "600", color: T.textPrimary }}>{show.movieTitle || show.title}</div>
-                      <div style={{ fontSize: "12px", color: T.textMuted1, marginTop: "2px" }}>{show.sourceType && <span style={{ textTransform: "capitalize" }}>{show.sourceType} - </span>}{fmtDate(show.watchedAt)}</div>
-                    </div>
-                  </div>
-                  <button onClick={() => onPlayShow?.(show)} style={{ background: "#ff5500", border: "none", color: "#fff", padding: "6px 14px", borderRadius: "8px", fontSize: "12px", fontWeight: "600", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px" }}>
-                    Play Again <ArrowRight size={13} />
-                  </button>
-                </div>
-               )) : (
-                <div style={{ textAlign: "center", padding: "48px", color: T.textMuted2 }}>
-                  <Film size={32} style={{ margin: "0 auto 12px", display: "block", opacity: 0.4 }} />
-                  <div style={{ fontSize: "14px", fontWeight: "600", color: T.textPrimary }}>No watch history yet</div>
-                  <div style={{ fontSize: "12px", marginTop: "4px" }}>Watch a movie or show together to see history here.</div>
-                </div>
-               )}
-            </div>
-          )}
+            </SettingRow>
 
-          {activeTab === "security" && (
-            <div style={{ background: T.profileCardBg, border: `1px solid ${T.profileBorder}`, borderRadius: "16px", padding: "24px", display: "flex", flexDirection: "column", gap: "16px", boxShadow: T.isLight ? '0 4px 20px rgba(0,0,0,0.04)' : 'none' }}>
-              <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "700", color: T.textPrimary, borderBottom: `1px solid ${T.borderDivider}`, paddingBottom: "16px" }}>Security & Privacy</h3>
-              {[
-                { title: "End-to-End Encryption", icon: <ShieldCheck size={20} color="#22c55e" />, desc: "All video, audio, and chat data is encrypted using WebRTC DTLS-SRTP and AES-256.", status: "Active", c: "#22c55e" },
-                { title: "Room Passcode Protection", icon: <Award size={20} color="#ff5500" />, desc: "Private rooms require a 4-6 digit PIN. Passcodes are hashed via bcrypt and never stored in plain text.", status: "Enabled", c: "#ff5500" },
-                { title: "Knock-to-Join System", icon: <Users size={20} color="#a855f7" />, desc: "Guests must knock before joining. The host explicitly approves or denies every join request.", status: "Active", c: "#a855f7" },
-                { title: "Rate Limiting", icon: <ShieldCheck size={20} color="#3b82f6" />, desc: "API endpoints are protected with rate limiting to prevent brute-force attacks.", status: "Active", c: "#3b82f6" },
-                { title: "JWT Session Tokens", icon: <Star size={20} color="#eab308" />, desc: "Secure server-signed JSON Web Tokens with 7-day expiry.", status: "Active", c: "#eab308" },
-              ].map((item, i) => (
-                <div key={i} style={{ padding: "16px 18px", borderRadius: "12px", background: T.profileSubcardBg, border: `1px solid ${T.border1}`, display: "flex", alignItems: "flex-start", gap: "14px" }}>
-                  <div style={{ width: 40, height: 40, borderRadius: "10px", background: T.pillBg, border: `1px solid ${T.pillBorder}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{item.icon}</div>
-                  <div>
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
-                      <span style={{ fontSize: "14px", fontWeight: "700", color: T.textPrimary }}>{item.title}</span>
-                      <span style={{ fontSize: "10px", fontWeight: "600", padding: "2px 8px", borderRadius: "6px", background: item.c + "20", color: item.c, border: "1px solid " + item.c + "40" }}>{item.status}</span>
-                    </div>
-                    <p style={{ margin: 0, fontSize: "12px", color: T.textMuted1, lineHeight: 1.5 }}>{item.desc}</p>
-                  </div>
-                </div>
-              ))}
-              <div style={{ padding: "14px 18px", borderRadius: "12px", background: "rgba(255,85,0,0.06)", border: "1px solid rgba(255,85,0,0.2)", fontSize: "12px", color: T.textMuted1, lineHeight: 1.6 }}>
-                <strong style={{ color: "#ff5500" }}>CYPR Privacy Promise:</strong> We do not sell, share, or monetize your data. History can be cleared at any time.
-              </div>
-            </div>
-          )}
+            <SettingRow title="Reduce motion" description="Disable animations across cards, dialogs, and video tiles.">
+              <button
+                type="button"
+                className="sw"
+                role="switch"
+                aria-checked={motion}
+                aria-label="Reduce motion"
+                onClick={() => {
+                  const next = !motion;
+                  setMotion(next);
+                  if (next) {
+                    document.documentElement.setAttribute('data-calm', '');
+                  } else {
+                    document.documentElement.removeAttribute('data-calm');
+                  }
+                }}
+              />
+            </SettingRow>
+          </div>
         </section>
+        )}
+
+        {activeSection === 'activity' && <AccountActivity />}
+        {/* 10. Data, Privacy & Danger Zone */}
+        {activeSection === 'data' && (
+        <section id="s-data" className="card" style={{ marginBottom: '1.5rem' }}>
+          <h3 className="bad">Account data and danger zone</h3>
+          <p>Manage export copies of your data or permanently remove your profile.</p>
+
+          <div style={{ marginTop: '1rem' }}>
+            <SettingRow title="Download my data" description="Request a JSON export of your profile, watch rooms, and preferences.">
+              <button
+                type="button"
+                className="btn outline sm"
+                onClick={async () => {
+                  const token = sessionStorage.getItem('cypr_auth_token') || localStorage.getItem('cypr_auth_token');
+                  let exportData;
+                  try {
+                    const [profile, watch, rooms] = await Promise.all(['profile','history/watch','history/room'].map(async path => {
+                      const response = await fetch(SERVER_URL + '/api/auth/' + path, { headers: { Authorization: 'Bearer ' + token } });
+                      if (!response.ok) throw new Error();
+                      return response.json();
+                    }));
+                    exportData = { profile: profile.user, watchHistory: watch.history, roomHistory: rooms.history, exportedAt: new Date().toISOString() };
+                  } catch { showToast('Could not download your data. Try again.'); return; }
+                  const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `cypr-viam-data-${handle.replace('@', '')}.json`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                  showToast('Data export downloaded');
+                }}
+              >
+                <Download size={14} /> Request download
+              </button>
+            </SettingRow>
+
+            <SettingRow title="Clear chat history" description="Removes messages from lounges on your account.">
+              <button
+                type="button"
+                className="btn outline danger sm"
+                onClick={() => {
+                  setConfirmDialog({
+                    title: 'Clear all chat history?',
+                    body: 'This removes saved messages linked to your account. People you chatted with keep the messages they already received.',
+                    confirmLabel: 'Clear history',
+                    onConfirm: () => accountAction('history/chat', 'DELETE', () => showToast('Your saved messages were cleared.'))
+                  });
+                }}
+              >
+                Clear history
+              </button>
+            </SettingRow>
+
+            <SettingRow title="Reset all settings" description="Every setting on this page returns to its default.">
+              <button
+                type="button"
+                className="btn outline sm"
+                onClick={() => {
+                  setConfirmDialog({
+                    title: 'Reset all settings?',
+                    body: 'Every setting on this page, except your profile fields, returns to its default.',
+                    confirmLabel: 'Reset settings',
+                    onConfirm: () => {
+
+                      setMaxp('2');
+                      setEmpty('1h');
+                      setCtl('everyone');
+                      setAppr(true);
+                      setPw(false);
+                      setExp('24h');
+                      applyPreset('balanced');
+                      setEnter(true); setTag(false); setSize('md');
+                      setEcho(true); setCoff(false); setMoff(false);
+                      setNm(true); setNi(true); setNj(true); setNs(false);
+                      setTwofa(false); setLock(false); setIdle('never'); setMotion(false);
+                      document.documentElement.removeAttribute('data-calm');
+                      if (theme !== 'dark') onToggleTheme?.();
+                      setConfirmDialog(null);
+                      showToast('Defaults restored. Save changes to apply them.');
+                    }
+                  });
+                }}
+              >
+                Reset settings
+              </button>
+            </SettingRow>
+
+            <SettingRow title="Delete account" description="Permanently deletes your profile, preferences, watch history and upload credits. This action cannot be undone.">
+              <button
+                type="button"
+                className="btn outline danger sm"
+                onClick={() => {
+                  setConfirmInput('');
+                  setConfirmDialog({
+                    title: 'Delete your account?',
+                    body: 'This permanently deletes your account, watch history and messages linked to your account. It cannot be undone. Type delete to confirm.',
+                    confirmLabel: 'Delete account',
+                    requireText: 'delete',
+                    onConfirm: () => accountAction('profile', 'DELETE', onLogout)
+                  });
+                }}
+              >
+                Delete account
+              </button>
+            </SettingRow>
+          </div>
+        </section>
+        )}
+
+        {/* Primary Page Action: Solid Save Changes Button */}
+        <div className="profile-save-bar" style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1.25rem', marginBottom: '2rem' }}>
+          <button
+            type="button"
+            className="btn solid"
+            onClick={handleSave}
+            disabled={saving}
+          >
+            {saving ? 'Saving...' : 'Save changes'}
+            <ArrowUpRight size={16} />
+          </button>
+        </div>
+          </div>
+        </div>
       </main>
+
+      <Footer onNavigate={onNavigate} />
+
+      {/* Accessible Confirm Dialog */}
+      {confirmDialog && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1000,
+            display: 'grid',
+            placeItems: 'center',
+            padding: '1rem',
+            background: 'rgba(0, 0, 0, 0.65)',
+            backdropFilter: 'blur(4px)'
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setConfirmDialog(null);
+          }}
+        >
+          <div
+            className="card"
+            style={{
+              maxWidth: '26rem',
+              width: '100%',
+              padding: '1.5rem',
+              background: 'var(--bg)',
+              border: '1px solid var(--lineh)'
+            }}
+          >
+            <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.15rem' }}>{confirmDialog.title}</h3>
+            <p style={{ margin: '0 0 1rem', fontSize: '0.92rem', color: 'var(--mut)' }}>
+              {confirmDialog.body}
+            </p>
+
+            {confirmDialog.requireText && (
+              <div style={{ marginBottom: '1.25rem' }}>
+                <label
+                  htmlFor="confirm-delete-input"
+                  style={{ display: 'block', fontSize: '0.85rem', color: 'var(--mut)', marginBottom: '0.4rem' }}
+                >
+                  Type <b>{confirmDialog.requireText}</b> to confirm
+                </label>
+                <input
+                  id="confirm-delete-input"
+                  className="fld"
+                  value={confirmInput}
+                  onChange={(e) => setConfirmInput(e.target.value)}
+                  placeholder={confirmDialog.requireText}
+                  autoFocus
+                />
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end' }}>
+              <button
+                ref={cancelBtnRef}
+                type="button"
+                className="btn outline sm"
+                onClick={() => setConfirmDialog(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn fill-red sm"
+                disabled={confirmDialog.requireText && confirmInput.trim().toLowerCase() !== confirmDialog.requireText}
+                onClick={confirmDialog.onConfirm}
+              >
+                {confirmDialog.confirmLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ChaiUI Toast Notification */}
+      <div
+        className={`toast ${toastMsg ? 'on' : ''}`}
+        role="status"
+        aria-live="polite"
+      >
+        {toastMsg}
+      </div>
     </div>
   );
 }

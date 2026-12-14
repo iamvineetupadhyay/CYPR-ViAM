@@ -11,7 +11,7 @@ import VideoCall from '../components/VideoCall';
 import VoiceAssistant from '../components/VoiceAssistant';
 import ChatWindow from '../components/ChatWindow';
 import ChatInput from '../components/ChatInput';
-import HeaderProfileMenu from '../components/HeaderProfileMenu';
+import RoomServiceHeader from '../components/RoomServiceHeader';
 import AiCinemaCompanion from '../components/AiCinemaCompanion';
 import { encryptPayload, decryptPayload } from '../utils/cryptoUtils';
 import { SERVER_URL } from '../utils/apiUrl';
@@ -25,14 +25,17 @@ export default function CinemaPage({
   roomUsers,
   webrtc,
   onBack,
+  onNavigate,
+  onLeave,
   onOpenChat,
   onOpenAI,
+  onOpenRooms,
   onMediaChange,
   mediaState: initialMedia,
   onOpenProfile,
   onGlobalVoiceAction,
   onToggleTheme,
-  theme = 'dark'
+  theme = 'light'
 }) {
   const T = getT(theme);
 
@@ -49,7 +52,7 @@ export default function CinemaPage({
   const [copied, setCopied] = useState(false);
   const [messages, setMessages] = useState([]);
   const [urlInput, setUrlInput] = useState('');
-  const [showChatSidebar, setShowChatSidebar] = useState(true);
+  const [showChatSidebar, setShowChatSidebar] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 768 : true));
   const [unreadCount, setUnreadCount] = useState(0);
 
   // Auto-open Source Picker modal if no movie URL is set to prevent blank screen
@@ -128,7 +131,7 @@ export default function CinemaPage({
         // Emit delivery/seen tick to partner if received from partner
         if (decrypted.senderId && socket?.id && decrypted.senderId !== socket.id) {
           socket.emit('message-delivered', { messageId: decrypted.id || decrypted.timestamp, senderSocketId: decrypted.senderId });
-          socket.emit('message-seen', { messageId: decrypted.id || decrypted.timestamp, senderSocketId: decrypted.senderId });
+          if (currentUser?.typing !== false) socket.emit('message-seen', { messageId: decrypted.id || decrypted.timestamp, senderSocketId: decrypted.senderId });
         }
 
         // Increment unread count if sidebar is closed
@@ -171,7 +174,7 @@ export default function CinemaPage({
       }));
     });
 
-    // Face-to-Face Video Socket Listeners (Strictly Video Only — No Audio)
+    // Face-to-Face video socket listeners (video only, no audio)
     socket.on('cinema-cam-request', (data) => {
       setIncomingCamRequest(data);
     });
@@ -179,7 +182,6 @@ export default function CinemaPage({
     socket.on('cinema-cam-accepted', async (data) => {
       setCamRequestSent(false);
       // Video ONLY, no audio!
-      await startLocalCall(true, false);
       const targetId = data?.senderSocketId;
       if (targetId && createOfferAndSend) {
         createOfferAndSend(targetId);
@@ -188,6 +190,7 @@ export default function CinemaPage({
 
     socket.on('cinema-cam-declined', (data) => {
       setCamRequestSent(false);
+      stopLocalMedia();
       alert(`⚠️ ${data.from?.name || 'Partner'} declined the Face Cam request.`);
     });
 
@@ -239,13 +242,12 @@ export default function CinemaPage({
     socket?.emit('chat-message', payload);
   };
 
-  // Face-to-Face Cam Handlers (Strictly Video Only — No Audio)
+  // Face-to-Face camera handlers (video only, no audio)
   const handleRequestFaceCam = async () => {
     if (!socket) return;
-    socket.emit('cinema-cam-request', { from: currentUser, isVideo: true, roomId });
+    if (!await startLocalCall(true, false)) return;
+    socket.emit('cinema-cam-request', { from: { name: currentUser?.name }, isVideo: true, roomId });
     setCamRequestSent(true);
-    // Video ONLY, no audio!
-    await startLocalCall(true, false);
     setTimeout(() => setCamRequestSent(false), 12000);
   };
 
@@ -254,9 +256,9 @@ export default function CinemaPage({
       const requesterSocketId = incomingCamRequest.senderSocketId;
       setIncomingCamRequest(null);
       // Video ONLY, no audio!
-      await startLocalCall(true, false);
+      if (!await startLocalCall(true, false)) return;
       socket?.emit('cinema-cam-accepted', {
-        from: currentUser,
+        from: { name: currentUser?.name },
         roomId,
         targetSocketId: requesterSocketId,
         senderSocketId: socket?.id
@@ -266,7 +268,7 @@ export default function CinemaPage({
 
   const handleDeclineFaceCam = () => {
     if (incomingCamRequest) {
-      socket?.emit('cinema-cam-declined', { from: currentUser, roomId });
+      socket?.emit('cinema-cam-declined', { from: { name: currentUser?.name }, roomId });
       setIncomingCamRequest(null);
     }
   };
@@ -306,214 +308,71 @@ export default function CinemaPage({
   const isVideoActive = Boolean(localStream || remoteStream || isCallConnected);
 
   return (
-    <div className="app-page-dark" style={{
+    <div className="app-page-dark cinema-page app-surface" style={{
       display: 'flex',
       flexDirection: 'column',
       height: '100vh',
       width: '100vw',
-      background: T.cinemaBg,
-      color: T.textPrimary,
+      background: 'transparent',
+      color: 'var(--fg)',
       overflow: 'hidden',
-      fontFamily: 'Plus Jakarta Sans, sans-serif',
-      position: 'relative',
-      transition: 'background 0.4s ease, color 0.35s ease'
+      fontFamily: "var(--sans)",
+      position: 'relative'
     }}>
+      <div className="bg" aria-hidden="true"><i className="g"></i><i className="h"></i></div>
 
-      {/* ========================================================================= */}
-      {/* 1. MATURE OBSIDIAN GLASS NAVIGATION BAR */}
-      {/* ========================================================================= */}
-      <div
-        className="cinema-nav-toolbar"
-        style={{
-          height: '56px',
-          background: T.cinemaToolbarBg,
-          backdropFilter: 'blur(20px)',
-          borderBottom: `1px solid ${T.border2}`,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '0 18px',
-          gap: '16px',
-          zIndex: 50,
-          flexShrink: 0,
-          transition: 'background 0.4s ease, border-color 0.35s ease'
-        }}
-      >
-        {/* Left: Brand Logo + Room Code Link Pill */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexShrink: 0 }}>
-          <div
-            onClick={onBack}
-            style={{
-              background: 'transparent', border: 'none',
-              display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', padding: 0
-            }}
-            title="Return to Home Hub"
-          >
-            <img
-              src="/viam_logo.png"
-              alt="CYPR ViAM"
-              style={{
-                height: '30px',
-                width: 'auto',
-                objectFit: 'contain'
-              }}
-            />
-            <span className="mobile-brand-title" style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '-0.03em', color: T.isLight ? '#000000' : '#FFFFFF' }}>
-              CYPR ViAM
-            </span>
-          </div>
-
-          {/* Room Link Pill with Pulse Indicator */}
-          <div
-            onClick={copyInvite}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '8px',
-              background: T.isLight ? '#FFFFFF' : T.chipBg,
-              border: T.isLight ? '1.5px solid #000000' : `1px solid ${T.chipBorder}`,
-              borderRadius: '48px', padding: '4px 12px', cursor: 'pointer',
-              fontSize: '12px', color: T.isLight ? '#000000' : T.textMuted2, fontWeight: '800', transition: 'all 0.2s ease'
-            }}
-            title="Click to copy invite link"
-            onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-1px)'; }}
-            onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; }}
-          >
-            <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#22c55e', boxShadow: '0 0 8px #22c55e' }} />
-            <span style={{ color: T.isLight ? '#000000' : T.textPrimary, fontFamily: 'monospace', fontWeight: '800', letterSpacing: '0.5px' }}>{roomId}</span>
-            {copied ? <Check size={12} color="#22c55e" /> : <Copy size={12} color={T.isLight ? '#000000' : T.textMuted2} />}
-          </div>
-        </div>
-
-        {/* Right Toolbar: Exact Clean "4 Pills + 1 Mic" Layout */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-
-          {/* Pill 1: Choose Movie / Back to Player */}
+      <RoomServiceHeader
+        activePage="cinema"
+        roomId={roomId}
+        currentUser={currentUser}
+        theme={theme}
+        onOpenHome={onBack}
+        onOpenProfile={onOpenProfile}
+        onLeave={onLeave || onBack}
+        onToggleTheme={onToggleTheme}
+        onNavigate={onNavigate}
+        pageAction={
           <button
-            className="cinema-header-pill"
+            type="button"
+            className="room-service-action"
             onClick={() => {
-              if (mediaState?.url) {
-                setShowSourcePicker(prev => !prev);
-              } else {
-                setShowSourcePicker(true);
-              }
-            }}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '8px',
-              height: '36px', padding: '0 14px', borderRadius: '20px',
-              background: (showSourcePicker && mediaState?.url) ? 'rgba(255, 85, 0, 0.15)' : T.pillBg,
-              border: (showSourcePicker && mediaState?.url) ? '1.5px solid #ff5500' : `1px solid ${T.pillBorder}`,
-              color: (showSourcePicker && mediaState?.url) ? '#ff5500' : T.pillText, fontSize: '13px', fontWeight: '700',
-              cursor: 'pointer', transition: 'all 0.15s ease'
-            }}
-            onMouseEnter={e => {
-              e.currentTarget.style.background = 'rgba(255, 85, 0, 0.15)';
-              e.currentTarget.style.borderColor = 'rgba(255, 85, 0, 0.4)';
-              e.currentTarget.style.color = '#ff7733';
-            }}
-            onMouseLeave={e => {
-              e.currentTarget.style.background = (showSourcePicker && mediaState?.url) ? 'rgba(255, 85, 0, 0.15)' : T.pillBg;
-              e.currentTarget.style.borderColor = (showSourcePicker && mediaState?.url) ? '1.5px solid #ff5500' : T.pillBorder;
-              e.currentTarget.style.color = (showSourcePicker && mediaState?.url) ? '#ff5500' : T.pillText;
-            }}
-            title={showSourcePicker && mediaState?.url ? "Return to Cinema Video Screen" : "Browse & Choose Movies"}
-          >
-            <Film size={15} color={showSourcePicker && mediaState?.url ? "#ff5500" : "#ff7733"} />
-            <span className="cinema-pill-text">
-              {showSourcePicker && mediaState?.url ? "Back to Player" : "Choose Movie"}
-            </span>
-          </button>
-
-          {/* Pill 2: Lounge Chat */}
-          <button
-            className="cinema-header-pill desktop-only-nav"
-            onClick={() => {
+              setShowChatSidebar((v) => !v);
               setUnreadCount(0);
-              onOpenChat?.();
             }}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '8px',
-              height: '36px', padding: '0 14px', borderRadius: '20px',
-              background: T.pillBg,
-              border: `1px solid ${T.pillBorder}`,
-              color: T.pillText, fontSize: '13px', fontWeight: '600',
-              cursor: 'pointer', transition: 'all 0.15s ease', position: 'relative'
-            }}
-            onMouseEnter={e => {
-              e.currentTarget.style.background = 'rgba(34, 197, 94, 0.12)';
-              e.currentTarget.style.borderColor = 'rgba(34, 197, 94, 0.4)';
-              e.currentTarget.style.color = '#22c55e';
-            }}
-            onMouseLeave={e => {
-              e.currentTarget.style.background = T.pillBg;
-              e.currentTarget.style.borderColor = T.pillBorder;
-              e.currentTarget.style.color = T.pillText;
-            }}
-            title="Open Full Chatting Messenger Page"
+            aria-pressed={showChatSidebar}
+            title={showChatSidebar ? 'Collapse Live Chat' : 'Open Live Chat'}
           >
-            <MessageSquare size={15} color="#22c55e" />
-            <span className="cinema-pill-text">Lounge Chat</span>
-            {unreadCount > 0 && (
-              <span style={{
-                background: '#22c55e', color: '#fff',
-                fontSize: '9.5px', fontWeight: 800, padding: '1px 6px',
-                borderRadius: '10px'
-              }}>
-                {unreadCount}
-              </span>
-            )}
+            <span style={{
+              width: 7,
+              height: 7,
+              borderRadius: '50%',
+              background: '#9EEFE5',
+              border: '1px solid rgba(29, 29, 31, 0.18)',
+              flexShrink: 0
+            }} />
+            <span>{showChatSidebar ? 'Chat' : (unreadCount > 0 ? `Chat (${unreadCount})` : 'Chat')}</span>
           </button>
+        }
+        tools={<VoiceAssistant onCommand={handleVoiceCommand} onSearchMovie={() => setShowSourcePicker(true)} onGlobalVoiceAction={onGlobalVoiceAction} theme={theme} showLabel={false} />}
+      />
 
-          {/* +1 Mic: Voice Assistant Mic */}
-          <VoiceAssistant onCommand={handleVoiceCommand} onSearchMovie={() => setShowSourcePicker(true)} onGlobalVoiceAction={onGlobalVoiceAction} theme={theme} />
-
-          {/* Pill 3: ViAM AI Navigation */}
-          <button
-            className="cinema-header-pill desktop-only-nav"
-            onClick={onOpenAI}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '8px',
-              height: '36px', padding: '0 14px', borderRadius: '20px',
-              background: 'rgba(168, 85, 247, 0.15)',
-              border: '1px solid rgba(168, 85, 247, 0.4)',
-              color: T.pillText, fontSize: '13px', fontWeight: '700',
-              cursor: 'pointer', transition: 'all 0.15s ease'
-            }}
-            onMouseEnter={e => {
-              e.currentTarget.style.background = 'rgba(168, 85, 247, 0.25)';
-              e.currentTarget.style.borderColor = 'rgba(168, 85, 247, 0.6)';
-              e.currentTarget.style.color = '#c084fc';
-            }}
-            onMouseLeave={e => {
-              e.currentTarget.style.background = 'rgba(168, 85, 247, 0.15)';
-              e.currentTarget.style.borderColor = 'rgba(168, 85, 247, 0.4)';
-              e.currentTarget.style.color = T.pillText;
-            }}
-            title="Open ViAM AI Gemini Companion Interface"
-          >
-            <Sparkles size={15} color="#c084fc" />
-            <span className="cinema-pill-text">ViAM AI</span>
-          </button>
-
-          {/* Vertical Divider */}
-          <div className="desktop-only-nav" style={{ width: '1px', height: '20px', background: T.border2, margin: '0 2px' }} />
-
-          {/* Pill 4: User Profile Menu */}
-          <HeaderProfileMenu
-            userAccount={currentUser}
-            onOpenProfile={onOpenProfile}
-            onOpenHistory={onOpenProfile}
-            onLogout={onBack}
-            theme={theme}
-          />
-        </div>
-      </div>
-
-      {/* ========================================================================= */}
-      {/* 2. CINEMA PLAYER WITH RIGHT LIVE CHAT SIDEBAR */}
-      {/* ========================================================================= */}
-      <div style={{ flex: 1, display: 'flex', overflow: 'hidden', position: 'relative' }}>
+      {/* 2. CINEMA PLAYER WITH FLOATING LIVE CHAT DRAWER */}
+      <div className="cinema-workspace" style={{ flex: 1, display: 'flex', overflow: 'hidden', position: 'relative', padding: (!mediaState?.url || showSourcePicker) ? '0 20px 14px 0' : '10px 20px 20px', gap: showChatSidebar ? '20px' : '0px' }}>
 
         {/* CENTER COLUMN: 4K CINEMA SCREEN & PLAYBACK OR INLINE MOVIE PICKER */}
-        <div className="cinema-theater-container" style={{ flex: 1, background: '#000', display: 'flex', flexDirection: 'column', position: 'relative', overflow: 'hidden' }}>
+        <div
+          className="cinema-theater-container"
+          style={{
+            flex: 1,
+            background: (!mediaState?.url || showSourcePicker) ? 'transparent' : '#1D1D1F',
+            borderRadius: (!mediaState?.url || showSourcePicker) ? '0px' : '28px',
+            display: 'flex',
+            flexDirection: 'column',
+            position: 'relative',
+            overflow: 'hidden'
+          }}
+        >
+          {webrtc?.mediaError && <p role="alert">{webrtc.mediaError}</p>}
           {(!mediaState?.url || showSourcePicker) ? (
             <SourcePicker
               inline={true}
@@ -525,6 +384,12 @@ export default function CinemaPage({
                 }
               }}
               onSelectMedia={handleSelectMedia}
+              onToggleChat={() => {
+                setShowChatSidebar((v) => !v);
+                setUnreadCount(0);
+              }}
+              showChatSidebar={showChatSidebar}
+              unreadChatCount={unreadCount}
               initialQuery={initialQuery}
               theme={theme}
               roomId={roomId}
@@ -556,8 +421,8 @@ export default function CinemaPage({
             </CinemaPlayer>
           )}
 
-          {/* 🌟 FLOATING ICON-ONLY TOGGLE BUTTON TO RE-OPEN CHAT WHEN CUT/COLLAPSED */}
-          {!showChatSidebar && (
+          {/* Floating frosted pill button to re-open chat when watching a movie */}
+          {!showChatSidebar && !showSourcePicker && mediaState?.url && (
             <button
               onClick={() => {
                 setShowChatSidebar(true);
@@ -568,28 +433,27 @@ export default function CinemaPage({
                 bottom: '24px',
                 right: '24px',
                 zIndex: 90,
-                width: '46px',
-                height: '46px',
+                width: '44px',
+                height: '44px',
                 borderRadius: '50%',
-                background: 'linear-gradient(135deg, rgba(255, 85, 0, 0.95) 0%, rgba(224, 68, 0, 0.98) 100%)',
-                border: '1.5px solid rgba(255, 255, 255, 0.25)',
-                color: '#ffffff',
+                background: T.isLight ? 'rgba(255, 255, 255, 0.85)' : 'rgba(24, 24, 27, 0.85)',
+                border: T.isLight ? '1px solid #FFFFFF' : '1px solid rgba(255, 255, 255, 0.16)',
+                color: T.isLight ? '#1D1D1F' : '#fafafa',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
-                boxShadow: '0 10px 32px rgba(0,0,0,0.7), 0 0 24px rgba(255,85,0,0.45)',
-                backdropFilter: 'blur(16px)',
-                transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-                animation: unreadCount > 0 ? 'pulse 1.5s infinite' : 'none'
+                boxShadow: '0 8px 24px rgba(29, 29, 31, 0.12)',
+                backdropFilter: 'blur(20px)',
+                transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
               }}
               onMouseEnter={e => {
                 e.currentTarget.style.transform = 'scale(1.1) translateY(-2px)';
-                e.currentTarget.style.boxShadow = '0 14px 40px rgba(255,85,0,0.6)';
+                e.currentTarget.style.boxShadow = '0 14px 40px var(--tint)';
               }}
               onMouseLeave={e => {
                 e.currentTarget.style.transform = '';
-                e.currentTarget.style.boxShadow = '0 10px 32px rgba(0,0,0,0.7), 0 0 24px rgba(255,85,0,0.45)';
+                e.currentTarget.style.boxShadow = '0 10px 32px rgba(0,0,0,0.7), 0 0 24px var(--tint)';
               }}
               title="Open Cinema Live Chat & Face-to-Face Cam"
             >
@@ -626,10 +490,10 @@ export default function CinemaPage({
               transform: 'translateX(-50%)',
               zIndex: 100,
               background: 'rgba(15, 18, 28, 0.96)',
-              border: '1.5px solid #ff5500',
+              border: '1.5px solid var(--fg)',
               borderRadius: '20px',
               padding: '18px 24px',
-              boxShadow: '0 20px 60px rgba(0, 0, 0, 0.9), 0 0 30px rgba(255, 85, 0, 0.3)',
+              boxShadow: '0 20px 60px rgba(0, 0, 0, 0.9), 0 0 30px var(--tint)',
               backdropFilter: 'blur(20px)',
               display: 'flex',
               flexDirection: 'column',
@@ -641,9 +505,9 @@ export default function CinemaPage({
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <div style={{
                   width: '44px', height: '44px', borderRadius: '50%',
-                  background: 'linear-gradient(135deg, #ff5500, #b83200)',
+                  background: 'linear-gradient(135deg, var(--fg), #b83200)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  color: '#fff', boxShadow: '0 4px 16px rgba(255,85,0,0.4)'
+                  color: '#fff', boxShadow: '0 4px 16px var(--tint)'
                 }}>
                   <Video size={22} />
                 </div>
@@ -694,7 +558,7 @@ export default function CinemaPage({
               transform: 'translateX(-50%)',
               zIndex: 95,
               background: 'rgba(15, 18, 28, 0.92)',
-              border: '1px solid #ff5500',
+              border: '1px solid var(--fg)',
               borderRadius: '16px',
               padding: '10px 20px',
               color: '#fff',
@@ -705,34 +569,43 @@ export default function CinemaPage({
               gap: '8px',
               boxShadow: '0 10px 30px rgba(0,0,0,0.6)'
             }}>
-              <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#ff5500', animation: 'pulse 1s infinite' }} />
+              <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--fg)', animation: 'pulse 1s infinite' }} />
               <span>Face-to-Face video request sent to partner...</span>
             </div>
           )}
         </div>
 
-        {/* RIGHT COLUMN: LIVE CINEMA CHAT SIDEBAR WITH TOP VIDEO/MIC CONTROLS */}
+        {/* RIGHT COLUMN: DETACHED FLOATING FROSTED GLASS LIVE CHAT DRAWER */}
         {showChatSidebar && (
           <div
             className="cinema-mobile-chat-overlay"
             style={{
-              width: '330px', height: '100%', background: T.cinemaSidebarBg,
-              borderLeft: `1px solid ${T.border2}`,
-              display: 'flex', flexDirection: 'column', flexShrink: 0,
-              overflow: 'hidden', position: 'relative',
-              transition: 'background 0.35s ease, border-color 0.3s ease'
+              width: '340px',
+              height: '100%',
+              background: T.isLight ? 'rgba(255, 255, 255, 0.62)' : T.cinemaSidebarBg,
+              backdropFilter: 'blur(24px) saturate(180%)',
+              WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+              border: T.isLight ? '1px solid rgba(255, 255, 255, 0.80)' : `1px solid ${T.border2}`,
+              borderRadius: '24px',
+              boxShadow: T.isLight ? '0 12px 36px rgba(29, 29, 31, 0.06)' : 'none',
+              display: 'flex',
+              flexDirection: 'column',
+              flexShrink: 0,
+              overflow: 'hidden',
+              position: 'relative',
+              transition: 'all 0.25s ease'
             }}
           >
             {/* Header with Face-to-Face Video/Mic Trigger */}
             <div style={{
-              height: '52px', padding: '0 12px',
-              background: T.cinemaHeaderBg, borderBottom: `1px solid ${T.border2}`,
+              height: '54px', padding: '0 16px',
+              background: 'transparent',
+              borderBottom: T.isLight ? '1px solid rgba(255, 255, 255, 0.80)' : `1px solid ${T.border2}`,
               display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              flexShrink: 0, gap: '8px',
-              transition: 'background 0.35s ease'
+              flexShrink: 0, gap: '8px'
             }}>
               <span style={{ fontSize: '12px', fontWeight: '800', color: T.textPrimary, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <MessageSquare size={14} color="#ff5500" />
+                <MessageSquare size={14} color="var(--fg)" />
                 Live Chat
               </span>
 
@@ -743,17 +616,17 @@ export default function CinemaPage({
                     onClick={handleRequestFaceCam}
                     style={{
                       display: 'flex', alignItems: 'center', gap: '5px',
-                      background: 'linear-gradient(135deg, rgba(255, 85, 0, 0.2) 0%, rgba(255, 85, 0, 0.1) 100%)',
-                      border: '1px solid rgba(255, 85, 0, 0.45)',
+                      background: 'linear-gradient(135deg, var(--tint) 0%, var(--tint) 100%)',
+                      border: '1px solid var(--tint)',
                       borderRadius: '16px', padding: '4px 10px',
-                      color: '#ff7733', fontSize: '11px', fontWeight: '800',
+                      color: 'var(--fg)', fontSize: '11px', fontWeight: '800',
                       cursor: 'pointer', transition: 'all 0.15s ease'
                     }}
                     title="Request partner to turn on Face Cam (Video Only)"
-                    onMouseEnter={e => e.currentTarget.style.background = 'rgba(255, 85, 0, 0.35)'}
-                    onMouseLeave={e => e.currentTarget.style.background = 'rgba(255, 85, 0, 0.2)'}
+                    onMouseEnter={e => e.currentTarget.style.background = 'var(--tint)'}
+                    onMouseLeave={e => e.currentTarget.style.background = 'var(--tint)'}
                   >
-                    <Video size={12} color="#ff7733" />
+                    <Video size={12} color="var(--fg)" />
                     <span>Face Cam</span>
                   </button>
                 ) : (

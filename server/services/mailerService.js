@@ -84,6 +84,10 @@ async function sendEmailOtp(toEmail, otpCode) {
     </div>
   `;
 
+  return sendEmail(toEmail, 'Your CYPR ViAM verification code: ' + otpCode, htmlContent);
+}
+
+async function sendEmail(toEmail, subject, htmlContent) {
   // 1. Try Brevo REST API (300 free emails/day to ANY email address over HTTPS Port 443)
   if (process.env.BREVO_API_KEY) {
     try {
@@ -101,7 +105,7 @@ async function sendEmailOtp(toEmail, otpCode) {
         body: JSON.stringify({
           sender: { name: 'CYPR ViAM', email: senderEmail },
           to: [{ email: toEmail }],
-          subject: `🔒 Your CYPR ViAM OTP Code: ${otpCode}`,
+          subject,
           htmlContent: htmlContent
         })
       });
@@ -132,7 +136,7 @@ async function sendEmailOtp(toEmail, otpCode) {
         body: JSON.stringify({
           from: fromAddress,
           to: [toEmail],
-          subject: `🔒 Your CYPR ViAM OTP Code: ${otpCode}`,
+          subject,
           html: htmlContent
         })
       });
@@ -160,7 +164,7 @@ async function sendEmailOtp(toEmail, otpCode) {
       const mailOptions = {
         from: process.env.SMTP_FROM || defaultFrom,
         to: toEmail,
-        subject: `🔒 Your CYPR ViAM OTP Code: ${otpCode}`,
+        subject,
         html: htmlContent
       };
 
@@ -181,11 +185,11 @@ async function sendEmailOtp(toEmail, otpCode) {
     }
   }
 
-  return { simulated: true, otp: otpCode };
+  return { simulated: true };
 }
 
 initMailer();
 
 module.exports = {
-  sendEmailOtp
+  sendEmailOtp, sendEmail
 };

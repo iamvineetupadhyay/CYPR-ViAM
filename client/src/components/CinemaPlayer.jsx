@@ -26,7 +26,8 @@ import {
   PictureInPicture2
 } from 'lucide-react';
 import Hls from 'hls.js';
-import { extractYouTubeId } from '../utils/movieSources';
+import { extractYouTubeId, normalizeVideoUrl, detectSourceType } from '../utils/movieSources';
+import { SERVER_URL } from '../utils/apiUrl';
 import { encryptPayload, decryptPayload } from '../utils/cryptoUtils';
 
 function parseTimestamp(timeStr) {
@@ -85,6 +86,14 @@ export default function CinemaPlayer({
   const [showControls, setShowControls] = useState(true);
   const [showRemainingTime, setShowRemainingTime] = useState(false);
 
+  // Multi-Server & Resilient Native Stream States
+  const [isServerMenuOpen, setIsServerMenuOpen] = useState(false);
+  const [streamError, setStreamError] = useState(null);
+  const [autoSwitchCountdown, setAutoSwitchCountdown] = useState(null);
+  const [useProxyStream, setUseProxyStream] = useState(false);
+  const [customInputUrl, setCustomInputUrl] = useState('');
+  const [showCustomInput, setShowCustomInput] = useState(false);
+
   // JioHotstar HUD Interactivity States
   const [hoverTime, setHoverTime] = useState(null);
   const [hoverPosition, setHoverPosition] = useState(0); // 0 to 100%
@@ -137,29 +146,63 @@ export default function CinemaPlayer({
   const driftGlideTimeoutRef = useRef(null);
 
   // Determine Source Types
-  const isYouTube = mediaState.sourceType === 'youtube' || Boolean(extractYouTubeId(mediaState.url));
-  const ytVideoId = isYouTube ? extractYouTubeId(mediaState.url) : null;
-  const isHls = !isYouTube && (mediaState.sourceType === 'hls' || mediaState.url?.includes('.m3u8'));
+  const canControl = !mediaState.hostOnlyControl || mediaState.hostSocketId === socket?.id;
   const isLocalStream = Boolean(mediaState.isLocalSharedStream || mediaState.sourceType === 'local');
-  const isEmbed = !isYouTube && !isHls && !isLocalStream && (
-    mediaState.sourceType === 'embed' ||
-    Boolean(mediaState.url && !mediaState.url.includes('.mp4') && !mediaState.url.includes('.webm') && !mediaState.url.includes('.ogg') && !mediaState.url.startsWith('blob:') && !mediaState.url.includes('/api/stream/video/'))
-  );
+  const isYouTube = !isLocalStream && (mediaState.sourceType === 'youtube' || Boolean(extractYouTubeId(mediaState.url)));
+  const ytVideoId = isYouTube ? extractYouTubeId(mediaState.url) : null;
+  const isHls = !isLocalStream && !isYouTube && (mediaState.sourceType === 'hls' || mediaState.url?.includes('.m3u8'));
+  const isEmbed = !isYouTube && !isHls && !isLocalStream &&
+    (mediaState.sourceType === 'embed' || detectSourceType(mediaState.url) === 'embed');
 
   // Determine Master Clock Authority (Strictly only emitter if this is genuinely a local stream!)
   const isLocalEmitter = Boolean(
     isLocalStream && (
-      mediaState?.localBlobUrl ||
       (mediaState?.senderSocketId && mediaState?.senderSocketId === socket?.id) ||
       (mediaState?.ownerSocketId && mediaState?.ownerSocketId === socket?.id)
     )
   );
+
+  const normalizedSrcUrl = normalizeVideoUrl(mediaState.url);
+  const [privateVideo, setPrivateVideo] = useState(null);
+  const streamId = isLocalStream ? mediaState.streamId : null;
+  useEffect(() => {
+    if (!streamId) return;
+    const controller = new AbortController();
+    let expiryTimer;
+    const url = SERVER_URL + '/api/stream/video/' + encodeURIComponent(streamId);
+    const token = sessionStorage.getItem('cypr_auth_token') || localStorage.getItem('cypr_auth_token');
+    fetch(url + '/access', { method: 'POST', credentials: 'include', signal: controller.signal,
+      headers: { Authorization: 'Bearer ' + (token || '') } })
+      .then(async response => {
+        if (!response.ok) throw new Error('This room video is unavailable or has expired.');
+        const { expiresAt } = await response.json();
+        if (controller.signal.aborted) return;
+        setPrivateVideo({ id: streamId, url });
+        expiryTimer = setTimeout(() => setPrivateVideo({ id: streamId, error: 'This room video has expired.' }),
+          Math.max(0, expiresAt - Date.now()));
+      }).catch(error => {
+        if (!controller.signal.aborted) setPrivateVideo({ id: streamId, error: error.message });
+      });
+    return () => { controller.abort(); clearTimeout(expiryTimer); };
+  }, [streamId]);
+  const activeSrc = isLocalStream
+    ? (privateVideo?.id === streamId ? privateVideo.url : undefined)
+    : (isHls ? undefined : (useProxyStream ? `${SERVER_URL}/api/stream/proxy?url=${encodeURIComponent(normalizedSrcUrl)}` : normalizedSrcUrl));
 
   const isSyncMaster = Boolean(
     (mediaState?.syncMasterId && mediaState?.syncMasterId === socket?.id) ||
     isLocalEmitter ||
     (!mediaState?.syncMasterId && mediaState?.senderSocketId === socket?.id)
   );
+
+  useEffect(() => {
+    setStreamError(null);
+    setAutoSwitchCountdown(null);
+    setDuration(0);
+    setBufferedEnd(0);
+    setCurrentTime(mediaState.currentTime || 0);
+    setIsPlaying(false);
+  }, [mediaState.url]);
 
   // Codec inspection: check if media title or url indicates unsupported MKV/HEVC
   useEffect(() => {
@@ -174,7 +217,63 @@ export default function CinemaPlayer({
     }
   }, [mediaState.title, mediaState.url]);
 
-  // Echo Blocker: Prevent local events from re-emitting remote updates
+  // Server Switching & Stream Failure Recovery Handlers
+  const handleSwitchServer = (server, index) => {
+    setIsServerMenuOpen(false);
+    setStreamError(null);
+    setAutoSwitchCountdown(null);
+    setUseProxyStream(false);
+
+    const targetUrl = server.url;
+    const detectedType = server.sourceType || detectSourceType(targetUrl);
+
+    const updated = {
+      ...mediaState,
+      url: targetUrl,
+      sourceType: detectedType,
+      activeServerName: server.name,
+      currentServerIndex: index,
+      isPlaying: true
+    };
+
+    onMediaChange?.(updated);
+
+  };
+
+  const handleStreamFailure = (errorDetails = 'Stream unavailable on current mirror') => {
+    const servers = mediaState.servers || [];
+    const currentIndex = servers.findIndex(s => s.url === mediaState.url);
+    const nextIndex = (currentIndex + 1) < servers.length ? currentIndex + 1 : -1;
+
+    setStreamError({
+      message: errorDetails,
+      currentIndex,
+      nextServer: nextIndex !== -1 ? servers[nextIndex] : null,
+      servers
+    });
+
+    if (nextIndex !== -1) {
+      setAutoSwitchCountdown(4);
+    }
+  };
+
+  // Auto-switch countdown timer
+  useEffect(() => {
+    if (autoSwitchCountdown === null) return;
+    if (autoSwitchCountdown <= 0) {
+      if (streamError?.nextServer) {
+        handleSwitchServer(streamError.nextServer, (streamError.currentIndex || 0) + 1);
+      }
+      setAutoSwitchCountdown(null);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setAutoSwitchCountdown(prev => (prev !== null ? prev - 1 : null));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [autoSwitchCountdown, streamError]);
+
+    // Echo Blocker: Prevent local events from re-emitting remote updates
   const blockOutgoingSync = (durationMs = 1400) => {
     internalUpdateUntilRef.current = Date.now() + durationMs;
     isInternalUpdateRef.current = true;
@@ -224,7 +323,8 @@ export default function CinemaPlayer({
   // Keyboard Shortcuts (Space, Left, Right, F, M)
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+      if (isEmbed || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey ||
+          e.target.closest?.('input, textarea, select, button, a, [contenteditable="true"], [role="dialog"]')) return;
       if (e.code === 'Space') {
         e.preventDefault();
         togglePlay();
@@ -353,22 +453,23 @@ export default function CinemaPlayer({
         ytPlayerRef.current = null;
       }
 
-      ytContainerRef.current.innerHTML = '<div id="yt-headless-slot" style="width:100%;height:100%;"></div>';
+      const frame = document.createElement('iframe');
+      frame.title = 'YouTube movie player';
+      frame.width = '100%';
+      frame.height = '100%';
+      frame.style.border = '0';
+      frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      const params = new URLSearchParams({
+        enablejsapi: '1', origin: window.location.origin, playsinline: '1',
+        controls: '0', disablekb: '1', rel: '0', fs: '0',
+        autoplay: mediaState.isPlaying ? '1' : '0',
+        start: String(Math.floor(mediaState.currentTime || 0))
+      });
+      frame.src = `https://www.youtube.com/embed/${ytVideoId}?${params}`;
+      ytContainerRef.current.replaceChildren(frame);
 
       try {
-        ytPlayerRef.current = new window.YT.Player('yt-headless-slot', {
-          videoId: ytVideoId,
-          playerVars: {
-            autoplay: mediaState.isPlaying ? 1 : 0,
-            controls: 0,
-            modestbranding: 1,
-            rel: 0,
-            showinfo: 0,
-            iv_load_policy: 3,
-            disablekb: 1,
-            fs: 0,
-            start: Math.floor(mediaState.currentTime || 0)
-          },
+        ytPlayerRef.current = new window.YT.Player(frame, {
           events: {
             onReady: (event) => {
               if (!active) return;
@@ -379,7 +480,7 @@ export default function CinemaPlayer({
               }
             },
             onError: (err) => {
-              console.warn('[YouTube Headless Error]', err);
+              handleStreamFailure('YouTube could not play this video here. Choose another source.');
             },
             onStateChange: (event) => {
               if (!active || isBlockedBySync()) return;
@@ -432,13 +533,17 @@ export default function CinemaPlayer({
     if (!video) return;
 
     if (Hls.isSupported()) {
+      let recoveries = 0;
       if (hlsRef.current) hlsRef.current.destroy();
       const hls = new Hls({
         enableWorker: true,
         lowLatencyMode: true
       });
 
-      hls.loadSource(mediaState.url);
+      const streamSource = useProxyStream
+        ? `${SERVER_URL}/api/stream/proxy?url=${encodeURIComponent(normalizedSrcUrl)}`
+        : normalizedSrcUrl;
+      hls.loadSource(streamSource);
       hls.attachMedia(video);
 
       hls.on(Hls.Events.MANIFEST_PARSED, (event, data) => {
@@ -451,6 +556,11 @@ export default function CinemaPlayer({
 
       hls.on(Hls.Events.ERROR, (event, data) => {
         if (data.fatal) {
+          if (++recoveries > 2) {
+            hls.stopLoad();
+            handleStreamFailure('The stream stopped responding. Choose another source or try again.');
+            return;
+          }
           switch (data.type) {
             case Hls.ErrorTypes.NETWORK_ERROR:
               hls.startLoad();
@@ -459,7 +569,7 @@ export default function CinemaPlayer({
               hls.recoverMediaError();
               break;
             default:
-              hls.destroy();
+              handleStreamFailure('This stream cannot be played in this browser.');
               break;
           }
         }
@@ -476,7 +586,7 @@ export default function CinemaPlayer({
         hlsRef.current = null;
       }
     };
-  }, [isHls, mediaState.url]);
+  }, [isHls, mediaState.url, useProxyStream]);
 
   // =========================================================================
   // 3. ENGINE: NATIVE HTML5 VIDEO LISTENERS
@@ -486,6 +596,9 @@ export default function CinemaPlayer({
     if (!video || isYouTube) return;
 
     const handleLoadedMetadata = () => {
+      video.volume = volume;
+      video.muted = isMuted;
+      video.playbackRate = playbackSpeed;
       setDuration(video.duration || 0);
       setIsConnectingBuffer(false);
       if (mediaState.currentTime) {
@@ -543,7 +656,7 @@ export default function CinemaPlayer({
       video.removeEventListener('waiting', handleWaiting);
       video.removeEventListener('playing', handlePlaying);
     };
-  }, [isYouTube, socket, mediaState.currentTime, mediaState.isPlaying]);
+  }, [activeSrc, mediaState.url, isYouTube, socket, mediaState.currentTime, mediaState.isPlaying]);
 
   // =========================================================================
   // 4. ENGINE: ROOM-WIDE SYNCHRONIZATION VIA SOCKET
@@ -584,7 +697,7 @@ export default function CinemaPlayer({
         if (t !== undefined) ytPlayerRef.current.seekTo(t, true);
         ytPlayerRef.current.pauseVideo();
       } else if (videoRef.current) {
-        if (t !== undefined && Math.abs((videoRef.current.currentTime || 0) - t) > 0.4) {
+        if (Number.isFinite(t) && Math.abs(videoRef.current.currentTime - t) > 0.01) {
           videoRef.current.currentTime = t;
         }
         videoRef.current.pause();
@@ -696,34 +809,24 @@ export default function CinemaPlayer({
   // 5. USER CONTROLS & GESTURES
   // =========================================================================
   const togglePlay = () => {
-    const nextState = !isPlaying;
-    setIsPlaying(nextState);
-    setCenterPlaySplash(true);
-    setTimeout(() => setCenterPlaySplash(false), 500);
-
-    let t = currentTime;
-    if (isYouTube && ytPlayerRef.current) {
-      t = ytPlayerRef.current.getCurrentTime() || currentTime;
-      if (nextState) {
-        ytPlayerRef.current.playVideo();
-        socket?.emit('media-play', { currentTime: t });
-      } else {
-        ytPlayerRef.current.pauseVideo();
-        socket?.emit('media-pause', { currentTime: t });
-      }
-    } else if (videoRef.current) {
-      t = videoRef.current.currentTime || currentTime;
-      if (nextState) {
-        videoRef.current.play().catch(() => {});
-        socket?.emit('media-play', { currentTime: t });
-      } else {
-        videoRef.current.pause();
-        socket?.emit('media-pause', { currentTime: t });
-      }
+    if (!canControl) return;
+    if (isYouTube) {
+      const engine = ytPlayerRef.current;
+      if (!engine?.getPlayerState) return;
+      if (engine.getPlayerState() === 1) engine.pauseVideo();
+      else engine.playVideo();
+    } else {
+      const video = videoRef.current;
+      if (!video) return;
+      if (!video.paused) video.pause();
+      else video.play().catch(error => {
+        if (error.name === 'NotAllowedError') setAutoplayBlocked(true);
+      });
     }
   };
 
   const triggerSkipDelta = (deltaSecs) => {
+    if (!canControl) return;
     let target = currentTime + deltaSecs;
     if (target < 0) target = 0;
     if (duration > 0 && target > duration) target = duration;
@@ -740,7 +843,7 @@ export default function CinemaPlayer({
       videoRef.current.currentTime = target;
     }
 
-    socket?.emit('media-seek', { currentTime: target });
+    if (isYouTube) socket?.emit('media-seek', { currentTime: target });
   };
 
   // Screen Click / Double Click Handler (Left double-tap = -10s, Right double-tap = +10s)
@@ -785,9 +888,11 @@ export default function CinemaPlayer({
     setVolume(v);
     setIsMuted(v === 0);
     if (isYouTube && ytPlayerRef.current) {
-      ytPlayerRef.current.setVolume(Math.min(100, Math.round(v * 100 * audioBoost)));
+      if (v > 0) ytPlayerRef.current.unMute?.();
+      ytPlayerRef.current.setVolume?.(Math.min(100, Math.round(v * 100 * audioBoost)));
     } else if (videoRef.current) {
       videoRef.current.volume = v;
+      videoRef.current.muted = v === 0;
     }
   };
 
@@ -868,19 +973,15 @@ export default function CinemaPlayer({
     setHoverTime(null);
   };
 
-  const handleScrubSeek = (e) => {
-    if (!scrubberTrackRef.current || !duration) return;
-    const rect = scrubberTrackRef.current.getBoundingClientRect();
-    const pos = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const targetTime = pos * duration;
-
+  const seekToTime = (targetTime) => {
+    if (!canControl || !duration) return;
     setCurrentTime(targetTime);
     if (isYouTube && ytPlayerRef.current?.seekTo) {
       ytPlayerRef.current.seekTo(targetTime, true);
     } else if (videoRef.current) {
       videoRef.current.currentTime = targetTime;
     }
-    socket?.emit('media-seek', { currentTime: targetTime });
+    if (isYouTube) socket?.emit('media-seek', { currentTime: targetTime });
   };
 
   const handleSubtitleUpload = (e) => {
@@ -907,10 +1008,6 @@ export default function CinemaPlayer({
     return `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
-  const activeSrc = (isLocalStream && isLocalEmitter && mediaState.localBlobUrl)
-    ? mediaState.localBlobUrl
-    : (isHls ? undefined : mediaState.url);
-
   // Force video reload whenever active source changes
   useEffect(() => {
     if (videoRef.current && activeSrc && !isYouTube && !isEmbed) {
@@ -929,7 +1026,7 @@ export default function CinemaPlayer({
       style={{
         width: '100%',
         height: '100%',
-        background: '#030712',
+        background: '#101114',
         position: 'relative',
         overflow: 'hidden',
         display: 'flex',
@@ -938,18 +1035,6 @@ export default function CinemaPlayer({
         userSelect: 'none'
       }}
     >
-      {/* Ambient Cinematic Backlight */}
-      <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          pointerEvents: 'none',
-          opacity: isPlaying ? 0.8 : 0.3,
-          background: 'radial-gradient(ellipse at center, rgba(12, 88, 208, 0.25) 0%, rgba(3, 7, 18, 0.95) 75%)',
-          transition: 'opacity 0.6s ease'
-        }}
-      />
-
       {/* ========================================================================= */}
       {/* 1. MEDIA VIEWPORT (HTML5 Video & Headless YouTube & Embed Stream) */}
       {/* ========================================================================= */}
@@ -982,18 +1067,22 @@ export default function CinemaPlayer({
           /* Web / Embed Stream Frame inside JioHotstar Theater */
           <iframe
             key={mediaState.url}
-            src={mediaState.url}
+            src={/^https?:\/\//i.test(mediaState.url) ? mediaState.url : 'about:blank'}
+            referrerPolicy="strict-origin-when-cross-origin"
             style={{ width: '100%', height: '100%', border: 'none', display: 'block' }}
             allowFullScreen
             allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
             title="Cinema Player"
           />
+        ) : isLocalStream && !activeSrc ? (
+          <p role="status">{privateVideo?.id === streamId && privateVideo.error ? privateVideo.error : 'Connecting to room video…'}</p>
         ) : (activeSrc || isHls) ? (
           /* Direct 4K / MP4 / WebM / HLS Native Video */
           <video
             key={activeSrc || mediaState.url || 'cinema-video'}
             ref={videoRef}
             src={activeSrc || undefined}
+            crossOrigin={isLocalStream ? 'use-credentials' : undefined}
             playsInline
             controls={false}
             style={{
@@ -1002,40 +1091,7 @@ export default function CinemaPlayer({
               objectFit: 'contain',
               display: 'block'
             }}
-            onError={(e) => {
-              const err = videoRef.current?.error;
-              console.warn('[JioHotstar Video Error]', {
-                code: err?.code,
-                message: err?.message,
-                activeSrc,
-                sourceType: mediaState.sourceType,
-                url: mediaState.url
-              });
-
-              // 1. If multiple servers exist, auto-try next server
-              if (mediaState.servers && mediaState.servers.length > 1) {
-                const currentIndex = mediaState.servers.findIndex(s => s.url === activeSrc || s.url === mediaState.url);
-                const nextServer = mediaState.servers[currentIndex + 1];
-                if (nextServer && nextServer.url !== activeSrc) {
-                  console.log(`[JioHotstar] Switching to fallback server: ${nextServer.name}`);
-                  onMediaChange?.({
-                    ...mediaState,
-                    url: nextServer.url,
-                    sourceType: nextServer.sourceType || (nextServer.url.includes('.m3u8') ? 'hls' : (nextServer.url.includes('.mp4') ? 'direct' : 'embed'))
-                  });
-                  return;
-                }
-              }
-
-              // 2. If direct playback of an online URL fails, try universal embed
-              if (mediaState.url && !isLocalStream && !isYouTube && !isEmbed) {
-                console.log('[JioHotstar] Direct stream unsupported natively, trying universal embed mode');
-                onMediaChange?.({
-                  ...mediaState,
-                  sourceType: 'embed'
-                });
-              }
-            }}
+            onError={() => handleStreamFailure('This video could not be played. Choose another source or a browser-compatible file.')}
           />
         ) : (
           /* Standby Screen if No Source Active */
@@ -1236,6 +1292,20 @@ export default function CinemaPlayer({
           </div>
         )}
 
+        {streamError && (
+          <section className="lounge-source-error" role="status" onClick={e => e.stopPropagation()}>
+            <Film size={32} aria-hidden="true" />
+            <h3>Source unavailable in lounge</h3>
+            <p>Switch servers or choose a video from your library.</p>
+            <div>
+              {streamError.nextServer && <button onClick={() => handleSwitchServer(streamError.nextServer, streamError.currentIndex + 1)}>Try next server</button>}
+              {onOpenSourcePicker && <button onClick={onOpenSourcePicker}>Open library</button>}
+              <button aria-label="Dismiss playback error" onClick={() => { setAutoSwitchCountdown(null); setStreamError(null); }}><X size={16}/></button>
+            </div>
+            {autoSwitchCountdown !== null && <button onClick={() => setAutoSwitchCountdown(null)}>Cancel switch ({autoSwitchCountdown}s)</button>}
+          </section>
+        )}
+
         {/* Autoplay Audio Unlock Banner */}
         {autoplayBlocked && (
           <button
@@ -1305,7 +1375,11 @@ export default function CinemaPlayer({
             </p>
             <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
               <button
-                onClick={onOpenSourcePicker}
+                type="button"
+                onClick={() => {
+                  setUnsupportedCodecAlert(null);
+                  onOpenSourcePicker?.();
+                }}
                 style={{
                   padding: '10px 18px',
                   borderRadius: '10px',
@@ -1317,9 +1391,29 @@ export default function CinemaPlayer({
                   cursor: 'pointer'
                 }}
               >
-                🎬 Select MP4 or 4K Stream
+                Select MP4 or 4K stream
               </button>
               <button
+                type="button"
+                onClick={() => {
+                  setUnsupportedCodecAlert(null);
+                  setUseProxyStream(true);
+                }}
+                style={{
+                  padding: '10px 16px',
+                  borderRadius: '10px',
+                  background: 'rgba(0, 210, 255, 0.2)',
+                  color: '#00d2ff',
+                  border: '1px solid rgba(0, 210, 255, 0.4)',
+                  fontSize: '12.5px',
+                  fontWeight: '700',
+                  cursor: 'pointer'
+                }}
+              >
+                Stream via node proxy
+              </button>
+              <button
+                type="button"
                 onClick={() => setUnsupportedCodecAlert(null)}
                 style={{
                   padding: '10px 16px',
@@ -1339,538 +1433,33 @@ export default function CinemaPlayer({
         )}
       </div>
 
-      {/* ========================================================================= */}
-      {/* 2. JIOHOTSTAR TOP HUD BAR */}
-      {/* ========================================================================= */}
-      <div
-        className="hotstar-top-bar"
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          zIndex: 32,
-          padding: '18px 24px',
-          background: 'linear-gradient(to bottom, rgba(3, 7, 18, 0.95) 0%, rgba(3, 7, 18, 0.6) 60%, transparent 100%)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          opacity: (showControls || !isPlaying) ? 1 : 0,
-          transform: (showControls || !isPlaying) ? 'translateY(0)' : 'translateY(-10px)',
-          transition: 'opacity 0.3s ease, transform 0.3s ease',
-          pointerEvents: (showControls || !isPlaying) ? 'auto' : 'none'
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Left Cluster: Back / Source Picker + Title */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
-          <button
-            onClick={onOpenSourcePicker}
-            style={{
-              background: 'rgba(255, 255, 255, 0.08)',
-              border: '1px solid rgba(255, 255, 255, 0.18)',
-              borderRadius: '20px',
-              padding: '6px 14px',
-              color: '#ffffff',
-              fontSize: '12px',
-              fontWeight: '700',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              cursor: 'pointer',
-              backdropFilter: 'blur(12px)',
-              transition: 'background 0.15s'
-            }}
-            title="Browse Movie & Stream Library"
-          >
-            <ChevronLeft size={16} />
-            <span>Library</span>
-          </button>
-
-          <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span
-                style={{
-                  fontSize: '15px',
-                  fontWeight: '800',
-                  color: '#ffffff',
-                  letterSpacing: '-0.2px',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  maxWidth: '320px'
-                }}
-              >
-                {mediaState.title || 'CYPR Cinema'}
-              </span>
-              <span
-                style={{
-                  fontSize: '10px',
-                  fontWeight: '800',
-                  color: '#00d2ff',
-                  background: 'rgba(0, 210, 255, 0.15)',
-                  border: '1px solid rgba(0, 210, 255, 0.4)',
-                  padding: '2px 6px',
-                  borderRadius: '6px',
-                  letterSpacing: '0.4px'
-                }}
-              >
-                {isYouTube ? 'YOUTUBE 4K' : isHls ? 'HLS LIVE' : '4K ULTRA HD'}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Center/Right Cluster: Live Sync Badge + Audio Boost + Fullscreen */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          {/* Live Room Synchronization Badge */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '5px 12px',
-              borderRadius: '20px',
-              background: isSyncMaster
-                ? 'rgba(168, 85, 247, 0.18)'
-                : syncStatus === 'gliding'
-                ? 'rgba(234, 179, 8, 0.18)'
-                : 'rgba(16, 185, 129, 0.18)',
-              border: isSyncMaster
-                ? '1px solid rgba(168, 85, 247, 0.45)'
-                : syncStatus === 'gliding'
-                ? '1px solid rgba(234, 179, 8, 0.45)'
-                : '1px solid rgba(16, 185, 129, 0.45)',
-              backdropFilter: 'blur(12px)',
-              fontSize: '11px',
-              fontWeight: '700',
-              color: isSyncMaster ? '#c084fc' : syncStatus === 'gliding' ? '#fde047' : '#34d399'
-            }}
-          >
-            <span
-              style={{
-                width: '7px',
-                height: '7px',
-                borderRadius: '50%',
-                background: isSyncMaster ? '#c084fc' : syncStatus === 'gliding' ? '#fde047' : '#34d399',
-                boxShadow: `0 0 8px ${isSyncMaster ? '#c084fc' : syncStatus === 'gliding' ? '#fde047' : '#34d399'}`
-              }}
-            />
-            <span>
-              {isSyncMaster
-                ? '👑 Room Master'
-                : syncStatus === 'gliding'
-                ? `🔄 Gliding (${driftSeconds > 0 ? '+' : ''}${driftSeconds}s)`
-                : '⚡ Live Synced'}
-            </span>
-          </div>
-
-          {/* Super Audio Boost Toggle Button */}
-          <button
-            onClick={handleAudioBoostCycle}
-            style={{
-              background: audioBoost > 1 ? 'rgba(0, 210, 255, 0.22)' : 'rgba(255, 255, 255, 0.08)',
-              border: audioBoost > 1 ? '1px solid rgba(0, 210, 255, 0.6)' : '1px solid rgba(255, 255, 255, 0.15)',
-              borderRadius: '20px',
-              padding: '5px 12px',
-              color: audioBoost > 1 ? '#00d2ff' : '#d1d5db',
-              fontSize: '11px',
-              fontWeight: '700',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '5px',
-              cursor: 'pointer',
-              backdropFilter: 'blur(12px)',
-              transition: 'all 0.15s ease'
-            }}
-            title="Super Audio Boost (Web Audio API Amplification)"
-          >
-            <Zap size={12} color={audioBoost > 1 ? '#00d2ff' : '#d1d5db'} />
-            <span>{Math.round(audioBoost * 100)}% Boost</span>
-          </button>
-
-          {/* Fullscreen Button */}
-          <button
-            onClick={toggleFullscreen}
-            style={{
-              background: 'rgba(255, 255, 255, 0.08)',
-              border: '1px solid rgba(255, 255, 255, 0.18)',
-              borderRadius: '50%',
-              width: '32px',
-              height: '32px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#ffffff',
-              cursor: 'pointer',
-              backdropFilter: 'blur(12px)'
-            }}
-            title={isFullscreen ? 'Exit Fullscreen (F)' : 'Fullscreen (F)'}
-          >
-            {isFullscreen ? <Minimize size={15} /> : <Maximize size={15} />}
-          </button>
-        </div>
+      <div className="lounge-player-bar lounge-titlebar" data-visible={isEmbed || showControls || !isPlaying}>
+        {onOpenSourcePicker && <button onClick={onOpenSourcePicker} aria-label="Open movie library"><ChevronLeft size={16}/><span>Library</span></button>}
+        <strong title={mediaState.title}>{mediaState.title || 'Cinema'}</strong>
+        <small>{isSyncMaster ? 'Host' : syncStatus === 'gliding' ? 'Syncing' : ''}</small>
+        {!!mediaState.servers?.length && <select aria-label="Playback server" value={mediaState.servers.findIndex(s => s.url === mediaState.url)}
+          onChange={e => { const i = Number(e.target.value); handleSwitchServer(mediaState.servers[i], i); }}>
+          {mediaState.servers.every(s => s.url !== mediaState.url) && <option value="-1">Current source</option>}
+          {mediaState.servers.map((s,i) => <option key={i} value={i} title={s.name}>Server {i + 1}</option>)}
+        </select>}
+        <button onClick={toggleFullscreen} aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}>{isFullscreen ? <Minimize/> : <Maximize/>}</button>
       </div>
+      {!isEmbed && <div className="lounge-player-bar lounge-transport" data-visible={showControls || !isPlaying || isSpeedMenuOpen}>
+        <button disabled={!canControl} onClick={togglePlay} aria-label={isPlaying ? 'Pause' : 'Play'}>{isPlaying ? <Pause/> : <Play/>}</button>
+        <button onClick={toggleMute} aria-label={isMuted ? 'Unmute' : 'Mute'}>{isMuted ? <VolumeX/> : <Volume2/>}</button>
+        <input type="range" aria-label="Seek" min="0" max={duration || 0} step=".1" value={Math.min(currentTime, duration || 0)} disabled={!canControl || !duration} onChange={e => seekToTime(Number(e.target.value))}/>
+        <button onClick={() => setShowRemainingTime(!showRemainingTime)} aria-label="Toggle remaining time">{formatTime(currentTime)} / {showRemainingTime ? '-' + formatTime(Math.max(0,duration-currentTime)) : formatTime(duration)}</button>
+        <button aria-label="Playback options" aria-expanded={isSpeedMenuOpen} onClick={() => setIsSpeedMenuOpen(!isSpeedMenuOpen)}><Sliders/></button>
+        {isSpeedMenuOpen && <div className="lounge-options">
+          <label>Speed <select value={playbackSpeed} onChange={e => handleSpeedChange(Number(e.target.value))}>{[0.5,0.75,1,1.25,1.5,2].map(n => <option key={n} value={n}>{n}×</option>)}</select></label>
+          <label>Volume <input type="range" aria-label="Volume" min="0" max="1" step=".05" value={isMuted ? 0 : volume} onChange={handleVolumeChange}/></label>
+          <button onClick={handleAudioBoostCycle}>Audio boost {audioBoost}×</button>
+          <button onClick={() => { setIsSpeedMenuOpen(false); setIsSubtitleDrawerOpen(true); }}>Subtitles</button>
+          <button onClick={togglePiP}>Picture in picture</button>
+          <div><button disabled={!canControl} onClick={() => triggerSkipDelta(-10)}>Back 10s</button><button disabled={!canControl} onClick={() => triggerSkipDelta(10)}>Forward 10s</button></div>
+        </div>}
+      </div>}
 
-      {/* ========================================================================= */}
-      {/* 3. JIOHOTSTAR BOTTOM SCRUBBER & CONTROLS HUD */}
-      {/* ========================================================================= */}
-      <div
-        className="hotstar-bottom-bar"
-        style={{
-          position: 'absolute',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          zIndex: 32,
-          padding: '24px 24px 18px',
-          background: 'linear-gradient(to top, rgba(3, 7, 18, 0.98) 0%, rgba(3, 7, 18, 0.75) 60%, transparent 100%)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '12px',
-          opacity: (showControls || !isPlaying) ? 1 : 0,
-          transform: (showControls || !isPlaying) ? 'translateY(0)' : 'translateY(10px)',
-          transition: 'opacity 0.3s ease, transform 0.3s ease',
-          pointerEvents: (showControls || !isPlaying) ? 'auto' : 'none'
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* JioHotstar Multi-Layer Interactive Scrubber Timeline */}
-        <div
-          ref={scrubberTrackRef}
-          className="hotstar-scrubber-wrapper"
-          onMouseMove={handleScrubberMouseMove}
-          onMouseLeave={handleScrubberMouseLeave}
-          onClick={handleScrubSeek}
-          style={{
-            position: 'relative',
-            width: '100%',
-            height: '24px',
-            display: 'flex',
-            alignItems: 'center',
-            cursor: 'pointer',
-            touchAction: 'none'
-          }}
-        >
-          {/* Hover Time Bubble Tooltip */}
-          {hoverTime !== null && (
-            <div
-              style={{
-                position: 'absolute',
-                left: `${hoverPosition}%`,
-                bottom: '26px',
-                transform: 'translateX(-50%)',
-                background: 'rgba(3, 7, 18, 0.95)',
-                border: '1px solid rgba(0, 210, 255, 0.5)',
-                borderRadius: '6px',
-                padding: '4px 8px',
-                color: '#ffffff',
-                fontSize: '11px',
-                fontWeight: '700',
-                pointerEvents: 'none',
-                boxShadow: '0 4px 15px rgba(0, 0, 0, 0.8)',
-                whiteSpace: 'nowrap',
-                backdropFilter: 'blur(10px)'
-              }}
-            >
-              {formatTime(hoverTime)}
-            </div>
-          )}
-
-          {/* Layer 1: Background Track */}
-          <div
-            style={{
-              position: 'absolute',
-              left: 0,
-              right: 0,
-              height: '4px',
-              borderRadius: '3px',
-              background: 'rgba(255, 255, 255, 0.2)',
-              overflow: 'hidden'
-            }}
-          >
-            {/* Layer 2: Buffered Track */}
-            <div
-              style={{
-                position: 'absolute',
-                top: 0,
-                bottom: 0,
-                left: 0,
-                width: `${duration > 0 ? (bufferedEnd / duration) * 100 : 0}%`,
-                background: 'rgba(255, 255, 255, 0.45)',
-                transition: 'width 0.2s linear'
-              }}
-            />
-
-            {/* Layer 3: Played Track (JioHotstar Cyan-Blue Gradient) */}
-            <div
-              style={{
-                position: 'absolute',
-                top: 0,
-                bottom: 0,
-                left: 0,
-                width: `${duration > 0 ? (currentTime / duration) * 100 : 0}%`,
-                background: 'linear-gradient(90deg, #00d2ff 0%, #0c58d0 100%)'
-              }}
-            />
-          </div>
-
-          {/* Layer 4: Glowing Scrubber Thumb Knob */}
-          <div
-            style={{
-              position: 'absolute',
-              left: `${duration > 0 ? (currentTime / duration) * 100 : 0}%`,
-              transform: 'translateX(-50%)',
-              width: '14px',
-              height: '14px',
-              borderRadius: '50%',
-              background: '#00d2ff',
-              boxShadow: '0 0 14px #00d2ff, 0 0 4px #ffffff',
-              transition: 'transform 0.1s ease',
-              pointerEvents: 'none'
-            }}
-          />
-        </div>
-
-        {/* Bottom HUD Controls Row */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          {/* Left Controls Cluster */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-            {/* Play / Pause Button */}
-            <button
-              onClick={togglePlay}
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: '#ffffff',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: '36px',
-                height: '36px',
-                borderRadius: '50%',
-                transition: 'transform 0.15s ease'
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.transform = 'scale(1.15)')}
-              onMouseLeave={(e) => (e.currentTarget.style.transform = 'scale(1.0)')}
-              title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
-            >
-              {isPlaying ? <Pause size={24} fill="#ffffff" /> : <Play size={24} fill="#ffffff" style={{ marginLeft: '2px' }} />}
-            </button>
-
-            {/* 10s Rewind */}
-            <button
-              onClick={() => triggerSkipDelta(-10)}
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: '#e5e7eb',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                position: 'relative'
-              }}
-              title="Rewind 10s (Left Arrow)"
-            >
-              <RotateCcw size={20} />
-              <span style={{ position: 'absolute', fontSize: '8px', fontWeight: '800', top: '7px' }}>10</span>
-            </button>
-
-            {/* 10s Forward */}
-            <button
-              onClick={() => triggerSkipDelta(10)}
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: '#e5e7eb',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                position: 'relative'
-              }}
-              title="Forward 10s (Right Arrow)"
-            >
-              <RotateCw size={20} />
-              <span style={{ position: 'absolute', fontSize: '8px', fontWeight: '800', top: '7px' }}>10</span>
-            </button>
-
-            {/* Volume Control */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <button
-                onClick={toggleMute}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: '#e5e7eb',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center'
-                }}
-                title={isMuted ? 'Unmute (M)' : 'Mute (M)'}
-              >
-                {isMuted || volume === 0 ? <VolumeX size={20} /> : volume < 0.5 ? <Volume1 size={20} /> : <Volume2 size={20} />}
-              </button>
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.05"
-                value={isMuted ? 0 : volume}
-                onChange={handleVolumeChange}
-                style={{
-                  width: '75px',
-                  height: '4px',
-                  accentColor: '#00d2ff',
-                  cursor: 'pointer'
-                }}
-              />
-            </div>
-
-            {/* Elapsed / Total Duration Time Readout */}
-            <button
-              onClick={() => setShowRemainingTime(!showRemainingTime)}
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: '#9ca3af',
-                fontSize: '12px',
-                fontWeight: '600',
-                cursor: 'pointer',
-                padding: '2px 4px',
-                fontVariantNumeric: 'tabular-nums'
-              }}
-              title="Click to toggle remaining time"
-            >
-              <span style={{ color: '#ffffff' }}>{formatTime(currentTime)}</span>
-              {' / '}
-              <span>
-                {showRemainingTime && duration > 0
-                  ? `-${formatTime(Math.max(0, duration - currentTime))}`
-                  : formatTime(duration)}
-              </span>
-            </button>
-          </div>
-
-          {/* Right Controls Cluster */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', position: 'relative' }}>
-            {/* Playback Speed Switcher */}
-            <div style={{ position: 'relative' }}>
-              <button
-                onClick={() => setIsSpeedMenuOpen(!isSpeedMenuOpen)}
-                style={{
-                  background: playbackSpeed !== 1 ? 'rgba(0, 210, 255, 0.18)' : 'transparent',
-                  border: playbackSpeed !== 1 ? '1px solid rgba(0, 210, 255, 0.4)' : '1px solid rgba(255, 255, 255, 0.15)',
-                  borderRadius: '6px',
-                  padding: '4px 8px',
-                  color: playbackSpeed !== 1 ? '#00d2ff' : '#e5e7eb',
-                  fontSize: '11.5px',
-                  fontWeight: '700',
-                  cursor: 'pointer'
-                }}
-                title="Playback Speed"
-              >
-                {playbackSpeed}x
-              </button>
-
-              {isSpeedMenuOpen && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    bottom: '36px',
-                    right: 0,
-                    background: 'rgba(9, 11, 19, 0.96)',
-                    border: '1px solid rgba(255, 255, 255, 0.15)',
-                    borderRadius: '10px',
-                    padding: '6px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '4px',
-                    backdropFilter: 'blur(20px)',
-                    zIndex: 60,
-                    boxShadow: '0 10px 30px rgba(0, 0, 0, 0.8)'
-                  }}
-                >
-                  {[0.5, 0.75, 1, 1.25, 1.5, 2].map((s) => (
-                    <button
-                      key={s}
-                      onClick={() => handleSpeedChange(s)}
-                      style={{
-                        background: playbackSpeed === s ? 'rgba(0, 210, 255, 0.2)' : 'transparent',
-                        border: 'none',
-                        color: playbackSpeed === s ? '#00d2ff' : '#e5e7eb',
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        padding: '6px 14px',
-                        borderRadius: '6px',
-                        cursor: 'pointer',
-                        textAlign: 'left'
-                      }}
-                    >
-                      {s}x {playbackSpeed === s && '✓'}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Subtitles / CC Toggle */}
-            <button
-              onClick={() => setIsSubtitleDrawerOpen(!isSubtitleDrawerOpen)}
-              style={{
-                background: subtitlesEnabled ? 'rgba(0, 210, 255, 0.18)' : 'transparent',
-                border: subtitlesEnabled ? '1px solid rgba(0, 210, 255, 0.4)' : 'none',
-                borderRadius: '6px',
-                padding: '4px',
-                color: subtitlesEnabled ? '#00d2ff' : '#e5e7eb',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center'
-              }}
-              title="Subtitles & Audio Settings"
-            >
-              <Subtitles size={19} />
-            </button>
-
-            {/* Picture in Picture */}
-            <button
-              onClick={togglePiP}
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: '#e5e7eb',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center'
-              }}
-              title="Picture-in-Picture (PiP)"
-            >
-              <PictureInPicture2 size={19} />
-            </button>
-
-            {/* Fullscreen Button */}
-            <button
-              onClick={toggleFullscreen}
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: '#ffffff',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center'
-              }}
-              title={isFullscreen ? 'Exit Fullscreen (F)' : 'Fullscreen (F)'}
-            >
-              {isFullscreen ? <Minimize size={20} /> : <Maximize size={20} />}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* ========================================================================= */}
-      {/* 4. SUBTITLES & AUDIO DRAWER MODAL */}
       {/* ========================================================================= */}
       {isSubtitleDrawerOpen && (
         <div

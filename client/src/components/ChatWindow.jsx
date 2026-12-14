@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import {
   Play, Pause, Reply, Trash2, SmilePlus, Check, CheckCheck,
   Pin, Edit2, ExternalLink, CornerUpLeft, X, Lock, ShieldCheck,
-  Paperclip, Ban, Bot, Sparkles, Film, Download
+  Paperclip, Ban, Bot, Sparkles, Film, Download, MessageSquare, Video
 } from 'lucide-react';
 import { getT } from '../utils/themeTokens';
 
@@ -68,7 +68,7 @@ function VoicePlayer({ msg, isMine, isLight = false }) {
         onClick={toggle}
         style={{
           width: 36, height: 36, borderRadius: '50%',
-          background: isMine ? '#ff5500' : (isLight ? '#16a34a' : '#25d366'),
+          background: isMine ? 'var(--fg)' : (isLight ? '#16a34a' : '#25d366'),
           border: 'none', color: '#fff',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           cursor: 'pointer', flexShrink: 0, boxShadow: '0 2px 8px rgba(0,0,0,0.3)'
@@ -81,7 +81,7 @@ function VoicePlayer({ msg, isMine, isLight = false }) {
         {bars.map((h, i) => (
           <div key={i} style={{
             width: 3, height: h, borderRadius: 2,
-            background: isMine ? '#ff5500' : (isLight ? '#16a34a' : '#25d366'),
+            background: isMine ? 'var(--fg)' : (isLight ? '#16a34a' : '#25d366'),
             opacity: (i / bars.length) * 100 <= progress ? 1 : 0.35
           }} />
         ))}
@@ -108,9 +108,9 @@ function LinkPreview({ url, isLight = false }) {
       display: 'flex', alignItems: 'center', gap: 8,
       marginTop: 6, padding: '8px 12px', borderRadius: 10,
       background: isLight ? 'rgba(0,0,0,0.05)' : 'rgba(0,0,0,0.25)', textDecoration: 'none',
-      borderLeft: '3px solid #ff5500', fontSize: 12
+      borderLeft: '3px solid var(--fg)', fontSize: 12
     }}>
-      <ExternalLink size={13} color="#ff5500" style={{ flexShrink: 0 }} />
+      <ExternalLink size={13} color="var(--fg)" style={{ flexShrink: 0 }} />
       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: isLight ? '#1a1208' : 'rgba(255,255,255,0.85)' }}>
         {url.length > 45 ? url.slice(0, 45) + '…' : url}
       </span>
@@ -129,7 +129,7 @@ function parseInlineMarkdown(str, isLight = false) {
     if (part.startsWith('**') && part.endsWith('**')) {
       const inner = part.slice(2, -2);
       return (
-        <strong key={i} style={{ color: '#ff5500', fontWeight: 800 }}>
+        <strong key={i} style={{ color: 'var(--fg)', fontWeight: 800 }}>
           {inner}
         </strong>
       );
@@ -173,7 +173,7 @@ function FormattedMessageText({ text, isLight = false }) {
   const lines = text.split('\n');
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 13.5, lineHeight: 1.6, color: 'inherit' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 'var(--chat-message-size, 15px)', lineHeight: 1.6, color: 'inherit' }}>
       {lines.map((line, lineIdx) => {
         const trimmed = line.trim();
         if (!trimmed) {
@@ -184,7 +184,7 @@ function FormattedMessageText({ text, isLight = false }) {
         if (trimmed.startsWith('###') || trimmed.startsWith('##')) {
           const headerText = trimmed.replace(/^#+\s*/, '');
           return (
-            <div key={lineIdx} style={{ fontSize: 13.5, fontWeight: 800, color: '#ff5500', letterSpacing: '0.3px', marginTop: 4 }}>
+            <div key={lineIdx} style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--fg)', letterSpacing: '0.3px', marginTop: 4 }}>
               {parseInlineMarkdown(headerText, isLight)}
             </div>
           );
@@ -203,7 +203,7 @@ function FormattedMessageText({ text, isLight = false }) {
           const content = trimmed.replace(/^([*-]|\d+\.)\s+/, '');
           return (
             <div key={lineIdx} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, paddingLeft: 2, margin: '1px 0' }}>
-              <span style={{ color: '#ff5500', fontSize: 13, flexShrink: 0, marginTop: 0.5, fontWeight: '700' }}>
+              <span style={{ color: 'var(--fg)', fontSize: 13, flexShrink: 0, marginTop: 0.5, fontWeight: '700' }}>
                 {isNumbered ? trimmed.match(/^\d+\./)[0] : '•'}
               </span>
               <span style={{ flex: 1, color: 'inherit' }}>{parseInlineMarkdown(content, isLight)}</span>
@@ -295,7 +295,7 @@ function LightboxModal({ src, fileName, onClose }) {
               color: '#ffffff', cursor: 'pointer', textDecoration: 'none',
               transition: 'all 0.18s'
             }}
-            onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255, 85, 0, 0.4)'; e.currentTarget.style.transform = 'scale(1.08)'; }}
+            onMouseEnter={e => { e.currentTarget.style.background = 'var(--tint)'; e.currentTarget.style.transform = 'scale(1.08)'; }}
             onMouseLeave={e => { e.currentTarget.style.background = 'rgba(255, 255, 255, 0.12)'; e.currentTarget.style.transform = 'scale(1)'; }}
           >
             <Download size={18} />
@@ -352,7 +352,7 @@ function LightboxModal({ src, fileName, onClose }) {
 }
 
 /* ── WhatsApp Message Bubble Component ── */
-function WhatsAppBubble({ msg, isMine, onReply, onDelete, onEdit, onPin, onReact, isPinned, theme = 'dark' }) {
+function WhatsAppBubble({ msg, isMine, onReply, onDelete, onEdit, onPin, onReact, onVotePoll, currentVoterId, isPinned, theme = 'light' }) {
   const T = getT(theme);
   const isAI = msg.isAI || msg.senderId === 'viam-ai-bot' || msg.senderName?.includes('ViAM AI');
   const [hover, setHover] = useState(false);
@@ -364,7 +364,7 @@ function WhatsAppBubble({ msg, isMine, onReply, onDelete, onEdit, onPin, onReact
     return (
       <div style={{ display: 'flex', justifyContent: 'center', padding: '6px 16px', margin: '4px 0' }}>
         <div style={{
-          fontSize: 11.5, fontWeight: 600, color: '#ff5500',
+          fontSize: 11.5, fontWeight: 600, color: 'var(--fg)',
           background: 'rgba(255, 120, 0, 0.09)', border: '1px solid rgba(255, 120, 0, 0.22)',
           borderRadius: 20, padding: '5px 14px', backdropFilter: 'blur(10px)',
           display: 'inline-flex', alignItems: 'center', gap: 6,
@@ -462,9 +462,9 @@ function WhatsAppBubble({ msg, isMine, onReply, onDelete, onEdit, onPin, onReact
               onClick={() => { if (isImgFile) setLightbox(true); }}
               style={{
                 width: 34, height: 34, borderRadius: 8,
-                background: 'rgba(255,85,0,0.15)',
+                background: 'var(--tint)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                color: '#ff5500', flexShrink: 0,
+                color: 'var(--fg)', flexShrink: 0,
                 cursor: isImgFile ? 'pointer' : 'default',
                 overflow: 'hidden'
               }}
@@ -497,7 +497,7 @@ function WhatsAppBubble({ msg, isMine, onReply, onDelete, onEdit, onPin, onReact
               style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 width: 28, height: 28, borderRadius: 6,
-                background: 'rgba(255,85,0,0.15)', color: '#ff5500',
+                background: 'var(--tint)', color: 'var(--fg)',
                 textDecoration: 'none'
               }}
             >
@@ -525,7 +525,7 @@ function WhatsAppBubble({ msg, isMine, onReply, onDelete, onEdit, onPin, onReact
           }}
           style={{
             background: T.isLight ? '#ffffff' : 'rgba(0,0,0,0.3)',
-            border: '1px solid #ff5500',
+            border: '1px solid var(--fg)',
             borderRadius: 8, padding: '4px 8px',
             color: T.isLight ? '#1a1208' : '#fff', fontSize: 13.5,
             outline: 'none', minWidth: 140
@@ -533,9 +533,168 @@ function WhatsAppBubble({ msg, isMine, onReply, onDelete, onEdit, onPin, onReact
           autoFocus
         />
         <button onClick={() => { onEdit(msg.id, editText); setEditing(false); }}
-          style={{ background: '#ff5500', border: 'none', color: '#fff', borderRadius: 6, padding: '4px 8px', cursor: 'pointer', fontSize: 12, fontWeight: '700' }}>Save</button>
+          style={{ background: 'var(--fg)', border: 'none', color: 'var(--bg)', borderRadius: 6, padding: '4px 8px', cursor: 'pointer', fontSize: 12, fontWeight: '700' }}>Save</button>
       </div>
     );
+
+    if (msg.type === 'poll' && Array.isArray(msg.pollOptions)) {
+      const totalVotes = msg.pollOptions.reduce((sum, o) => sum + (Array.isArray(o.votes) ? o.votes.length : 0), 0);
+      return (
+        <div style={{ minWidth: '240px', maxWidth: '320px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '6px' }}>
+            <span style={{
+              fontSize: '10.5px', fontWeight: 700,
+              color: T.isLight ? '#515154' : '#a3a3a3',
+              letterSpacing: '0.03em'
+            }}>
+              📊 Watch Poll
+            </span>
+            <span style={{
+              fontSize: '10.5px', fontWeight: 600,
+              color: T.isLight ? '#515154' : '#a3a3a3'
+            }}>
+              {totalVotes} {totalVotes === 1 ? 'vote' : 'votes'}
+            </span>
+          </div>
+
+          <div style={{
+            fontSize: '13.5px', fontWeight: 700,
+            color: T.isLight ? '#1D1D1F' : '#fafafa',
+            marginBottom: '10px', lineHeight: 1.35
+          }}>
+            {msg.pollQuestion || msg.text}
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+            {msg.pollOptions.map((opt) => {
+              const votes = Array.isArray(opt.votes) ? opt.votes : [];
+              const pct = totalVotes > 0 ? Math.round((votes.length / totalVotes) * 100) : 0;
+              const iVoted = votes.some(v => String(v.userId) === String(currentVoterId));
+
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onVotePoll?.(msg.id || msg.timestamp, opt.id)}
+                  style={{
+                    position: 'relative',
+                    overflow: 'hidden',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    width: '100%',
+                    padding: '8px 11px',
+                    borderRadius: '12px',
+                    background: T.isLight ? 'rgba(255, 255, 255, 0.72)' : 'rgba(255, 255, 255, 0.06)',
+                    border: iVoted
+                      ? (T.isLight ? '1.5px solid #1D1D1F' : '1.5px solid #9EEFE5')
+                      : (T.isLight ? '1px solid rgba(255, 255, 255, 0.92)' : '1px solid rgba(255, 255, 255, 0.14)'),
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    transition: 'transform 0.14s ease, border-color 0.14s ease'
+                  }}
+                >
+                  {/* Animated percentage fill */}
+                  <div style={{
+                    position: 'absolute', left: 0, top: 0, bottom: 0,
+                    width: `${pct}%`,
+                    background: iVoted
+                      ? (T.isLight ? 'rgba(158, 239, 229, 0.48)' : 'rgba(158, 239, 229, 0.22)')
+                      : (T.isLight ? 'rgba(29, 29, 31, 0.06)' : 'rgba(255, 255, 255, 0.08)'),
+                    transition: 'width 0.25s ease',
+                    pointerEvents: 'none'
+                  }} />
+
+                  {/* Left: Option label */}
+                  <div style={{
+                    position: 'relative', zIndex: 1,
+                    display: 'flex', alignItems: 'center', gap: '6px',
+                    minWidth: 0, flex: 1
+                  }}>
+                    <span style={{
+                      width: 14, height: 14, borderRadius: '50%', flexShrink: 0,
+                      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                      fontSize: '9px', fontWeight: 700,
+                      background: iVoted ? (T.isLight ? '#1D1D1F' : '#9EEFE5') : 'transparent',
+                      color: iVoted ? (T.isLight ? '#FFFFFF' : '#0a0a0a') : 'transparent',
+                      border: iVoted ? 'none' : (T.isLight ? '1.5px solid rgba(29, 29, 31, 0.25)' : '1.5px solid rgba(255, 255, 255, 0.35)')
+                    }}>
+                      &#10003;
+                    </span>
+                    <span style={{
+                      fontSize: '12.5px', fontWeight: iVoted ? 700 : 600,
+                      color: T.isLight ? '#1D1D1F' : '#fafafa',
+                      whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'
+                    }}>
+                      {opt.label}
+                    </span>
+                  </div>
+
+                  {/* Right: Voter DPs + count */}
+                  <div style={{
+                    position: 'relative', zIndex: 1,
+                    display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0
+                  }}>
+                    {votes.length > 0 && (
+                      <div style={{ display: 'flex', alignItems: 'center' }} title={votes.map(v => v.name).join(', ')}>
+                        {votes.slice(0, 4).map((v, vIdx) => (
+                          v.avatar ? (
+                            <img
+                              key={v.userId || vIdx}
+                              src={v.avatar}
+                              alt={v.name}
+                              title={v.name}
+                              style={{
+                                width: 20, height: 20, borderRadius: '50%', objectFit: 'cover',
+                                border: T.isLight ? '1.5px solid #FFFFFF' : '1.5px solid #18181b',
+                                marginLeft: vIdx > 0 ? '-6px' : 0,
+                                background: '#EFECE6'
+                              }}
+                            />
+                          ) : (
+                            <span
+                              key={v.userId || vIdx}
+                              title={v.name}
+                              style={{
+                                width: 20, height: 20, borderRadius: '50%',
+                                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                                fontSize: '9.5px', fontWeight: 700,
+                                background: T.isLight ? '#1D1D1F' : '#fafafa',
+                                color: T.isLight ? '#FFFFFF' : '#0a0a0a',
+                                border: T.isLight ? '1.5px solid #FFFFFF' : '1.5px solid #18181b',
+                                marginLeft: vIdx > 0 ? '-6px' : 0
+                              }}
+                            >
+                              {(v.name || 'G').charAt(0).toUpperCase()}
+                            </span>
+                          )
+                        ))}
+                        {votes.length > 4 && (
+                          <span style={{
+                            marginLeft: '3px', fontSize: '10px', fontWeight: 700,
+                            color: T.isLight ? '#515154' : '#a3a3a3'
+                          }}>
+                            +{votes.length - 4}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    <span style={{
+                      fontSize: '11px', fontWeight: 700,
+                      color: T.isLight ? '#515154' : '#a3a3a3',
+                      minWidth: '14px', textAlign: 'right'
+                    }}>
+                      {votes.length}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
 
     // Render formatted rich text
     return (
@@ -564,7 +723,7 @@ function WhatsAppBubble({ msg, isMine, onReply, onDelete, onEdit, onPin, onReact
         <div style={{
           position: 'absolute', top: -10, [isMine ? 'left' : 'right']: 24, zIndex: 30,
           display: 'flex', alignItems: 'center', gap: 3,
-          background: '#120e0b', border: '1px solid rgba(255,85,0,0.3)',
+          background: '#120e0b', border: '1px solid var(--tint)',
           borderRadius: 20, padding: '3px 8px',
           boxShadow: '0 6px 20px rgba(0,0,0,0.6)',
           backdropFilter: 'blur(16px)'
@@ -588,7 +747,7 @@ function WhatsAppBubble({ msg, isMine, onReply, onDelete, onEdit, onPin, onReact
           {isMine && msg.type === 'text' && (
             <button onClick={() => setEditing(true)} title="Edit" style={actionBtnStyle}><Edit2 size={13} /></button>
           )}
-          <button onClick={() => onPin(msg)} title="Pin" style={{ ...actionBtnStyle, color: isPinned ? '#ff5500' : undefined }}><Pin size={13} /></button>
+          <button onClick={() => onPin(msg)} title="Pin" style={{ ...actionBtnStyle, color: isPinned ? 'var(--fg)' : undefined }}><Pin size={13} /></button>
           {isMine && (
             <button onClick={() => onDelete(msg.id || msg.timestamp)} title="Delete" style={{ ...actionBtnStyle, color: '#ef4444' }}><Trash2 size={13} /></button>
           )}
@@ -600,47 +759,42 @@ function WhatsAppBubble({ msg, isMine, onReply, onDelete, onEdit, onPin, onReact
         {/* Received Sender Name Header */}
         {!isMine && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3, paddingLeft: 4 }}>
-            <span style={{ fontSize: 11, fontWeight: '800', color: isAI ? '#ff5500' : (T.isLight ? '#c2410c' : '#ff8533') }}>
-              {msg.senderName || 'Partner'}
+            <span style={{ fontSize: 12, fontWeight: 600, color: T.isLight ? '#515154' : (isAI ? 'var(--fg)' : '#ff8533') }}>
+              {isAI ? 'ViAM AI' : msg.senderName || 'Partner'}
             </span>
-            {isAI && (
-              <span style={{
-                fontSize: 9, fontWeight: 800, color: '#ff5500', background: 'rgba(255,85,0,0.15)',
-                padding: '1px 5px', borderRadius: 4, border: '1px solid rgba(255,85,0,0.3)', letterSpacing: '0.5px'
-              }}>
-                GROQ 70B
-              </span>
-            )}
           </div>
         )}
 
+        {isAI && (msg.kind === 'quota' || msg.text?.startsWith('Free plan limit reached')) ? (
+          <section className="ai-quota-card" role="status">
+            <div>
+              <h3>Free plan AI limit reached</h3>
+              <p>Try again when your credits reset, or view plans for more AI access.</p>
+              <a className="btn solid ai-quota-recharge" href="/upgrade">Add Credits</a>
+              <a className="btn outline" href="/?page=usage">View usage</a>
+            </div>
+          </section>
+        ) : <>
         {/* Tail & Bubble Box */}
         <div style={{
           padding: isMedia ? '4px' : '10px 14px',
           borderRadius: msg.replyTo
-            ? isMine ? '0 0 4px 16px' : '0 0 16px 4px'
-            : isMine ? '16px 16px 2px 16px' : '16px 16px 16px 2px',
+            ? isMine ? '0 0 4px 18px' : '0 0 18px 4px'
+            : isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
           background: isMine
-            ? (T.isLight ? 'linear-gradient(135deg, #ffedd5 0%, #fed7aa 100%)' : 'linear-gradient(135deg, rgba(255, 85, 0, 0.28) 0%, rgba(200, 60, 0, 0.38) 100%)')
+            ? (T.isLight ? 'rgba(158, 239, 229, 0.38)' : 'linear-gradient(135deg, var(--tint) 0%, rgba(200, 60, 0, 0.38) 100%)')
             : isAI
-              ? (T.isLight ? 'linear-gradient(135deg, #fdf4ff 0%, #fae8ff 100%)' : 'linear-gradient(135deg, rgba(255, 85, 0, 0.12), rgba(20, 16, 14, 0.94))')
-              : (T.isLight ? 'rgba(255, 255, 255, 0.97)' : 'linear-gradient(135deg, rgba(28, 30, 44, 0.95) 0%, rgba(20, 22, 34, 0.98) 100%)'),
+              ? (T.isLight ? 'rgba(255, 255, 255, 0.82)' : 'linear-gradient(135deg, var(--tint), rgba(20, 16, 14, 0.94))')
+              : (T.isLight ? 'rgba(255, 255, 255, 0.78)' : 'linear-gradient(135deg, rgba(28, 30, 44, 0.95) 0%, rgba(20, 22, 34, 0.98) 100%)'),
           border: isMine
-            ? (T.isLight ? '1.5px solid rgba(255, 85, 0, 0.35)' : '1px solid rgba(255, 110, 30, 0.5)')
+            ? (T.isLight ? '1px solid rgba(255, 255, 255, 0.85)' : '1px solid rgba(255, 110, 30, 0.5)')
             : isAI
-              ? (T.isLight ? '1.5px solid rgba(168, 85, 247, 0.3)' : '1px solid rgba(255, 85, 0, 0.35)')
-              : (T.isLight ? '1.5px solid rgba(0, 0, 0, 0.08)' : '1px solid rgba(255, 255, 255, 0.12)'),
-          color: isMine
-            ? (T.isLight ? '#431407' : '#ffffff')
-            : isAI
-              ? (T.isLight ? '#3b0764' : '#ffffff')
-              : (T.isLight ? '#1a1208' : '#ffffff'),
-          backdropFilter: 'blur(12px)',
-          boxShadow: isMine
-            ? (T.isLight ? '0 2px 10px rgba(255, 85, 0, 0.12)' : '0 4px 18px rgba(255, 85, 0, 0.22)')
-            : isAI
-              ? (T.isLight ? '0 4px 16px rgba(168, 85, 247, 0.12)' : '0 6px 24px rgba(0,0,0,0.6), 0 0 15px rgba(255, 85, 0, 0.12)')
-              : (T.isLight ? '0 2px 12px rgba(0, 0, 0, 0.06)' : '0 4px 16px rgba(0,0,0,0.4)'),
+              ? (T.isLight ? '1px solid #FFFFFF' : '1px solid var(--tint)')
+              : (T.isLight ? '1px solid #FFFFFF' : '1px solid rgba(255, 255, 255, 0.12)'),
+          color: T.isLight ? '#1D1D1F' : '#ffffff',
+          backdropFilter: 'blur(16px)',
+          WebkitBackdropFilter: 'blur(16px)',
+          boxShadow: T.isLight ? '0 4px 14px rgba(29, 29, 31, 0.04)' : '0 4px 16px rgba(0,0,0,0.4)',
           position: 'relative'
         }}>
 
@@ -649,10 +803,10 @@ function WhatsAppBubble({ msg, isMine, onReply, onDelete, onEdit, onPin, onReact
             <div style={{
               padding: '6px 10px', borderRadius: 8,
               background: T.isLight ? 'rgba(0,0,0,0.05)' : 'rgba(0,0,0,0.3)',
-              borderLeft: '3px solid #ff5500',
+              borderLeft: '3px solid var(--fg)',
               fontSize: 12, marginBottom: 6
             }}>
-              <div style={{ fontWeight: 800, color: '#ff5500', fontSize: 11, marginBottom: 2 }}>
+              <div style={{ fontWeight: 800, color: 'var(--fg)', fontSize: 11, marginBottom: 2 }}>
                 {msg.replyTo.senderName}
               </div>
               <div style={{ color: T.isLight ? '#2a1f14' : 'rgba(255,255,255,0.75)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -671,6 +825,7 @@ function WhatsAppBubble({ msg, isMine, onReply, onDelete, onEdit, onPin, onReact
             fontFamily: 'monospace'
           }}>
             {msg.edited && <span style={{ fontStyle: 'italic', marginRight: 2 }}>edited</span>}
+            {Number.isFinite(msg.filmSeconds) && <span>at {Math.floor(msg.filmSeconds / 60)}:{String(msg.filmSeconds % 60).padStart(2, '0')}</span>}
             <span>{fmtTime(msg.timestamp)}</span>
             {isMine && (
               msg.read ? (
@@ -691,7 +846,7 @@ function WhatsAppBubble({ msg, isMine, onReply, onDelete, onEdit, onPin, onReact
               <span key={em} style={{
                 fontSize: 11, padding: '2px 8px', borderRadius: 12,
                 background: T.isLight ? '#ffffff' : '#120e0b',
-                border: `1px solid ${T.isLight ? 'rgba(0,0,0,0.1)' : 'rgba(255,85,0,0.3)'}`,
+                border: `1px solid ${T.isLight ? 'rgba(0,0,0,0.1)' : 'var(--tint)'}`,
                 color: T.textPrimary,
                 boxShadow: T.isLight ? '0 2px 6px rgba(0,0,0,0.08)' : '0 2px 8px rgba(0,0,0,0.5)',
                 display: 'flex', alignItems: 'center', gap: 3
@@ -702,6 +857,7 @@ function WhatsAppBubble({ msg, isMine, onReply, onDelete, onEdit, onPin, onReact
             ))}
           </div>
         )}
+        </>}
       </div>
     </div>
   );
@@ -714,22 +870,20 @@ const actionBtnStyle = {
   transition: 'background 0.15s'
 };
 
-/* ── WhatsApp Sticky Date Divider ── */
-function DateDivider({ date, theme = 'dark' }) {
+/* ── Frosted Date Divider ── */
+function DateDivider({ date, theme = 'light' }) {
   const T = getT(theme);
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 20px', userSelect: 'none' }}>
-      <div style={{ flex: 1, height: 1, background: T.border2 }} />
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '10px 20px', userSelect: 'none' }}>
       <span style={{
-        fontSize: 11, fontWeight: '800', color: T.isLight ? '#7a6a54' : 'rgba(255,255,255,0.7)',
-        padding: '4px 14px', borderRadius: 20,
-        background: T.isLight ? '#ffffff' : '#120e0b',
-        border: `1px solid ${T.isLight ? 'rgba(0,0,0,0.1)' : 'rgba(255,85,0,0.3)'}`,
-        letterSpacing: '1px', boxShadow: T.isLight ? '0 2px 8px rgba(0,0,0,0.06)' : '0 2px 10px rgba(0,0,0,0.4)'
+        fontSize: 11, fontWeight: 600, color: T.isLight ? '#515154' : 'rgba(255,255,255,0.7)',
+        padding: '4px 12px', borderRadius: 9999,
+        background: T.isLight ? 'rgba(255, 255, 255, 0.72)' : '#120e0b',
+        border: T.isLight ? '1px solid rgba(255, 255, 255, 0.88)' : '1px solid var(--tint)',
+        letterSpacing: '0.6px'
       }}>
         {date}
       </span>
-      <div style={{ flex: 1, height: 1, background: T.border2 }} />
     </div>
   );
 }
@@ -746,12 +900,12 @@ function TypingIndicator({ name, theme = 'dark' }) {
         display: 'flex', alignItems: 'center', gap: 8,
         boxShadow: T.isLight ? '0 2px 10px rgba(0,0,0,0.05)' : 'none'
       }}>
-        <span style={{ fontSize: 12, fontWeight: '700', color: '#ff5500' }}>{name || 'Partner'} is typing</span>
+        <span style={{ fontSize: 12, fontWeight: '700', color: 'var(--fg)' }}>{name || 'Partner'} is typing</span>
         <div style={{ display: 'flex', gap: 3 }}>
           {[0, 1, 2].map(i => (
             <div key={i} style={{
               width: 5, height: 5, borderRadius: '50%',
-              background: '#ff5500',
+              background: 'var(--fg)',
               animation: 'typingBounce 1.2s infinite',
               animationDelay: `${i * 0.2}s`
             }} />
@@ -766,7 +920,8 @@ function TypingIndicator({ name, theme = 'dark' }) {
 export default function ChatWindow({
   messages, setMessages, currentUser,
   onSendReaction, partnerTyping, socket,
-  theme = 'dark'
+  onQuickPrefill, onCreatePoll, showQuickActions = false,
+  theme = 'light'
 }) {
   const T = getT(theme);
   const endRef = useRef(null);
@@ -815,9 +970,21 @@ export default function ChatWindow({
       }));
     };
 
+    const onPollUpdated = ({ messageId, pollOptions }) => {
+      setMessages(prev => prev.map(m => {
+        const mId = String(m.id || m.timestamp);
+        const targetId = String(messageId);
+        if (mId === targetId || String(m.id) === targetId || String(m.timestamp) === targetId) {
+          return { ...m, pollOptions };
+        }
+        return m;
+      }));
+    };
+
     socket.on('message-status-update', onStatusUpdate);
     socket.on('message-deleted', onMsgDeleted);
     socket.on('message-reacted', onMsgReacted);
+    socket.on('poll-updated', onPollUpdated);
 
     // Auto-mark partner messages as seen/delivered
     messages.forEach(m => {
@@ -831,8 +998,39 @@ export default function ChatWindow({
       socket.off('message-status-update', onStatusUpdate);
       socket.off('message-deleted', onMsgDeleted);
       socket.off('message-reacted', onMsgReacted);
+      socket.off('poll-updated', onPollUpdated);
     };
   }, [socket, setMessages, currentUser?.name, messages.length]);
+
+  const currentVoterId = currentUser?.id || currentUser?.email || socket?.id || currentUser?.name || 'anon';
+
+  const handleVotePoll = useCallback((msgId, optionId) => {
+    const cleanId = String(msgId);
+    const voter = {
+      userId: currentVoterId,
+      name: currentUser?.name || 'You',
+      avatar: currentUser?.avatar || null
+    };
+
+    setMessages(prev => prev.map(m => {
+      const mId = String(m.id || m.timestamp);
+      if (mId !== cleanId && String(m.id) !== cleanId && String(m.timestamp) !== cleanId) return m;
+      if (!Array.isArray(m.pollOptions)) return m;
+      const alreadyVotedThis = m.pollOptions.some(
+        opt => String(opt.id) === String(optionId) && Array.isArray(opt.votes) && opt.votes.some(v => String(v.userId) === String(voter.userId))
+      );
+      const nextOpts = m.pollOptions.map(opt => {
+        const filtered = Array.isArray(opt.votes) ? opt.votes.filter(v => String(v.userId) !== String(voter.userId)) : [];
+        if (String(opt.id) === String(optionId) && !alreadyVotedThis) {
+          filtered.push(voter);
+        }
+        return { ...opt, votes: filtered };
+      });
+      return { ...m, pollOptions: nextOpts };
+    }));
+
+    socket?.emit('poll-vote', { messageId: cleanId, optionId });
+  }, [socket, setMessages, currentVoterId, currentUser]);
 
   const handleReact = useCallback((msgId, emoji) => {
     const cleanId = String(msgId);
@@ -874,15 +1072,16 @@ export default function ChatWindow({
       background: T.chatBg, transition: 'background 0.35s ease'
     }}>
       
-        <div style={{ padding: '8px 16px', display: 'flex', justifyContent: 'center' }}>
+        <div style={{ padding: '10px 16px 4px', display: 'flex', justifyContent: 'center' }}>
           <span style={{
             display: 'inline-flex', alignItems: 'center', gap: '6px',
-            padding: '4px 12px', fontSize: '11px', fontWeight: '600',
-            background: T.isLight ? 'rgba(0, 0, 0, 0.04)' : '#141417',
-            border: `1px solid ${T.border2}`, borderRadius: '20px',
-            color: T.chatSubtext
+            padding: '4px 12px', fontSize: '11px', fontWeight: 600,
+            background: T.isLight ? 'rgba(255, 255, 255, 0.72)' : '#141417',
+            border: T.isLight ? '1px solid rgba(255, 255, 255, 0.88)' : `1px solid ${T.border2}`,
+            borderRadius: '9999px',
+            color: T.isLight ? '#515154' : T.chatSubtext
           }}>
-            <Lock size={12} color={T.chatSubtext} />
+            <Lock size={11} strokeWidth={1.6} color={T.isLight ? '#515154' : T.chatSubtext} />
             <span>256-bit Encrypted Session</span>
           </span>
         </div>
@@ -894,9 +1093,9 @@ export default function ChatWindow({
           padding: '8px 16px', borderBottom: `1px solid ${T.border2}`,
           background: T.isLight ? 'rgba(255, 255, 255, 0.95)' : '#141417'
         }}>
-          <Pin size={14} color="#ff5500" />
+          <Pin size={14} color="var(--fg)" />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 11, fontWeight: '700', color: '#ff5500' }}>Pinned Message</div>
+            <div style={{ fontSize: 11, fontWeight: '700', color: 'var(--fg)' }}>Pinned Message</div>
             <div style={{ fontSize: 12, color: T.textPrimary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {pinnedMsg.type === 'text' ? pinnedMsg.text : `[${pinnedMsg.type}]`}
             </div>
@@ -908,28 +1107,56 @@ export default function ChatWindow({
       <div ref={listRef} style={{ flex: 1, overflowY: 'auto', padding: '10px 0', scrollBehavior: 'smooth' }}>
         {messages.length === 0 && !partnerTyping ? (
           <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
-            <div style={{ textAlign: 'center', maxWidth: '380px' }}>
-              <img
-                src="/new_chat_cloud_illustration.png"
-                alt="Cinema Lounge Chat"
-                style={{
-                  width: '100%',
-                  maxHeight: '210px',
-                  objectFit: 'contain',
-                  display: 'block',
-                  margin: '0 auto 18px',
-                  filter: T.isLight ? 'drop-shadow(0 8px 24px rgba(0,0,0,0.06))' : 'drop-shadow(0 12px 30px rgba(0,0,0,0.8))'
-                }}
-              />
+            <div style={{ textAlign: 'center', maxWidth: '300px' }}>
+              {/* Sleek Apple-style overlapping frosted glass tiles */}
+              <div style={{ position: 'relative', width: '112px', height: '84px', margin: '0 auto 20px' }} aria-hidden="true">
+                <div style={{
+                  position: 'absolute',
+                  left: '6px',
+                  top: '14px',
+                  width: '62px',
+                  height: '54px',
+                  borderRadius: '16px',
+                  background: T.isLight ? 'rgba(158, 239, 229, 0.45)' : 'rgba(255, 255, 255, 0.08)',
+                  border: T.isLight ? '1px solid rgba(255, 255, 255, 0.80)' : '1px solid rgba(255, 255, 255, 0.16)',
+                  backdropFilter: 'blur(18px)',
+                  WebkitBackdropFilter: 'blur(18px)',
+                  display: 'grid',
+                  placeItems: 'center',
+                  transform: 'rotate(-6deg)',
+                  boxShadow: T.isLight ? '0 8px 20px rgba(29, 29, 31, 0.05)' : 'none',
+                  color: T.textPrimary
+                }}>
+                  <MessageSquare size={22} strokeWidth={1.5} />
+                </div>
+                <div style={{
+                  position: 'absolute',
+                  right: '6px',
+                  top: '4px',
+                  width: '62px',
+                  height: '54px',
+                  borderRadius: '16px',
+                  background: T.isLight ? 'rgba(232, 199, 202, 0.50)' : 'rgba(255, 255, 255, 0.12)',
+                  border: T.isLight ? '1px solid rgba(255, 255, 255, 0.80)' : '1px solid rgba(255, 255, 255, 0.20)',
+                  backdropFilter: 'blur(18px)',
+                  WebkitBackdropFilter: 'blur(18px)',
+                  display: 'grid',
+                  placeItems: 'center',
+                  transform: 'rotate(6deg)',
+                  boxShadow: T.isLight ? '0 8px 20px rgba(29, 29, 31, 0.06)' : 'none',
+                  color: T.textPrimary
+                }}>
+                  <Video size={22} strokeWidth={1.5} />
+                </div>
+              </div>
 
               <h3
                 style={{
-                  fontSize: '17px',
-                  fontWeight: '800',
+                  fontSize: '16px',
+                  fontWeight: '600',
                   color: T.textPrimary,
                   marginBottom: '6px',
-                  letterSpacing: '-0.3px',
-                  fontFamily: 'Outfit, sans-serif'
+                  letterSpacing: '-0.02em'
                 }}
               >
                 Encrypted Lounge Session
@@ -938,15 +1165,15 @@ export default function ChatWindow({
               <p
                 style={{
                   fontSize: '13px',
-                  color: T.isLight ? '#786958' : '#a1a1aa',
+                  color: T.textMuted1,
                   lineHeight: 1.5,
                   margin: '0 0 16px'
                 }}
               >
-                Send a message to start real-time encrypted chat &amp; video sync.
+                Send a message to start real-time encrypted chat and video sync.
               </p>
 
-              {/* Feature Badges */}
+              {/* Two tiny frosted status pills */}
               <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <span
                   style={{
@@ -954,15 +1181,15 @@ export default function ChatWindow({
                     alignItems: 'center',
                     gap: '5px',
                     fontSize: '11px',
-                    fontWeight: '600',
-                    color: T.isLight ? '#3f3529' : '#d4d4d8',
-                    background: T.isLight ? '#f5f2eb' : 'rgba(255, 255, 255, 0.05)',
-                    border: T.isLight ? '1px solid rgba(0, 0, 0, 0.07)' : '1px solid rgba(255, 255, 255, 0.08)',
-                    padding: '3px 9px',
-                    borderRadius: '12px'
+                    fontWeight: '500',
+                    color: T.textPrimary,
+                    background: T.isLight ? 'rgba(255, 255, 255, 0.65)' : 'rgba(255, 255, 255, 0.06)',
+                    border: T.isLight ? '1px solid rgba(255, 255, 255, 0.80)' : '1px solid rgba(255, 255, 255, 0.12)',
+                    padding: '4px 10px',
+                    borderRadius: '9999px'
                   }}
                 >
-                  <Lock size={11} color="#ff5500" /> 256-bit Encrypted
+                  <Lock size={11} strokeWidth={1.5} /> 256-bit Encrypted
                 </span>
 
                 <span
@@ -971,32 +1198,15 @@ export default function ChatWindow({
                     alignItems: 'center',
                     gap: '5px',
                     fontSize: '11px',
-                    fontWeight: '600',
-                    color: T.isLight ? '#3f3529' : '#d4d4d8',
-                    background: T.isLight ? '#f5f2eb' : 'rgba(255, 255, 255, 0.05)',
-                    border: T.isLight ? '1px solid rgba(0, 0, 0, 0.07)' : '1px solid rgba(255, 255, 255, 0.08)',
-                    padding: '3px 9px',
-                    borderRadius: '12px'
+                    fontWeight: '500',
+                    color: T.textPrimary,
+                    background: T.isLight ? 'rgba(255, 255, 255, 0.65)' : 'rgba(255, 255, 255, 0.06)',
+                    border: T.isLight ? '1px solid rgba(255, 255, 255, 0.80)' : '1px solid rgba(255, 255, 255, 0.12)',
+                    padding: '4px 10px',
+                    borderRadius: '9999px'
                   }}
                 >
-                  <ShieldCheck size={11} color="#22c55e" /> Zero Logs
-                </span>
-
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    fontSize: '11px',
-                    fontWeight: '600',
-                    color: T.isLight ? '#3f3529' : '#d4d4d8',
-                    background: T.isLight ? '#f5f2eb' : 'rgba(255, 255, 255, 0.05)',
-                    border: T.isLight ? '1px solid rgba(0, 0, 0, 0.07)' : '1px solid rgba(255, 255, 255, 0.08)',
-                    padding: '3px 9px',
-                    borderRadius: '12px'
-                  }}
-                >
-                  <Sparkles size={11} color="#a855f7" /> AI Companion
+                  <ShieldCheck size={11} strokeWidth={1.5} /> Zero Logs
                 </span>
               </div>
             </div>
@@ -1015,6 +1225,8 @@ export default function ChatWindow({
                 onEdit={handleEdit}
                 onPin={handlePin}
                 onReact={handleReact}
+                onVotePoll={handleVotePoll}
+                currentVoterId={currentVoterId}
                 isPinned={pinnedMsg?.timestamp === item.msg.timestamp}
                 theme={theme}
               />
@@ -1023,6 +1235,56 @@ export default function ChatWindow({
         )}
 
         {partnerTyping && <TypingIndicator name={partnerTyping} theme={theme} />}
+
+        {showQuickActions && messages.length < 5 && (
+          <div style={{ padding: '14px 20px 6px', display: 'flex', justifyContent: 'center' }}>
+            <div className="chat-quick-actions-card">
+              <div style={{
+                fontSize: '13px', fontWeight: 600,
+                color: T.isLight ? '#1D1D1F' : '#fafafa',
+                marginBottom: '12px',
+                display: 'flex', alignItems: 'center', gap: '6px'
+              }}>
+                <span>&#10022; Quick Lounge Actions</span>
+              </div>
+              <div className="chat-quick-actions-grid">
+                <button
+                  type="button"
+                  className="chat-quick-action-pill"
+                  onClick={() => onQuickPrefill?.('/play ')}
+                >
+                  <span>🎞️</span>
+                  <span>/play &lt;movie&gt;</span>
+                </button>
+                <button
+                  type="button"
+                  className="chat-quick-action-pill"
+                  onClick={() => onQuickPrefill?.('/ai ')}
+                >
+                  <span>&#10022;</span>
+                  <span>/ai ask scene</span>
+                </button>
+                <button
+                  type="button"
+                  className="chat-quick-action-pill"
+                  onClick={() => onCreatePoll?.()}
+                >
+                  <span>📊</span>
+                  <span>Create Watch Poll</span>
+                </button>
+                <button
+                  type="button"
+                  className="chat-quick-action-pill"
+                  onClick={() => onSendReaction?.('🍿')}
+                >
+                  <span>🍿</span>
+                  <span>Send Reaction</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         <div ref={endRef} />
       </div>
     </div>

@@ -3,24 +3,33 @@
 
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CYPR ViAM — Co-Watching & Video Lounge</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CYPR VIAM, co-watching and video lounge</title>
   <link rel="icon" type="image/png" href="/favicon.png" />
   <link rel="shortcut icon" type="image/png" href="/favicon.png" />
   <link rel="apple-touch-icon" href="/favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Montserrat:wght@500;600&family=Onest:wght@600&display=swap"
     rel="stylesheet">
   <meta name="description"
     content="CYPR ViAM - Synchronized real-time movie co-watching and face-to-face video lounge for couples." />
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('viam-theme') || localStorage.getItem('cypr_theme') || 'light';
+        document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light');
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
   <!-- YouTube IFrame API -->
   <script src="https://www.youtube.com/iframe_api"></script>
   <!-- CYPR Anti-Redirect & Anti-Popup Shield -->
   <script>
     (function () {
-      // 1. Block window.open popups from external ad scripts
       try {
         const originalOpen = window.open;
         window.open = function (url, target, features) {
@@ -28,16 +37,18 @@
           return null;
         };
       } catch (e) { }
-
-      // 2. Protect window.top navigation
-      window.addEventListener('beforeunload', function (e) {
-        // If an external iframe attempts silent location redirect, log it
-      });
     })();
   </script>
 </head>
 
 <body>
+  <!-- ChaiUI SVG Symbol Sprite -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+    <symbol id="reel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><circle cx="12" cy="6" r="1.5"/><circle cx="12" cy="18" r="1.5"/><circle cx="6" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/></symbol>
+    <symbol id="half" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 0 1 0-16z"/></symbol>
+    <symbol id="aur" viewBox="0 0 24 24"><path d="M7 17L17 7M7 7h10v10"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+  </svg>
   <div id="root"></div>
   <script type="module" src="/src/main.jsx"></script>
 </body>

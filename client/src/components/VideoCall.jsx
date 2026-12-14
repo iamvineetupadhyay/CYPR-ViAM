@@ -46,8 +46,8 @@ export default function VideoCall({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-          <span style={{ fontSize: '11px', fontWeight: '800', color: '#ff5500', display: 'flex', alignItems: 'center', gap: '5px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-            <Video size={13} color="#ff5500" /> Live Duo Cam
+          <span style={{ fontSize: '11px', fontWeight: '800', color: 'var(--fg)', display: 'flex', alignItems: 'center', gap: '5px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+            <Video size={13} color="var(--fg)" /> Live Duo Cam
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <span className="online-dot" style={{ background: isCallConnected ? '#22c55e' : '#f59e0b', width: '7px', height: '7px', borderRadius: '50%', boxShadow: isCallConnected ? '0 0 8px #22c55e' : 'none' }} />
@@ -74,8 +74,8 @@ export default function VideoCall({
             {remoteStream && !isCamOff ? (
               <video ref={remoteVideoRef} autoPlay playsInline muted={!audioEnabled} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', height: '100%', alignItems: 'center', justifyContent: 'center', gap: '6px', background: 'linear-gradient(135deg, rgba(255,85,0,0.08), rgba(20,16,14,0.96))' }}>
-                <User size={28} color="#ff5500" />
+              <div style={{ display: 'flex', flexDirection: 'column', height: '100%', alignItems: 'center', justifyContent: 'center', gap: '6px', background: 'linear-gradient(135deg, var(--tint), rgba(20,16,14,0.96))' }}>
+                <User size={28} color="var(--fg)" />
                 <span style={{ fontWeight: '700', fontSize: '10.5px', color: '#a1a1aa', textAlign: 'center', padding: '0 4px' }}>
                   {isCallConnected ? peerName : 'Partner'}
                 </span>
@@ -95,15 +95,15 @@ export default function VideoCall({
               borderRadius: '14px',
               overflow: 'hidden',
               background: '#050508',
-              border: isCamOff ? '1px solid rgba(239, 68, 68, 0.5)' : '1.5px solid rgba(255, 85, 0, 0.7)',
+              border: isCamOff ? '1px solid rgba(239, 68, 68, 0.5)' : '1.5px solid var(--tint)',
               boxShadow: '0 6px 20px rgba(0,0,0,0.6)'
             }}
           >
             {localStream && !isCamOff ? (
               <video ref={localVideoRef} autoPlay playsInline muted style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', height: '100%', alignItems: 'center', justifyContent: 'center', gap: '6px', background: 'linear-gradient(135deg, rgba(255,85,0,0.12), rgba(20,16,14,0.96))' }}>
-                <User size={28} color="#ff7733" />
+              <div style={{ display: 'flex', flexDirection: 'column', height: '100%', alignItems: 'center', justifyContent: 'center', gap: '6px', background: 'linear-gradient(135deg, var(--tint), rgba(20,16,14,0.96))' }}>
+                <User size={28} color="var(--fg)" />
                 <span style={{ fontWeight: '700', fontSize: '10.5px', color: '#a1a1aa' }}>You</span>
               </div>
             )}
@@ -122,7 +122,7 @@ export default function VideoCall({
                     height: '24px',
                     borderRadius: '50%',
                     background: isMicMuted ? '#ef4444' : 'rgba(0, 0, 0, 0.75)',
-                    border: isMicMuted ? '1px solid #ef4444' : '1px solid rgba(255, 85, 0, 0.5)',
+                    border: isMicMuted ? '1px solid #ef4444' : '1px solid var(--tint)',
                     color: '#fff',
                     display: 'flex',
                     alignItems: 'center',
@@ -131,7 +131,7 @@ export default function VideoCall({
                   }}
                   title={isMicMuted ? 'Unmute Mic' : 'Mute Mic'}
                 >
-                  {isMicMuted ? <MicOff size={11} color="#fff" /> : <Mic size={11} color="#ff7733" />}
+                  {isMicMuted ? <MicOff size={11} color="#fff" /> : <Mic size={11} color="var(--fg)" />}
                 </button>
               )}
               <button
@@ -214,13 +214,13 @@ export default function VideoCall({
         position: 'absolute',
         background: 'rgba(12, 14, 20, 0.92)',
         backdropFilter: 'blur(20px)',
-        border: '1.5px solid rgba(255, 85, 0, 0.45)',
+        border: '1.5px solid var(--tint)',
         borderRadius: '50px',
         padding: '6px 8px',
         display: 'flex',
         alignItems: 'center',
         gap: '8px',
-        boxShadow: '0 12px 35px rgba(0, 0, 0, 0.85), 0 0 20px rgba(255, 85, 0, 0.3)',
+        boxShadow: '0 12px 35px rgba(0, 0, 0, 0.85), 0 0 20px var(--tint)',
         zIndex: 90,
         transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
         cursor: 'pointer'
@@ -246,8 +246,8 @@ export default function VideoCall({
         {remoteStream && !isCamOff ? (
           <video ref={remoteVideoRef} autoPlay playsInline muted={!audioEnabled} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
         ) : (
-          <div style={{ display: 'flex', height: '100%', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, rgba(255,85,0,0.15), rgba(20,16,14,0.95))' }}>
-            <User size={20} color="#ff5500" />
+          <div style={{ display: 'flex', height: '100%', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, var(--tint), rgba(20,16,14,0.95))' }}>
+            <User size={20} color="var(--fg)" />
           </div>
         )}
         <span style={{
@@ -266,17 +266,17 @@ export default function VideoCall({
           overflow: 'hidden',
           position: 'relative',
           background: '#050508',
-          border: isCamOff ? '1.5px solid #ef4444' : '2px solid #ff5500',
+          border: isCamOff ? '1.5px solid #ef4444' : '2px solid var(--fg)',
           flexShrink: 0,
-          boxShadow: '0 0 12px rgba(255, 85, 0, 0.4)'
+          boxShadow: '0 0 12px var(--tint)'
         }}
         title="You"
       >
         {localStream && !isCamOff ? (
           <video ref={localVideoRef} autoPlay playsInline muted style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
         ) : (
-          <div style={{ display: 'flex', height: '100%', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, rgba(255,85,0,0.2), rgba(20,16,14,0.95))' }}>
-            <User size={20} color="#ff7733" />
+          <div style={{ display: 'flex', height: '100%', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, var(--tint), rgba(20,16,14,0.95))' }}>
+            <User size={20} color="var(--fg)" />
           </div>
         )}
         {isMicMuted && (

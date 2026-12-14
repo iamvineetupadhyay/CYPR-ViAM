@@ -5,7 +5,7 @@ FROM node:22-slim AS frontend-builder
 WORKDIR /app/client
 
 COPY client/package*.json ./
-RUN npm install
+RUN npm ci
 
 COPY client/ ./
 RUN npm run build
@@ -25,7 +25,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY server/package*.json ./server/
 WORKDIR /app/server
-RUN npm install --omit=dev && npm rebuild better-sqlite3
+RUN npm ci --omit=dev
 
 COPY server/ ./
 # Copy built frontend assets into server public static folder
@@ -38,5 +38,6 @@ ENV NODE_ENV=production
 ENV PORT=4000
 
 EXPOSE 4000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD ["node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 
 CMD ["node", "server.js"]
