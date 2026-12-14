@@ -649,6 +649,10 @@ export default function CinemaPlayer({
     };
 
     const handlePlaying = () => {
+      if (isLocalStream && !video.videoWidth && video.readyState >= 2) {
+        video.pause();
+        setStreamError({ audioOnly: true, message: 'This browser can only play the audio. Try another browser or ask the host to share an H.264 MP4 with AAC audio.' });
+      }
       setIsStalled(false);
       if (!video.muted) setAutoplayBlocked(false);
     };
@@ -1301,7 +1305,7 @@ export default function CinemaPlayer({
         )}
 
         {/* Connecting / Buffering Loader */}
-        {(isStalled || isConnectingBuffer) && (
+        {!streamError && ((isStalled && isPlaying) || isConnectingBuffer) && (
           <div
             style={{
               position: 'absolute',
@@ -1326,8 +1330,8 @@ export default function CinemaPlayer({
         {streamError && (
           <section className="lounge-source-error" role="status" onClick={e => e.stopPropagation()}>
             <Film size={32} aria-hidden="true" />
-            <h3>Source unavailable in lounge</h3>
-            <p>Switch servers or choose a video from your library.</p>
+            <h3>{streamError.audioOnly ? 'Video track unavailable' : 'Source unavailable in lounge'}</h3>
+            <p>{streamError.message || 'Switch servers or choose a video from your library.'}</p>
             <div>
               {streamError.nextServer && <button onClick={() => handleSwitchServer(streamError.nextServer, streamError.currentIndex + 1)}>Try next server</button>}
               {onOpenSourcePicker && <button onClick={onOpenSourcePicker}>Open library</button>}

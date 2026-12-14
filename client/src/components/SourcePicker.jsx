@@ -1,3 +1,4 @@
+import { checkVideoFrame } from '../utils/checkVideoFrame';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Search, Film, Video, Globe, HardDrive, X, Play, Star, Clock,
@@ -637,36 +638,26 @@ export default function SourcePicker({
     onClose();
   };
 
-  const [codecWarning, setCodecWarning] = useState(null);
+  const [videoCheck, setVideoCheck] = useState(null);
+  const checkRef = useRef(null);
+  useEffect(() => () => checkRef.current?.abort(), [roomId, accountId]);
 
-  const proceedWithLocalStream = (file) => {
-    setCodecWarning(null);
+  const startDockUpload = async file => {
+    if (!file) return;
+    checkRef.current?.abort();
+    const check = new AbortController();
+    checkRef.current = check;
+    setVideoCheck('checking');
+    const result = await checkVideoFrame(file, check.signal);
+    if (check.signal.aborted) return;
+    if (result !== 'ready') {
+      setVideoCheck(result);
+      return;
+    }
+    setVideoCheck(null);
     const { streamId } = startLocalStream(file, roomId, null, accountId);
     observeUpload(getActiveStream(streamId));
     setLocalFileName(file.name);
-  };
-
-  const startDockUpload = (file) => {
-    if (!file) return;
-
-    const lowerName = file.name.toLowerCase();
-    const isUnsupported = lowerName.endsWith('.mkv') || lowerName.endsWith('.avi') || lowerName.endsWith('.wmv') || lowerName.includes('x265') || lowerName.includes('hevc');
-
-    if (isUnsupported) {
-      setCodecWarning({
-        fileName: file.name,
-        file
-      });
-      return;
-    }
-
-    proceedWithLocalStream(file);
-  };
-
-  const handleLocalFileChange = (event) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    startDockUpload(file);
   };
 
   const handleDockCancelUpload = () => {
@@ -1974,128 +1965,13 @@ export default function SourcePicker({
         {activeTab === 'local' && (
           <div style={{ textAlign: 'center', padding: '28px 20px', background: T.isLight ? '#ffffff' : 'rgba(255,255,255,0.02)', border: T.isLight ? '1px solid rgba(0,0,0,0.08)' : '1px solid rgba(255,255,255,0.06)', borderRadius: '14px', boxShadow: T.isLight ? '0 2px 8px rgba(0,0,0,0.03)' : 'none' }}>
             <HardDrive size={38} color="var(--fg)" style={{ margin: '0 auto 12px' }} />
-            <h4 style={{ fontSize: '15px', fontWeight: '800', color: T.isLight ? '#1a1208' : '#f4f4f5', marginBottom: '8px', fontFamily: 'Manrope, sans-serif' }}>Stream Local Video to Room Members</h4>
+            <h4 style={{ fontSize: '15px', fontWeight: '800', color: T.isLight ? '#1a1208' : '#f4f4f5', marginBottom: '8px', fontFamily: 'Manrope, sans-serif' }}>Share a video with your room</h4>
             <p style={{ fontSize: '12px', color: T.isLight ? '#6b5a44' : '#a1a1aa', lineHeight: '1.5', marginBottom: '18px', maxWidth: '440px', margin: '0 auto 18px' }}>
-              Select an MP4 (H.264 / AAC) or WebM video file from your device. It streams in real time with hardware acceleration and room-wide synchronization!
+              For playback across devices, choose an MP4 with H.264 video and AAC audio.
             </p>
 
-            {codecWarning ? (
-              <div style={{
-                background: 'rgba(239, 68, 68, 0.12)',
-                border: '1px solid rgba(239, 68, 68, 0.35)',
-                borderRadius: '12px',
-                padding: '16px',
-                textAlign: 'left',
-                margin: '0 auto 20px',
-                maxWidth: '480px'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#ef4444', fontWeight: '700', fontSize: '13px', marginBottom: '6px' }}>
-                  <span>⚠️ Browser Codec Notice</span>
-                </div>
-                <p style={{ fontSize: '12px', color: '#fca5a5', lineHeight: '1.5', margin: '0 0 10px' }}>
-                  <strong>"{codecWarning.fileName}"</strong> is in MKV / HEVC (x265) format. Web browsers do not support HEVC/AC3 decoding natively, which causes a <strong>black screen</strong>.
-                </p>
-                <p style={{ fontSize: '11px', color: '#e5e7eb', margin: '0 0 14px' }}>
-                  Please select an <strong>MP4 (H.264 + AAC)</strong> or <strong>WebM</strong> video file, or test immediately with a 4K direct stream below:
-                </p>
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                  <label
-                    style={{
-                      padding: '8px 14px',
-                      fontSize: '11.5px',
-                      fontWeight: '700',
-                      borderRadius: '8px',
-                      background: 'var(--fg)',
-                      color: '#fff',
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px'
-                    }}
-                  >
-                    Select MP4 File Instead
-                    <input
-                      type="file"
-                      accept="video/mp4,video/webm"
-                      onChange={handleLocalFileChange}
-                      style={{ display: 'none' }}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSelectMedia({
-                        sourceType: 'direct',
-                        url: 'https://vjs.zencdn.net/v/oceans.mp4',
-                        title: 'Oceans (4K Ultra HD)',
-                        servers: [
-                          { name: 'FastCDN Edge (Direct)', url: 'https://vjs.zencdn.net/v/oceans.mp4', sourceType: 'direct' },
-                          { name: 'Server 2 (Secure Proxy)', url: '/api/stream/proxy?url=https%3A%2F%2Fvjs.zencdn.net%2Fv%2Foceans.mp4', sourceType: 'direct' }
-                        ],
-                        localBlobUrl: null,
-                        isLocalSharedStream: false,
-                        streamId: null
-                      });
-                      onClose();
-                    }}
-                    style={{
-                      padding: '8px 14px',
-                      fontSize: '11.5px',
-                      fontWeight: '600',
-                      borderRadius: '8px',
-                      background: 'rgba(255,255,255,0.08)',
-                      border: '1px solid rgba(255,255,255,0.2)',
-                      color: '#fff',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    Use 4K Demo Stream
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => proceedWithLocalStream(codecWarning.file)}
-                    style={{
-                      padding: '8px 10px',
-                      fontSize: '11px',
-                      fontWeight: '500',
-                      borderRadius: '8px',
-                      background: 'transparent',
-                      border: 'none',
-                      color: '#9ca3af',
-                      cursor: 'pointer',
-                      textDecoration: 'underline'
-                    }}
-                  >
-                    Force Play MKV Anyway
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <label
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  padding: '10px 22px',
-                  fontSize: '12px',
-                  fontWeight: '700',
-                  borderRadius: '10px',
-                  background: 'linear-gradient(135deg, var(--fg) 0%, var(--fg) 100%)',
-                  border: 'none',
-                  color: '#ffffff',
-                  boxShadow: '0 2px 10px var(--tint)',
-                  cursor: 'pointer'
-                }}
-              >
-                Select & Stream Video File (.mp4 / .webm)
-                <input
-                  type="file"
-                  accept="video/*"
-                  onChange={handleLocalFileChange}
-                  style={{ display: 'none' }}
-                />
-              </label>
-            )}
+            <button type="button" className="btn outline" disabled={videoCheck === 'checking'}
+              onClick={() => dockFileInputRef.current?.click()}>Choose video</button>
 
             {localFileName && (
               <p style={{ marginTop: '12px', fontSize: '12px', color: '#16a34a', fontWeight: '600' }}>
@@ -2301,7 +2177,21 @@ export default function SourcePicker({
           }}
         />
 
-        {dockUpload?.status === 'error' ? (
+        {videoCheck ? (
+          <section className="ai-quota-card cinema-upload-notice" role="status">
+            <div>
+              <h3>{videoCheck === 'checking' ? 'Checking video playback…' : 'Video not uploaded'}</h3>
+              {videoCheck !== 'checking' && <p>
+                {videoCheck === 'timeout' ? 'The video took too long to open.' : 'This browser could not display a video frame.'}
+                {' '}Try an MP4 with H.264 video and AAC audio. No upload was used.
+              </p>}
+              {videoCheck !== 'checking' && <button type="button" className="btn outline"
+                onClick={() => dockFileInputRef.current?.click()}>Choose another video</button>}
+            </div>
+            <button type="button" className="btn outline" aria-label="Cancel video check"
+              onClick={() => { checkRef.current?.abort(); setVideoCheck(null); }}><X size={16} /></button>
+          </section>
+        ) : dockUpload?.status === 'error' ? (
           <section className="ai-quota-card cinema-upload-notice" role="alert">
             <AlertCircle size={20} aria-hidden="true" />
             <div>

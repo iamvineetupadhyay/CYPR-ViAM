@@ -9,6 +9,8 @@ class R2StorageService {
     this.accessKeyId = process.env.B2_KEY_ID || process.env.CLOUDFLARE_R2_ACCESS_KEY_ID || '';
     this.secretAccessKey = process.env.B2_APPLICATION_KEY || process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY || '';
     this.endpoint = process.env.B2_ENDPOINT || (this.accountId ? `https://${this.accountId}.r2.cloudflarestorage.com` : '');
+    const b2Host = /^(?:https:\/\/)?s3\.([a-z0-9-]+)\.backblazeb2\.com\/?$/i.exec(this.endpoint.trim());
+    if (b2Host) this.endpoint = 'https://s3.' + b2Host[1] + '.backblazeb2.com';
     this.isReady = Boolean(this.endpoint && this.accessKeyId && this.secretAccessKey && this.bucketName);
     this.missingConfig = [
       [this.provider === 'backblaze-b2' ? 'B2_ENDPOINT' : 'CLOUDFLARE_R2_ACCOUNT_ID', this.endpoint || this.accountId],
@@ -17,7 +19,8 @@ class R2StorageService {
       [this.provider === 'backblaze-b2' ? 'B2_BUCKET_NAME' : 'CLOUDFLARE_R2_BUCKET_NAME', this.bucketName]
     ].filter(([, value]) => !value).map(([name]) => name);
     this.client = this.isReady ? new S3Client({
-      region: 'auto',
+      region: b2Host?.[1] || 'auto',
+      requestChecksumCalculation: 'WHEN_REQUIRED',
       endpoint: this.endpoint,
       credentials: { accessKeyId: this.accessKeyId, secretAccessKey: this.secretAccessKey }
     }) : null;
