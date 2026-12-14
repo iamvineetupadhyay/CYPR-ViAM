@@ -18,6 +18,7 @@ WORKDIR /app
 
 # Install build tools required for native C++ bindings (better-sqlite3)
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
     python3 \
     make \
     g++ \
