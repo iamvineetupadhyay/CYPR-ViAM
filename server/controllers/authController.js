@@ -85,7 +85,7 @@ async function signup(req, res) {
 
   // Verify OTP
   const stored = DBService.getOtp(cleanEmail);
-  if (!stored || stored.otp !== String(otp).trim()) {
+  if (!stored || stored.expiresAt <= Date.now() || stored.otp !== String(otp).trim()) {
     return res.status(400).json({ error: 'Invalid or expired OTP. Please verify your email first.' });
   }
 
@@ -146,17 +146,17 @@ async function signup(req, res) {
   };
 
   let savedUser;
-  try { savedUser = DBService.createUser(user); }
+  try { savedUser = DBService.createVerifiedUser(user, String(otp).trim()); }
   catch (err) {
     if (String(err.code || '').includes('CONSTRAINT')) return res.status(409).json({ error: 'That username is taken. Try another.' });
     throw err;
   }
-  DBService.deleteOtp(cleanEmail);
+  if (!savedUser) return res.status(400).json({ error: 'Verification code expired or was already used. Request a new code.' });
 
   DBService.recordSystemEvent({ category: 'auth', action: 'account_created', actorId: user.id });
 
-  const { password: _, ...safeUser } = savedUser;
-  const initialSettings = DBService.saveUserSettings(cleanEmail, { findme: user.discoverable ? 'friends' : 'nobody', inviteme: 'friends' }) || {};
+  const { password: _, signupIp, deviceId: savedDeviceId, settingsJson, ...safeUser } = savedUser;
+  const initialSettings = JSON.parse(settingsJson || '{}');
   Object.assign(safeUser, initialSettings);
   safeUser.settings = initialSettings;
   const token = generateToken(safeUser);

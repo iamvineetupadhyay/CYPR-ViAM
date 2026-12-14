@@ -712,6 +712,18 @@ class DBService {
     }
   }
 
+  static createVerifiedUser(user, otp) {
+    return db.transaction(() => {
+      const consume = db.prepare('DELETE FROM otps WHERE email=? AND otp=? AND expiresAt>?')
+        .run(user.email, otp, Date.now());
+      if (!consume.changes) return null;
+      this.createUser(user);
+      const settings = this.saveUserSettings(user.email, { findme: user.discoverable ? 'friends' : 'nobody', inviteme: 'friends' });
+      if (!settings) throw new Error('Could not initialize account settings.');
+      return this.getUserByEmail(user.email);
+    }).immediate();
+  }
+
   static createUser(user) {
     const stmt = db.prepare(`
       INSERT INTO users (
