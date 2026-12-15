@@ -1,64 +1,5 @@
-let cachedHdhubHost = null;
-let lastHdhubCheck = 0;
-
-async function getLiveHdhubHost() {
-  const now = Date.now();
-  if (cachedHdhubHost && (now - lastHdhubCheck < 10 * 60 * 1000)) {
-    return cachedHdhubHost;
-  }
-  const endpoints = [
-    'https://h4.suncdn.org/host/',
-    'https://points.topapii.com/host/',
-    'https://ml.theapii.org/host/',
-    'https://dns.pingora.fyi/v2/host'
-  ];
-  for (const ep of endpoints) {
-    try {
-      const r = await fetch(ep, { signal: AbortSignal.timeout(3000) });
-      const d = await r.json();
-      if (d && d.c) {
-        const rawUrl = Buffer.from(d.c, 'base64').toString();
-        const u = new URL(rawUrl);
-        cachedHdhubHost = `${u.protocol}//${u.host}`;
-        lastHdhubCheck = now;
-        return cachedHdhubHost;
-      }
-    } catch (e) {
-      // try next
-    }
-  }
-  return cachedHdhubHost || 'https://new5.hdhub4u.cl';
-}
-
-async function extractDirectHlsStream(embedUrl) {
-  try {
-    const res = await fetch(embedUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Referer': 'https://new5.hdhub4u.cl/'
-      },
-      signal: AbortSignal.timeout(5000)
-    });
-    const html = await res.text();
-    const evalMatch = html.match(/eval\((function\(p,a,c,k,e,d\)[\s\S]*?)\)\s*<\/script>/);
-    if (evalMatch) {
-      const fn = new Function('return (' + evalMatch[1] + ')');
-      const unpacked = fn();
-      const linksMatch = unpacked.match(/var links\s*=\s*(\{[^;]+\});/);
-      let streamUrl = null;
-      if (linksMatch) {
-        const links = JSON.parse(linksMatch[1]);
-        streamUrl = links.hls2 || links.hls3 || (links.hls4 ? 'https://hdstream4u.com' + links.hls4 : null);
-      }
-      const vttMatch = unpacked.match(/file\s*:\s*"([^"]+\.vtt)"/i);
-      const subUrl = vttMatch ? vttMatch[1] : null;
-      return { streamUrl, subUrl };
-    }
-  } catch (err) {
-    console.warn('[Direct Stream Extraction Error]:', err.message);
-  }
-  return { streamUrl: null, subUrl: null };
-}
+const catalogs = require('../services/movieCatalogs');
+const { getLiveHdhubHost } = catalogs;
 
 // 1. YouTube Search Scraper
 async function searchYouTube(req, res) {
@@ -144,44 +85,9 @@ async function searchMovies(req, res) {
 
 // 3. HDHub4u Live Search & Scrape Endpoint
 async function searchHdhub4u(req, res) {
-  const query = req.query.q || '';
-  try {
-    const host = await getLiveHdhubHost();
-    const searchUrl = query ? `${host}/?s=${encodeURIComponent(query)}` : `${host}/`;
-
-    const response = await fetch(searchUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-      },
-      signal: AbortSignal.timeout(5500)
-    });
-    const html = await response.text();
-
-    const fRegex = /<figure[^>]*>[\s\S]*?<a\s+href="([^"]+)"[^>]*>[\s\S]*?<img[^>]+src="([^"]+)"[^>]*alt="([^"]*)"/gi;
-    let match;
-    const items = [];
-    while ((match = fRegex.exec(html)) !== null) {
-      const rawTitle = match[3].replace(/<[^>]+>/g, '').replace(/&#038;/g, '&').trim();
-      const cleanMatch = rawTitle.match(/^(.*?)(?:\s*\(((?:19|20)\d{2})\)|\s*\[)/);
-      const cleanTitle = cleanMatch ? cleanMatch[1].trim() : rawTitle.split('[')[0].trim();
-      const year = cleanMatch && cleanMatch[2] ? cleanMatch[2] : '';
-
-      items.push({
-        id: match[1],
-        url: match[1],
-        poster: match[2],
-        rawTitle,
-        title: cleanTitle || rawTitle,
-        year,
-        source: 'hdhub4u'
-      });
-    }
-
-    res.json({ liveHost: host, movies: items });
-  } catch (err) {
-    console.error('[HDHub4u Live Search Error]', err);
-    res.status(500).json({ error: 'HDHub4u search failed', liveHost: 'https://new5.hdhub4u.cl', movies: [] });
-  }
+  const liveHost = await getLiveHdhubHost();
+  const movies = await catalogs.search('hdhub4u', req.query.q || '');
+  res.json({ liveHost, movies });
 }
 
 async function getHdhubHost(req, res) {
@@ -195,41 +101,25 @@ async function resolveHdhub4u(req, res) {
 
   try {
     if (!pageUrl && searchTitle) {
-      const host = await getLiveHdhubHost();
-      const searchRes = await fetch(`${host}/?s=${encodeURIComponent(searchTitle)}`, {
-        headers: { 'User-Agent': 'Mozilla/5.0' },
-        signal: AbortSignal.timeout(4000)
-      });
-      const sHtml = await searchRes.text();
-      const match = sHtml.match(/<a href="([^"]+)"[^>]*>[\s\S]*?<img[^>]+alt="([^"]+)"/i);
-      if (match && match[1]) {
-        pageUrl = match[1];
-      }
+      const matches = await catalogs.search('hdhub4u', searchTitle);
+      pageUrl = matches[0]?.url;
     }
 
-    if (!pageUrl) return res.status(400).json({ error: 'Missing url or title parameter' });
-
-    let hdstreamUrl = null;
-    if (/(?:hdstream4u|vidhide|streamhide)\.com\/(?:file|embed)\//i.test(pageUrl)) {
-      hdstreamUrl = pageUrl.replace('/file/', '/embed/');
-    }
-
+    const post = catalogs.allowedUrl(pageUrl, 'hdhub4u');
+    let hdstreamUrl = catalogs.allowedUrl(pageUrl, 'player');
+    if (!post && !hdstreamUrl) return res.status(400).json({ error: 'Choose a valid catalog result.' });
+    pageUrl = post || hdstreamUrl;
+    if (hdstreamUrl) hdstreamUrl = hdstreamUrl.replace('/file/', '/embed/');
     let html = '';
     let imdbId = null;
     let isSeries = false;
     let seasonNum = parseInt(req.query.season) || 1;
     let episodeNum = parseInt(req.query.episode) || 1;
     let totalEpisodes = 10;
-    let hubstreamUrl = null;
+
 
     if (!hdstreamUrl) {
-      const postRes = await fetch(pageUrl, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-        },
-        signal: AbortSignal.timeout(6000)
-      });
-      html = await postRes.text();
+      html = await catalogs.readPage(pageUrl, 'hdhub4u');
 
       const imdbMatch = html.match(/imdb\.com\/title\/(tt\d+)/i);
       imdbId = imdbMatch ? imdbMatch[1] : null;
@@ -245,58 +135,10 @@ async function resolveHdhub4u(req, res) {
       totalEpisodes = Math.min(Math.max(epsFound, 8), 24);
 
       const hdstreamMatch = html.match(/href="([^"]*(?:hdstream4u|vidhide|streamhide)\.com\/(?:file|embed)\/[^"]*)"/i);
-      hdstreamUrl = hdstreamMatch ? hdstreamMatch[1].replace('/file/', '/embed/') : null;
-
-      const hubstreamMatches = [...html.matchAll(/href="([^"]*hubstream\.art\/#[^"]*)"/gi)].map(m => m[1]);
-      if (isSeries && hubstreamMatches.length > 0) {
-        hubstreamUrl = hubstreamMatches[episodeNum - 1] || hubstreamMatches[0];
-      } else if (hubstreamMatches.length > 0) {
-        hubstreamUrl = hubstreamMatches[0];
-      }
-    }
-
-    let nativeExtraction = { streamUrl: null, subUrl: null };
-    if (hdstreamUrl) {
-      nativeExtraction = await extractDirectHlsStream(hdstreamUrl);
+      hdstreamUrl = catalogs.allowedUrl(hdstreamMatch?.[1], 'player')?.replace('/file/', '/embed/');
     }
 
     const servers = [];
-
-    if (nativeExtraction.streamUrl) {
-      servers.push({
-        name: '🔥 CYPR Native Cinema (1080p Ultra HLS)',
-        url: nativeExtraction.streamUrl,
-        isNativePlayer: true,
-        sourceType: 'direct',
-        subtitlesUrl: nativeExtraction.subUrl
-      });
-      servers.push({
-        name: '🔥 CYPR 1080p Ultra HD (Direct)',
-        url: nativeExtraction.streamUrl,
-        isNativePlayer: true,
-        sourceType: 'direct',
-        subtitlesUrl: nativeExtraction.subUrl
-      });
-      servers.push({
-        name: '⚡ High-Speed CDN Mirror (Direct)',
-        url: nativeExtraction.streamUrl,
-        isNativePlayer: true,
-        sourceType: 'direct',
-        subtitlesUrl: nativeExtraction.subUrl
-      });
-    } else if (hdstreamUrl) {
-      nativeExtraction = await extractDirectHlsStream(hdstreamUrl);
-      if (nativeExtraction.streamUrl) {
-        servers.push({
-          name: '🔥 CYPR Direct Cinema',
-          url: nativeExtraction.streamUrl,
-          isNativePlayer: true,
-          sourceType: 'direct',
-          subtitlesUrl: nativeExtraction.subUrl
-        });
-      }
-    }
-
     if (servers.length === 0 && imdbId) {
       if (isSeries) {
         servers.push({ name: '⚡ Server 1 (AutoEmbed TV)', url: `https://autoembed.co/tv/imdb/${imdbId}/${seasonNum}/${episodeNum}`, sourceType: 'embed', speed: 'Fast 1080p' });
@@ -345,7 +187,7 @@ async function resolveHdhub4u(req, res) {
     }
 
     const activeServer = servers[0];
-    const finalActiveUrl = activeServer?.url || hdstreamUrl || hubstreamUrl || null;
+    const finalActiveUrl = activeServer?.url || null;
     const finalSourceType = activeServer?.sourceType || (finalActiveUrl?.includes('.m3u8') ? 'hls' : 'embed');
 
     res.json({
@@ -356,7 +198,7 @@ async function resolveHdhub4u(req, res) {
       episode: episodeNum,
       totalEpisodes,
       sourceType: finalSourceType,
-      subtitlesUrl: nativeExtraction.subUrl,
+      subtitlesUrl: null,
       servers,
       activeUrl: finalActiveUrl
     });
@@ -542,44 +384,8 @@ async function searchNeural(req, res) {
 
 // 9. WatchAnimeWorld Dedicated Search & Scrape Endpoint
 async function searchWatchAnimeWorld(req, res) {
-  const query = req.query.q || '';
-  try {
-    const searchUrl = query ? `https://watchanimeworld.one/?s=${encodeURIComponent(query)}` : `https://watchanimeworld.one/`;
-    const response = await fetch(searchUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-      },
-      signal: AbortSignal.timeout(5500)
-    });
-    const html = await response.text();
-
-    const articleRegex = /<a[^>]+href="([^"]+)"[^>]*>[\s\S]*?<img[^>]+src="([^"]+)"[^>]*alt="([^"]*)"/gi;
-    let match;
-    const items = [];
-    const seen = new Set();
-
-    while ((match = articleRegex.exec(html)) !== null) {
-      const href = match[1];
-      const img = match[2];
-      const rawTitle = match[3].replace(/<[^>]+>/g, '').trim();
-
-      if (href && rawTitle && !seen.has(href) && href.includes('watchanimeworld.one')) {
-        seen.add(href);
-        items.push({
-          id: href,
-          url: href,
-          poster: img,
-          title: rawTitle,
-          type: 'embed',
-          source: 'watchanimeworld'
-        });
-      }
-    }
-    res.json({ anime: items });
-  } catch (err) {
-    console.error('[WatchAnimeWorld Search Error]', err);
-    res.json({ anime: [] });
-  }
+  const anime = await catalogs.search('watchanimeworld', req.query.q || '');
+  res.json({ anime });
 }
 
 // 10. WatchAnimeWorld Deep Page & Stream Resolver
@@ -589,27 +395,12 @@ async function resolveWatchAnimeWorld(req, res) {
 
   try {
     let extractedIframes = [];
-    if (pageUrl && pageUrl.startsWith('http') && !pageUrl.includes('/category/')) {
+    if (pageUrl) {
+      if (!catalogs.allowedUrl(pageUrl, 'watchanimeworld')) return res.status(400).json({ error: 'Choose a valid catalog result.' });
       try {
-        const response = await fetch(pageUrl, {
-          headers: {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-          },
-          signal: AbortSignal.timeout(5000)
-        });
-        const html = await response.text();
-        const iframeMatches = [...html.matchAll(/<iframe[^>]+(?:src|data-src)="([^"]+)"/gi)].map(m => m[1]);
-
-        extractedIframes = iframeMatches.filter(src => {
-          if (!src) return false;
-          const lower = src.toLowerCase();
-          return !lower.includes('google') && !lower.includes('facebook') && !lower.includes('telegram') &&
-                 !lower.includes('disqus') && !lower.includes('doubleclick') && !lower.includes('challenge-platform') &&
-                 !lower.includes('wp-admin') && !lower.includes('captcha');
-        });
-      } catch (err) {
-        console.warn('[WatchAnimeWorld Page Scraping Warning]', err.message);
-      }
+        const html = await catalogs.readPage(pageUrl, 'watchanimeworld');
+        extractedIframes = catalogs.playerFrames(html);
+      } catch { /* Continue with the title search. */ }
     }
 
     // Clean title for TMDB matching
@@ -630,8 +421,12 @@ async function resolveWatchAnimeWorld(req, res) {
           fetch(`https://api.themoviedb.org/3/search/movie?query=${encodeURIComponent(cleanTitle)}&api_key=15d2ea6d0dc1d476efbca3eba2b9bbfb`, { signal: AbortSignal.timeout(3000) }).then(r => r.json()).catch(() => null),
           fetch(`https://api.themoviedb.org/3/search/tv?query=${encodeURIComponent(cleanTitle)}&api_key=15d2ea6d0dc1d476efbca3eba2b9bbfb`, { signal: AbortSignal.timeout(3000) }).then(r => r.json()).catch(() => null)
         ]);
-        tmdbMovie = resM?.results?.[0];
-        tmdbTv = resT?.results?.[0];
+        const normalizeTitle = value => String(value || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+        const matches = value => normalizeTitle(value) === normalizeTitle(cleanTitle);
+        tmdbMovie = resM?.results?.find(m => matches(m.title) || matches(m.original_title));
+        tmdbTv = resT?.results?.find(m => matches(m.name) || matches(m.original_name));
+        if (pageUrl.includes('/series/')) tmdbMovie = null;
+        if (pageUrl.includes('/movies/')) tmdbTv = null;
       } catch (err) {
         console.warn('[TMDB Search Warning]', err.message);
       }
@@ -672,15 +467,7 @@ async function resolveWatchAnimeWorld(req, res) {
       servers.push({ name: `💎 Server ${servers.length + 1} (VidLink TV Series)`, url: `https://vidlink.pro/tv/${tId}/1/1`, sourceType: 'embed', speed: 'TV 4K' });
     }
 
-    // Fallback if no servers resolved
-    if (servers.length === 0) {
-      servers.push({
-        name: '🌸 Server 1 (AutoEmbed Fallback)',
-        url: `https://autoembed.co/movie/tmdb/${encodeURIComponent(cleanTitle || 'Doraemon')}`,
-        sourceType: 'embed',
-        speed: 'Standard'
-      });
-    }
+    if (!servers.length) return res.status(404).json({ error: 'No player found for this title.', servers: [] });
 
     const activeUrl = servers[0].url;
 

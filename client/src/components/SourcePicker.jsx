@@ -496,6 +496,8 @@ export default function SourcePicker({
   };
 
   const handleSelectSearchResult = async (item) => {
+    if (item.source === 'hdhub4u') return handleSelectHdhubMovie(item);
+    if (item.source === 'watchanimeworld') return handleSelectAnimeMovie(item);
     saveToWatchHistory(item);
 
     // 1. Direct streams (.mp4, .m3u8) -> OUR NATIVE PLAYER!
@@ -520,7 +522,7 @@ export default function SourcePicker({
     }
 
     // 2b. WatchAnimeWorld post or anime item -> Auto-resolve deep stream iframe
-    if (item.source === 'watchanimeworld' || item.url?.includes('watchanimeworld')) {
+    if (item.url?.includes('watchanimeworld')) {
       handleSelectAnimeMovie(item);
       return;
     }
@@ -1191,7 +1193,8 @@ export default function SourcePicker({
                       const isResolving = resolvingMovieId === (item.id || item.url || idx);
                       const sourceBadge = item._kind === 'youtube'
                         ? 'YouTube'
-                        : (item.source || (item.type === 'hls' ? 'HLS Stream' : '4K Cinema'));
+                        : ({ hdhub4u: 'HDHub4u', watchanimeworld: 'WatchAnimeWorld' }[item.source] ||
+                          item.source || (item.type === 'hls' ? 'HLS stream' : 'Cinema'));
                       return (
                         <button
                           key={item.id || item.url || idx}

@@ -25,8 +25,15 @@ router.get('/series/servers', searchController.getSeriesServers);
 router.get('/all', searchController.searchAll);
 router.get('/open', async (req, res, next) => {
   try {
-    const movies = await require('../services/openMovies').searchOpenMovies(req.query.q || '');
-    res.json({ movies });
+    const query = (req.query.q || '').trim();
+    const catalogs = require('../services/movieCatalogs');
+    const [open, hub, anime] = await Promise.allSettled([
+      require('../services/openMovies').searchOpenMovies(query),
+      query.length >= 3 ? catalogs.search('hdhub4u', query) : [],
+      query.length >= 3 ? catalogs.search('watchanimeworld', query) : []
+    ]);
+    const results = [open, hub, anime].flatMap(part => part.status === 'fulfilled' ? part.value : []);
+    res.json({ movies: [...new Map(results.map(item => [item.url, item])).values()] });
   } catch (error) { next(error); }
 });
 router.get('/neural', require('../middleware/aiCredit'), searchController.searchNeural);
