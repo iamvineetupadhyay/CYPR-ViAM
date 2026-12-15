@@ -490,6 +490,8 @@ export default function CinemaPlayer({
 
       const frame = document.createElement('iframe');
       frame.title = 'YouTube movie player';
+      // YouTube requires the embedding origin. Keep room codes and query parameters private.
+      frame.referrerPolicy = 'strict-origin';
       frame.width = '100%';
       frame.height = '100%';
       frame.style.border = '0';
@@ -515,6 +517,13 @@ export default function CinemaPlayer({
               }
             },
             onError: (err) => {
+              if (!active) return;
+              if (Number(err.data) === 153) {
+                setIsPlaying(false);
+                setAutoSwitchCountdown(null);
+                setStreamError({ message: 'YouTube could not verify this site (153). Reload the page and check whether your browser blocks referrers.' });
+                return;
+              }
               handleStreamFailure('YouTube could not play this video here. Choose another source.');
             },
             onStateChange: (event) => {
