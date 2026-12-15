@@ -258,7 +258,9 @@ async function searchAll(req, res) {
       signal: AbortSignal.timeout(3500)
     }).then((r) => r.text()).catch(() => '');
 
-    const [moviesData, ytHtml] = await Promise.all([fetchMoviePromise, fetchYtPromise]);
+    const [moviesData, ytHtml, hindi] = await Promise.all([
+      fetchMoviePromise, fetchYtPromise, require('../services/hindiMovies').searchHindi(query).catch(() => [])
+    ]);
 
     let movies = [];
     if (Array.isArray(moviesData?.results)) {
@@ -310,7 +312,11 @@ async function searchAll(req, res) {
       }
     }
 
-    res.json({ movies, youtube });
+    const featured = new Set(hindi.flatMap(m => m.servers.map(s => s.url)));
+    // Voice commands play the first movie. Keep exact matches ahead of partial titles.
+    const exact = hindi.find(m => m.title.toLowerCase() === query.trim().toLowerCase());
+    const combined = exact ? [exact, ...movies, ...hindi.filter(m => m !== exact)] : [...movies, ...hindi];
+    res.json({ movies: combined, youtube: youtube.filter(v => !featured.has(v.url)) });
   } catch (err) {
     console.error('[Combined Search Error]', err);
     res.status(500).json({ error: 'Search failed', movies: [], youtube: [] });

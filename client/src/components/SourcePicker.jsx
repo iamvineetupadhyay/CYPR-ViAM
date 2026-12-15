@@ -269,7 +269,7 @@ export default function SourcePicker({
   const [searchError, setSearchError] = useState('');
   const isLinkQuery = (q) => {
     const t = (q || '').trim();
-    return /^https?:\/\/\S+/i.test(t) || /^(www\.)?(youtube\.com|youtu\.be)\/\S+/i.test(t);
+    return /^https?:\/\/\S+/i.test(t) || !!extractYouTubeId(t);
   };
 
   const isSceneOrChatQuery = (q) => {
@@ -431,7 +431,8 @@ export default function SourcePicker({
         const data = await response.json();
         if (signal.aborted) return;
         parts[provider] = data;
-        const movies = [...(parts.all?.movies || []), ...(parts.open?.movies || [])];
+        const movies = [...(parts.all?.movies || []), ...(parts.open?.movies || [])]
+          .sort((a, b) => Number(b.type === 'youtube') - Number(a.type === 'youtube'));
         const youtube = parts.all?.youtube || [];
         if (movies.length || youtube.length) {
           shown = true;
@@ -652,7 +653,8 @@ export default function SourcePicker({
   };
 
   const handleDirectLinkPlay = (value, title = 'Shared video') => {
-    const url = value.trim();
+    const videoId = extractYouTubeId(value);
+    const url = videoId ? 'https://www.youtube.com/watch?v=' + videoId : value.trim();
     if (!url) return;
     saveToWatchHistory({ title, url, sourceType: 'custom' });
     if (url.includes('hdhub4u') || url.includes('hdstream4u') || url.includes('vidhide') || url.includes('streamhide')) {

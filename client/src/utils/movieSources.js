@@ -5,12 +5,15 @@
 
 export function extractYouTubeId(url) {
   try {
-    const parsed = new URL(url);
+    if (typeof url !== 'string') return null;
+    const raw = url.trim();
+    const parsed = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw);
+    if (parsed.username || parsed.password || parsed.port) return null;
     const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
     const parts = parsed.pathname.split('/').filter(Boolean);
     let id;
     if (host === 'youtu.be') id = parts[0];
-    else if (['youtube.com', 'm.youtube.com', 'youtube-nocookie.com'].includes(host)) {
+    else if (['youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtube-nocookie.com'].includes(host)) {
       id = parts[0] === 'watch' ? parsed.searchParams.get('v') :
         ['embed', 'shorts', 'live', 'v'].includes(parts[0]) ? parts[1] : null;
     }

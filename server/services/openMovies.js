@@ -14,7 +14,7 @@ function movie(id, title, source, poster, servers, year = '') {
 
 async function archive(q, signal) {
   const params = new URLSearchParams({
-    q: 'collection:feature_films AND mediatype:movies AND title:("' + q + '")',
+    q: '(collection:feature_films OR (language:(hin OR hindi) AND licenseurl:*)) AND mediatype:movies AND title:("' + q + '")',
     'sort[]': 'downloads desc', rows: '3', output: 'json'
   });
   for (const field of ['identifier', 'title', 'year']) params.append('fl[]', field);
@@ -69,6 +69,43 @@ async function commons(q, signal) {
   });
 }
 
+// Only use progressive MP4 files. Never start a peer connection or embed a catalog page.
+const libraries = new Map([
+  ['vod.newellijay.tv', 'vod.newellijay.tv'],
+  ['tube.pompat.us', 'tube.pompat.us'],
+  ['peertube.watch', 'peertubewatch.b-cdn.net'],
+  ['spectra.video', 'spectra-prod.us-east-1.linodeobjects.com']
+]);
+
+async function publicFilms(q, signal) {
+  if (q.length < 3) return [];
+  const params = new URLSearchParams({ search: q, count: '30', durationMin: '3600', nsfw: 'false' });
+  const read = async url => {
+    const response = await fetch(url, { signal, headers, redirect: 'error' });
+    if (!response.ok) throw new Error('Film library unavailable');
+    return response.json();
+  };
+  const matches = v => typeof v.name === 'string' && !v.nsfw && !v.isLive &&
+    v.duration >= 3600 && v.licence?.id === 7 && [2, 10].includes(v.category?.id) &&
+    v.name.toLowerCase().includes(q.toLowerCase());
+  const { data } = await read('https://sepiasearch.org/api/v1/search/videos?' + params);
+  const candidates = data.filter(v => libraries.has(v.channel?.host) && matches(v) &&
+    /^[a-f0-9-]{36}$/.test(v.uuid)).slice(0, 3);
+  const results = await Promise.allSettled(candidates.map(async v => {
+    const host = v.channel.host;
+    const item = await read('https://' + host + '/api/v1/videos/' + v.uuid);
+    if (!matches(item) || item.uuid !== v.uuid || item.privacy?.id !== 1 || item.state?.id !== 1) return;
+    const servers = item.files.filter(f => typeof f.fileUrl === 'string' &&
+      f.fileUrl.startsWith('https://' + libraries.get(host) + '/') &&
+      /^\/(?:static\/)?(?:web-videos|videos)\/[\w-]+\.mp4$/.test(new URL(f.fileUrl).pathname) &&
+      !/[?#\\]/.test(f.fileUrl))
+      .sort((a,b) => Math.abs(a.resolution.id - 720) - Math.abs(b.resolution.id - 720))
+      .slice(0, 4).map(f => ({ name: host + ' ' + f.resolution.id + 'p', url: f.fileUrl, sourceType: 'direct' }));
+    if (servers.length) return movie('pt-' + v.uuid, item.name.slice(0, 160), host, null, servers);
+  }));
+  return results.map(r => r.value).filter(Boolean);
+}
+
 async function searchOpenMovies(query) {
   const q = query.normalize('NFKC').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim().slice(0, 100);
   if (q.length < 2) return [];
@@ -78,7 +115,7 @@ async function searchOpenMovies(query) {
   if (pending.has(key)) return pending.get(key);
   if (pending.size >= 12) return [];
   const signal = AbortSignal.timeout(6000);
-  const task = Promise.allSettled([archive(q, signal), commons(q, signal)]).then(results => {
+  const task = Promise.allSettled([archive(q, signal), commons(q, signal), publicFilms(q, signal)]).then(results => {
     const movies = results.flatMap(r => r.status === 'fulfilled' ? r.value : []);
     if (cache.size >= 120) cache.delete(cache.keys().next().value);
     cache.set(key, { movies, expires: Date.now() + (movies.length ? 300000 : 15000) });

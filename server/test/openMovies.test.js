@@ -24,7 +24,26 @@ test('archive alternatives stay on the same cut when Commons is unavailable', as
     'https://archive.org/download/example/Film_512kb.mp4'
   ]);
   await searchOpenMovies('AN EXAMPLE FILM');
-  assert.equal(request.mock.callCount(), 3);
+  assert.equal(request.mock.callCount(), 4);
+});
+
+test('independent libraries only serve public, matching MP4s from approved hosts', async t => {
+  const host = 'tube.pompat.us';
+  const film = { name: 'Example classic', uuid: 'abcd1234-1234-1234-1234-123456789012',
+    duration: 4500, category: { id: 2 }, licence: { id: 7 }, channel: { host } };
+  t.mock.method(global, 'fetch', async (url, options) => {
+    if (options.redirect !== 'error') throw new Error('offline');
+    if (url.includes('sepiasearch.org')) return Response.json({ data: [
+      film, { ...film, channel: { host: 'other.test' } }, { ...film, nsfw: true }
+    ] });
+    return Response.json({ ...film, privacy: { id: 1 }, state: { id: 1 },
+      files: [host, host + '.example.org'].map(domain => ({
+        resolution: { id: 720 }, fileUrl: 'https://' + domain + '/static/web-videos/film.mp4'
+      })) });
+  });
+  const movies = await searchOpenMovies('Example classic');
+  assert.equal(movies.length, 1);
+  assert.deepEqual(movies[0].servers.map(s => s.url), ['https://tube.pompat.us/static/web-videos/film.mp4']);
 });
 
 test('Commons results survive Archive failure and exclude unrelated or external files', async t => {

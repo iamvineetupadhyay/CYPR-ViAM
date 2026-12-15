@@ -483,6 +483,11 @@ export default function CinemaPlayer({
 
     let active = true;
 
+    let timedOut = false;
+    const readyTimer = setTimeout(() => {
+      timedOut = true;
+      handleStreamFailure('YouTube took too long to load. Try another source.');
+    }, 12000);
     const initYouTube = () => {
       if (!active || !ytContainerRef.current) return;
       if (ytPlayerRef.current) {
@@ -512,6 +517,11 @@ export default function CinemaPlayer({
           events: {
             onReady: (event) => {
               if (!active) return;
+              clearTimeout(readyTimer);
+              if (timedOut) {
+                setStreamError(null);
+                setAutoSwitchCountdown(null);
+              }
               event.target.setVolume(Math.min(100, Math.round(volume * 100 * audioBoost)));
               setDuration(event.target.getDuration() || 0);
               if (mediaState.isPlaying) {
@@ -520,13 +530,23 @@ export default function CinemaPlayer({
             },
             onError: (err) => {
               if (!active) return;
+              clearTimeout(readyTimer);
+              timedOut = false;
               if (Number(err.data) === 153) {
                 setIsPlaying(false);
                 setAutoSwitchCountdown(null);
                 setStreamError({ message: 'YouTube could not verify this site (153). Reload the page and check whether your browser blocks referrers.' });
                 return;
               }
-              handleStreamFailure('YouTube could not play this video here. Choose another source.');
+              const reason = {
+                100: 'This video is private or unavailable. Choose another source.',
+                101: 'The owner only allows playback on YouTube.',
+                150: 'The owner only allows playback on YouTube.'
+              };
+              handleStreamFailure(reason[err.data] || 'YouTube could not play this video here. Choose another source.');
+            },
+            onAutoplayBlocked: () => {
+              if (active) setIsPlaying(false);
             },
             onStateChange: (event) => {
               if (!active || isBlockedBySync()) return;
@@ -541,7 +561,8 @@ export default function CinemaPlayer({
           }
         });
       } catch (err) {
-        console.warn('[YouTube Initialization Exception]:', err);
+        clearTimeout(readyTimer);
+        handleStreamFailure('YouTube could not start. Try another source.');
       }
     };
 
@@ -553,6 +574,8 @@ export default function CinemaPlayer({
 
     return () => {
       active = false;
+      clearTimeout(readyTimer);
+      if (window.onYouTubeIframeAPIReady === initYouTube) delete window.onYouTubeIframeAPIReady;
       if (ytPlayerRef.current) {
         try { ytPlayerRef.current.destroy(); } catch (e) {}
         ytPlayerRef.current = null;
@@ -1381,6 +1404,7 @@ export default function CinemaPlayer({
             <p>{streamError.message || 'Switch servers or choose a video from your library.'}</p>
             <div>
               {canControl && streamError.nextServer && <button onClick={() => handleSwitchServer(streamError.nextServer, streamError.nextIndex)}>Try next server</button>}
+              {ytVideoId && <a href={'https://www.youtube.com/watch?v=' + ytVideoId} target="_blank" rel="noopener noreferrer">Open on YouTube</a>}
               {onOpenSourcePicker && <button onClick={onOpenSourcePicker}>Open library</button>}
               <button aria-label="Dismiss playback error" onClick={() => { setAutoSwitchCountdown(null); setStreamError(null); }}><X size={16}/></button>
             </div>
