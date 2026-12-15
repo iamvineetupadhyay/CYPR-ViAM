@@ -28,6 +28,11 @@ function registerMediaHandlers(io, socket, state) {
     if (isLocal && (!stream || !(stream.ready || stream.expiresAt) || stream.roomId !== state.currentRoom)) {
       return respond({ error: 'This upload is not available in this room.' });
     }
+    const previous = room.mediaState;
+    const switching = Boolean(newMedia.previousSource && !isLocal && !previous?.streamId &&
+      previous?.url === newMedia.previousSource && previous.title === newMedia.title &&
+      Array.isArray(previous.servers) && previous.servers.some(s => s?.url === newMedia.url));
+    if (newMedia.previousSource && !switching) return respond({ error: 'Playback changed. Select the source again.' });
     if (room.mediaState?.streamId && (!isLocal || room.mediaState.streamId !== newMedia?.streamId)) {
       StreamManager.trackRoomPlayback(room.mediaState.streamId, false);
     }
@@ -44,15 +49,17 @@ function registerMediaHandlers(io, socket, state) {
       url: isLocal ? '/api/stream/video/' + stream.streamId : newMedia.url,
       isLocalSharedStream: isLocal,
       streamId: isLocal ? (newMedia.streamId || null) : null,
-      currentTime: 0,
+      currentTime: switching ? sanitizeTime(newMedia.currentTime) : 0,
       isPlaying: true,
       senderSocketId: socket.id,
       syncMasterId: socket.id,
       updatedAt: Date.now()
     };
 
+    delete room.mediaState.previousSource;
     io.to(state.currentRoom).emit('media-changed', room.mediaState);
     respond({ success: true });
+    if (switching) return;
     // Log watch activity to DB for AI personalization & memory
     if (newMedia && newMedia.title && newMedia.title !== 'No movie selected') {
       DBService.logActivity(state.currentUser?.email, state.currentUser?.name, state.currentRoom, 'watch', newMedia.title);

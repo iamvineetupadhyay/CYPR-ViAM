@@ -173,6 +173,26 @@ test('private messages stay private, only the author can delete, and kicks clear
   assert.equal(roomsDB.get(roomId).users.has(guest.id), false);
 });
 
+test('switching sources preserves position and rejects stale or guest changes', async () => {
+  const owner = await connect('owner_source');
+  const guest = await connect('guest_source');
+  const { roomId } = await reserve(owner, { accessType: 'pass', hostOnlySeek: true }, '1234');
+  await join(owner, roomId, 'room-joined');
+  await join(guest, roomId, 'room-joined', '1234');
+  const servers = ['a', 'b'].map(name => ({ name, url: 'https://example.test/' + name + '.mp4', sourceType: 'direct' }));
+  const movie = { title: 'Movie', url: servers[0].url, sourceType: 'direct', servers };
+  const change = (user, data) => user.timeout(3000).emitWithAck('media-change', data);
+  assert.ok((await change(owner, movie)).success);
+  const replacement = { ...movie, url: servers[1].url, previousSource: movie.url, currentTime: 73 };
+  assert.ok((await change(guest, replacement)).error);
+  const received = once(guest, 'media-changed', { signal: AbortSignal.timeout(3000) });
+  assert.ok((await change(owner, replacement)).success);
+  const [state] = await received;
+  assert.equal(state.url, replacement.url);
+  assert.equal(state.currentTime, 73);
+  assert.ok((await change(owner, replacement)).error);
+});
+
 test('daily and weekly AI limits reset from the last credit spent', async t => {
   await connect('credit_test');
   const email = 'credit_test@example.test';

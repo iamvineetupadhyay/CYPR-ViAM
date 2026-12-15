@@ -254,13 +254,14 @@ export default function CinemaPlayer({
 
   // Server Switching & Stream Failure Recovery Handlers
   const handleSwitchServer = (server, index) => {
+    if (!canControl || !server?.url || server.url === mediaState.url) return;
     setIsServerMenuOpen(false);
     setStreamError(null);
     setAutoSwitchCountdown(null);
     setUseProxyStream(false);
 
     const targetUrl = server.url;
-    const detectedType = server.sourceType || detectSourceType(targetUrl);
+    const detectedType = server.sourceType || (isEmbed ? 'embed' : detectSourceType(targetUrl));
 
     const updated = {
       ...mediaState,
@@ -268,6 +269,8 @@ export default function CinemaPlayer({
       sourceType: detectedType,
       activeServerName: server.name,
       currentServerIndex: index,
+      previousSource: mediaState.url,
+      currentTime: videoRef.current?.currentTime || ytPlayerRef.current?.getCurrentTime?.() || currentTime,
       isPlaying: true
     };
 
@@ -278,26 +281,25 @@ export default function CinemaPlayer({
   const handleStreamFailure = (errorDetails = 'Stream unavailable on current mirror') => {
     const servers = mediaState.servers || [];
     const currentIndex = servers.findIndex(s => s.url === mediaState.url);
-    const nextIndex = (currentIndex + 1) < servers.length ? currentIndex + 1 : -1;
+    const nextIndex = canControl ? servers.findIndex((s, i) => i > currentIndex && s?.url &&
+      !servers.slice(0, i).some(prev => prev?.url === s.url)) : -1;
 
     setStreamError({
       message: errorDetails,
-      currentIndex,
+      nextIndex,
       nextServer: nextIndex !== -1 ? servers[nextIndex] : null,
       servers
     });
 
-    if (nextIndex !== -1) {
-      setAutoSwitchCountdown(4);
-    }
+    setAutoSwitchCountdown(nextIndex !== -1 && isSyncMaster ? 4 : null);
   };
 
   // Auto-switch countdown timer
   useEffect(() => {
     if (autoSwitchCountdown === null) return;
     if (autoSwitchCountdown <= 0) {
-      if (streamError?.nextServer) {
-        handleSwitchServer(streamError.nextServer, (streamError.currentIndex || 0) + 1);
+      if (isSyncMaster && streamError?.nextServer) {
+        handleSwitchServer(streamError.nextServer, streamError.nextIndex);
       }
       setAutoSwitchCountdown(null);
       return;
@@ -306,7 +308,7 @@ export default function CinemaPlayer({
       setAutoSwitchCountdown(prev => (prev !== null ? prev - 1 : null));
     }, 1000);
     return () => clearTimeout(timer);
-  }, [autoSwitchCountdown, streamError]);
+  }, [autoSwitchCountdown, streamError, isSyncMaster, canControl]);
 
     // Echo Blocker: Prevent local events from re-emitting remote updates
   const blockOutgoingSync = (durationMs = 1400) => {
@@ -1378,7 +1380,7 @@ export default function CinemaPlayer({
             <h3>{streamError.audioOnly ? 'Video track unavailable' : 'Source unavailable in lounge'}</h3>
             <p>{streamError.message || 'Switch servers or choose a video from your library.'}</p>
             <div>
-              {streamError.nextServer && <button onClick={() => handleSwitchServer(streamError.nextServer, streamError.currentIndex + 1)}>Try next server</button>}
+              {canControl && streamError.nextServer && <button onClick={() => handleSwitchServer(streamError.nextServer, streamError.nextIndex)}>Try next server</button>}
               {onOpenSourcePicker && <button onClick={onOpenSourcePicker}>Open library</button>}
               <button aria-label="Dismiss playback error" onClick={() => { setAutoSwitchCountdown(null); setStreamError(null); }}><X size={16}/></button>
             </div>
@@ -1514,7 +1516,7 @@ export default function CinemaPlayer({
         <small>{streamId && streamProgress?.streamId === streamId && !streamProgress.isComplete
           ? streamProgress.error || 'Uploading ' + streamProgress.percent + '%'
           : isSyncMaster ? 'Host' : syncStatus === 'gliding' ? 'Syncing' : ''}</small>
-        {!!mediaState.servers?.length && <select aria-label="Playback server" value={mediaState.servers.findIndex(s => s.url === mediaState.url)}
+        {mediaState.servers?.length > 1 && <select aria-label="Playback server" disabled={!canControl} title={canControl ? 'Change source' : 'Only the host can change playback'} value={mediaState.servers.findIndex(s => s.url === mediaState.url)}
           onChange={e => { const i = Number(e.target.value); handleSwitchServer(mediaState.servers[i], i); }}>
           {mediaState.servers.every(s => s.url !== mediaState.url) && <option value="-1">Current source</option>}
           {mediaState.servers.map((s,i) => <option key={i} value={i} title={s.name}>Server {i + 1}</option>)}

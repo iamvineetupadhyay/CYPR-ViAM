@@ -208,17 +208,18 @@ export default function CinemaPage({
   }, [socket, roomId, onMediaChange, startLocalCall, createOfferAndSend, stopLocalMedia]);
 
   const handleSelectMedia = async (newMedia) => {
+    const switching = Boolean(newMedia?.previousSource && newMedia.previousSource === mediaState?.url);
     const isLocal = Boolean(newMedia?.isLocalSharedStream || newMedia?.localBlobUrl);
     const updated = {
       ...newMedia,
       localBlobUrl: isLocal ? newMedia.localBlobUrl : null,
       isLocalSharedStream: isLocal,
       streamId: isLocal ? (newMedia.streamId || null) : null,
-      currentTime: 0,
+      currentTime: switching ? newMedia.currentTime : 0,
       isPlaying: true,
       senderSocketId: socket?.id
     };
-    if (isLocal) {
+    if (isLocal || switching) {
       try {
         if (!socket?.connected) throw new Error();
         const result = await socket.timeout(20000).emitWithAck('media-change', updated);
@@ -289,7 +290,7 @@ export default function CinemaPage({
         const res = await searchRequest(`all?q=${encodeURIComponent(parsed.query)}`);
         const data = await res.json();
         if (data.movies?.length > 0) {
-          handleSelectMedia({ sourceType: data.movies[0].type, url: data.movies[0].url, title: data.movies[0].title });
+          handleSelectMedia({ sourceType: data.movies[0].type, url: data.movies[0].url, title: data.movies[0].title, servers: data.movies[0].servers });
         } else if (data.youtube?.length > 0) {
           handleSelectMedia({ sourceType: 'youtube', url: data.youtube[0].url, title: data.youtube[0].title });
         } else {

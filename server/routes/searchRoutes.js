@@ -11,7 +11,7 @@ router.use((req,res,next) => {
     return res.status(400).json({ error: 'Use a search under 300 characters.' });
   }
   res.once('finish', () => {
-    if (res.statusCode === 200) require('../services/dbService').recordSystemEvent({ category:'search', action:'movie_search_completed', actorId:req.user.id });
+    if (res.statusCode === 200 && req.path !== '/open') require('../services/dbService').recordSystemEvent({ category:'search', action:'movie_search_completed', actorId:req.user.id });
   });
   next();
 });
@@ -23,6 +23,12 @@ router.get('/hdhub4u/host', searchController.getHdhubHost);
 router.get('/hdhub4u/resolve', searchController.resolveHdhub4u);
 router.get('/series/servers', searchController.getSeriesServers);
 router.get('/all', searchController.searchAll);
+router.get('/open', async (req, res, next) => {
+  try {
+    const movies = await require('../services/openMovies').searchOpenMovies(req.query.q || '');
+    res.json({ movies });
+  } catch (error) { next(error); }
+});
 router.get('/neural', require('../middleware/aiCredit'), searchController.searchNeural);
 router.get('/watchanimeworld', searchController.searchWatchAnimeWorld);
 router.get('/watchanimeworld/resolve', searchController.resolveWatchAnimeWorld);

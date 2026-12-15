@@ -419,7 +419,7 @@ async function searchAll(req, res) {
     const [moviesData, ytHtml] = await Promise.all([fetchMoviePromise, fetchYtPromise]);
 
     let movies = [];
-    if (moviesData?.results) {
+    if (Array.isArray(moviesData?.results)) {
       movies = moviesData.results.slice(0, 8).map((m) => ({
         id: m.id,
         tmdbId: m.id,
@@ -448,8 +448,9 @@ async function searchAll(req, res) {
     if (ytHtml) {
       const match = ytHtml.match(/ytInitialData\s*=\s*({.+?});<\/script>/);
       if (match) {
-        const data = JSON.parse(match[1]);
-        const contents = data.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents[0]?.itemSectionRenderer?.contents || [];
+        let data;
+        try { data = JSON.parse(match[1]); } catch { data = {}; }
+        const contents = data?.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents?.[0]?.itemSectionRenderer?.contents || [];
         for (const item of contents) {
           if (item.videoRenderer) {
             const v = item.videoRenderer;

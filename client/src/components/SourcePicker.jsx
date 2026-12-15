@@ -28,24 +28,24 @@ const FEATURED_CINEMA_MOVIES = [
   },
   {
     id: 2,
-    title: 'Sintel (Fantasy Drama 4K)',
-    year: '2023',
+    title: 'Sintel',
+    year: '2010',
     duration: '15m',
     synopsis: 'A lone wanderer crosses frozen ridges in search of her lost dragon companion.',
     poster: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=800&auto=format&fit=crop&q=80',
     rating: '8.6',
     genre: 'Romance • Fantasy',
     type: 'direct',
-    url: 'https://media.w3.org/2010/05/sintel/trailer.mp4',
+    url: 'https://archive.org/download/Sintel/sintel-2048-stereo.mp4',
     servers: [
-      { name: 'W3C Primary CDN', url: 'https://media.w3.org/2010/05/sintel/trailer.mp4', sourceType: 'direct' },
-      { name: 'Server 2 (Secure Proxy)', url: '/api/stream/proxy?url=https%3A%2F%2Fmedia.w3.org%2F2010%2F05%2Fsintel%2Ftrailer.mp4', sourceType: 'direct' }
+      { name: 'Internet Archive', url: 'https://archive.org/download/Sintel/sintel-2048-stereo.mp4', sourceType: 'direct' },
+      { name: 'Archive low bandwidth', url: 'https://archive.org/download/Sintel/sintel-2048-stereo_512kb.mp4', sourceType: 'direct' }
     ]
   },
   {
     id: 3,
-    title: 'Big Buck Bunny (HLS Adaptive 4K 60FPS)',
-    year: '2024',
+    title: 'Big Buck Bunny',
+    year: '2008',
     duration: '10m',
     synopsis: 'Adaptive 60FPS open-cinema showcase streamed live over low-latency HLS.',
     poster: 'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?w=800&auto=format&fit=crop&q=80',
@@ -55,7 +55,7 @@ const FEATURED_CINEMA_MOVIES = [
     url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
     servers: [
       { name: 'Mux HLS Master', url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8', sourceType: 'hls' },
-      { name: 'Server 2 (Secure Proxy)', url: '/api/stream/proxy?url=https%3A%2F%2Ftest-streams.mux.dev%2Fx36xhzz%2Fx36xhzz.m3u8', sourceType: 'hls' }
+      { name: 'Internet Archive', url: 'https://archive.org/download/BigBuckBunny_328/BigBuckBunny_512kb.mp4', sourceType: 'direct' }
     ]
   },
   {
@@ -275,9 +275,7 @@ export default function SourcePicker({
   const isSceneOrChatQuery = (q) => {
     const t = (q || '').trim().toLowerCase();
     if (!t || isLinkQuery(t)) return false;
-    const words = t.split(/\s+/).filter(Boolean);
-    if (words.length >= 4) return true;
-    return /\b(hero|movie where|suggest|recommend|plot|scene|story|ending|mood|like|best|romantic|comedy|thriller|horror|sci-fi|similar|about)\b/i.test(t) || t.endsWith('?');
+    return /^(suggest|recommend|movie where|find a movie|movies like|similar to|explain the|what happens|tell me about)\b/i.test(t) || t.endsWith('?');
   };
 
   const handleSendAiSceneQuery = async (rawQuery) => {
@@ -422,6 +420,32 @@ export default function SourcePicker({
     searchController.current = request;
     setIsSearching(true);
     setSearchError('');
+    if (source === 'all') {
+      const suffix = '?q=' + encodeURIComponent(query.trim());
+      const signal = request.signal;
+      const parts = {};
+      let shown = false;
+      const load = async provider => {
+        const response = await searchRequest(provider + suffix, signal);
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (signal.aborted) return;
+        parts[provider] = data;
+        const movies = [...(parts.all?.movies || []), ...(parts.open?.movies || [])];
+        const youtube = parts.all?.youtube || [];
+        if (movies.length || youtube.length) {
+          shown = true;
+          setSearchResults({ movies, youtube });
+          setIsSearching(false);
+        }
+      };
+      const results = await Promise.allSettled([load('all'), load('open')]);
+      if (!signal.aborted) {
+        if (!shown && results.some(r => r.status === 'rejected')) setSearchError('Some sources are unavailable. Try again or paste a video link.');
+        setIsSearching(false);
+      }
+      return;
+    }
     try {
       const response = await searchRequest(source + '?q=' + encodeURIComponent(query.trim()), request.signal);
       if (!response.ok) throw new Error();
@@ -507,7 +531,7 @@ export default function SourcePicker({
         sourceType: 'youtube',
         url: item.url,
         title: item.title + (item.year ? ` (${item.year})` : ''),
-        servers: [{ name: '▶️ YouTube Stream', url: item.url, sourceType: 'youtube' }],
+        servers: item.servers?.length ? item.servers : [{ name: 'YouTube', url: item.url, sourceType: 'youtube' }],
         localBlobUrl: null,
         isLocalSharedStream: false,
         streamId: null
@@ -516,6 +540,13 @@ export default function SourcePicker({
       return;
     }
 
+    // Keep the selected film's ID and backups instead of matching a remake by title.
+    if (item.url && item.servers?.length) {
+      onSelectMedia({ sourceType: item.type || detectSourceType(item.url), url: item.url,
+        title: item.title + (item.year ? ' (' + item.year + ')' : ''), servers: item.servers });
+      onClose();
+      return;
+    }
     // 4. Auto-resolve external embed movie
     setResolvingMovieId(item.id || item.url);
     try {
