@@ -55,7 +55,7 @@ export default function CinemaPage({
   const [copied, setCopied] = useState(false);
   const [messages, setMessages] = useState([]);
   const [urlInput, setUrlInput] = useState('');
-  const [showChatSidebar, setShowChatSidebar] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 768 : true));
+  const [showChatSidebar, setShowChatSidebar] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true));
   const [unreadCount, setUnreadCount] = useState(0);
 
   // Auto-open Source Picker modal if no movie URL is set to prevent blank screen
@@ -96,6 +96,12 @@ export default function CinemaPage({
     };
     socket.on('media-changed', receiveMedia);
     socket.on('initial-media-state', receiveMedia);
+    const updateHost = ({ hostSocketId }) => setMediaState(prev =>
+      prev?.sourceType === 'hdplay4u' ? { ...prev, hostSocketId } : prev);
+    const updatePermissions = ({ hostOnly }) => setMediaState(prev =>
+      prev?.sourceType === 'hdplay4u' ? { ...prev, hostOnlyControl: hostOnly } : prev);
+    socket.on('room-users-update', updateHost);
+    socket.on('host-control-updated', updatePermissions);
 
     socket.on('initial-chat-history', async (history) => {
       if (Array.isArray(history) && history.length > 0) {
@@ -195,6 +201,8 @@ export default function CinemaPage({
     return () => {
       socket.off('media-changed', receiveMedia);
       socket.off('initial-media-state', receiveMedia);
+      socket.off('room-users-update', updateHost);
+      socket.off('host-control-updated', updatePermissions);
       socket.off('initial-chat-history');
       socket.off('chat-message-received');
       socket.off('message-status-update');
@@ -219,7 +227,7 @@ export default function CinemaPage({
       isPlaying: true,
       senderSocketId: socket?.id
     };
-    if (isLocal || switching) {
+    if (isLocal || switching || newMedia.sourceType === 'hdplay4u') {
       try {
         if (!socket?.connected) throw new Error();
         const result = await socket.timeout(20000).emitWithAck('media-change', updated);
@@ -388,6 +396,7 @@ export default function CinemaPage({
                 if (mediaState?.url) {
                   setShowSourcePicker(false);
                   setInitialQuery('');
+                  if (mediaState.sourceType === 'hdplay4u') socket?.emit('media-sync-request');
                 }
               }}
               accountId={currentUser?.id}
@@ -438,7 +447,7 @@ export default function CinemaPage({
               }}
               style={{
                 position: 'absolute',
-                bottom: '24px',
+                bottom: '68px',
                 right: '24px',
                 zIndex: 90,
                 width: '44px',

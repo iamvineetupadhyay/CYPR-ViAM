@@ -193,6 +193,33 @@ test('switching sources preserves position and rejects stale or guest changes', 
   assert.ok((await change(owner, replacement)).error);
 });
 
+test('HDPlay4u validates movie URLs, keeps host permissions and resumes a paused room on rejoin', async () => {
+  const host = await connect('hd_host');
+  const viewer = await connect('hd_guest');
+  const { roomId } = await reserve(host, { accessType: 'pass', hostOnlySeek: true }, '1234');
+  await join(host, roomId, 'room-joined');
+  const change = (client, url) => client.timeout(3000).emitWithAck('media-change',
+    { url, sourceType: 'hdplay4u', title: 'Test', servers: [{ url: 'https://other.test' }] });
+  assert.ok((await change(host, 'https://other.test/tt1234567')).error);
+  assert.ok((await change(host, 'https://hdplay4u.tv/watch/tt1234567')).success);
+  host.emit('media-pause', { currentTime: 42 });
+  await sync(host);
+  const initial = once(viewer, 'initial-media-state', { signal: AbortSignal.timeout(3000) });
+  await join(viewer, roomId, 'room-joined', '1234');
+  const [media] = await initial;
+  assert.equal(media.url, 'https://hdplay4u.tv/tt1234567');
+  assert.equal(media.servers[0].url, media.url);
+  assert.equal(media.currentTime, 42);
+  assert.equal(media.isPlaying, false);
+  assert.equal(media.hostSocketId, host.id);
+  assert.ok((await change(viewer, media.url)).error);
+  viewer.emit('media-play', { currentTime: 5 });
+  viewer.emit('media-seek', { currentTime: 75 });
+  const snapshot = await sync(viewer);
+  assert.equal(snapshot.currentTime, 42);
+  assert.equal(snapshot.isPlaying, false);
+});
+
 test('daily and weekly AI limits reset from the last credit spent', async t => {
   await connect('credit_test');
   const email = 'credit_test@example.test';

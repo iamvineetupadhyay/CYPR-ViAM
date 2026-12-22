@@ -574,7 +574,8 @@ function completeUserJoin(io, socket, room, user, isHost = false) {
   });
 
   // Send current media state and chat history to the newly joined/reconnected peer
-  socket.emit('initial-media-state', room.mediaState);
+  socket.emit('initial-media-state', room.mediaState?.sourceType === 'hdplay4u'
+    ? require('./mediaHandler').mediaSnapshot(room) : room.mediaState);
   socket.emit('initial-chat-history', RoomStore.visibleMessages(room, socket));
 }
 

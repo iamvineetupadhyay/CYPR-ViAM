@@ -4,6 +4,7 @@ const animeOrigin = 'https://watchanimeworld.one';
 const hubOrigin = 'https://new18.hdhub4u.cl';
 const feed = 'https://search.pingora.fyi/collections/post/documents/search';
 const roots = {
+  hdplay4u: /^hdplay4u\.tv$/,
   hdhub4u: /^(?:new\d+\.|www\.)?hdhub4u\.cl$/,
   watchanimeworld: /^(?:www\.)?watchanimeworld\.one$/,
   player: /^(?:www\.)?(?:hdstream4u|vidhide|streamhide)\.com$/
@@ -15,6 +16,7 @@ function allowedUrl(value, source, base) {
     const url = new URL(value, base);
     if (url.protocol !== 'https:' || url.username || url.password || url.port ||
         !roots[source]?.test(url.hostname)) return null;
+    if (source === 'hdplay4u' && (url.pathname !== '/' || url.searchParams.get('type') !== 'movie')) return null;
     if (source === 'player' && !/^\/(file|embed)\/[\w-]+/.test(url.pathname)) return null;
     return url.href;
   } catch { return null; }

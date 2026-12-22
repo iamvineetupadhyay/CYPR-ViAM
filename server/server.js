@@ -271,6 +271,7 @@ io.on('connection', (socket) => {
 
 const PORT = process.env.PORT || 4000;
 server.listen(PORT, () => {
+  require('./services/hdplay4u').warm();
   console.log(`✨ [CYPR ViAM Modular Server] Listening on http://localhost:${PORT}`);
   const storage = r2Storage.status();
   console.log(storage.configured

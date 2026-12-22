@@ -4,7 +4,7 @@ import {
   Search, Film, Video, Globe, HardDrive, X, Play, Star, Clock,
   Sparkles, ExternalLink, RefreshCw, Zap, Tag, ThumbsUp, Check, Sliders, Tv, AlertCircle, Plus, MessageSquare
 } from 'lucide-react';
-import { CURATED_COUPLE_PICKS, HDHUB4U_TOP_PICKS, detectSourceType, extractYouTubeId } from '../utils/movieSources';
+import { CURATED_COUPLE_PICKS, HDHUB4U_TOP_PICKS, detectSourceType, extractYouTubeId, hdplayUrl } from '../utils/movieSources';
 import { SERVER_URL, searchRequest } from '../utils/apiUrl';
 import { getT } from '../utils/themeTokens';
 import { startLocalStream, getRoomUpload, getActiveStream } from '../utils/localStreamer';
@@ -410,11 +410,11 @@ export default function SourcePicker({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
-  const performSearch = async (query) => {
+  const performSearch = async (query, offset = 0) => {
     clearTimeout(searchTimer.current);
     searchController.current?.abort();
     const providers = { hdhub4u: 'hdhub4u', watchanimeworld: 'watchanimeworld', neural: 'neural' };
-    const source = providers[activeCategory] || 'all';
+    const source = /^hdplay4u\b/i.test(query.trim()) ? 'hdplay4u' : providers[activeCategory] || 'all';
     if (!query.trim() && !['hdhub4u', 'watchanimeworld'].includes(source)) return;
     const request = new AbortController();
     searchController.current = request;
@@ -426,13 +426,14 @@ export default function SourcePicker({
       const parts = {};
       let shown = false;
       const load = async provider => {
-        const response = await searchRequest(provider + suffix, signal);
+        const response = await searchRequest(provider + suffix + (provider === 'hdplay4u' ? '&combined=1' : ''), signal);
         if (!response.ok) throw new Error();
         const data = await response.json();
         if (signal.aborted) return;
         parts[provider] = data;
-        const movies = [...(parts.all?.movies || []), ...(parts.open?.movies || [])]
-          .sort((a, b) => Number(b.type === 'youtube') - Number(a.type === 'youtube'));
+        const priority = m => m.type === 'hdplay4u' ? 2 : m.type === 'youtube' ? 1 : 0;
+        const movies = [...(parts.hdplay4u?.movies || []), ...(parts.all?.movies || []), ...(parts.open?.movies || [])]
+          .sort((a, b) => priority(b) - priority(a));
         const youtube = parts.all?.youtube || [];
         if (movies.length || youtube.length) {
           shown = true;
@@ -440,7 +441,7 @@ export default function SourcePicker({
           setIsSearching(false);
         }
       };
-      const results = await Promise.allSettled([load('all'), load('open')]);
+      const results = await Promise.allSettled([load('all'), load('open'), load('hdplay4u')]);
       if (!signal.aborted) {
         if (!shown && results.some(r => r.status === 'rejected')) setSearchError('Some sources are unavailable. Try again or paste a video link.');
         setIsSearching(false);
@@ -448,11 +449,14 @@ export default function SourcePicker({
       return;
     }
     try {
-      const response = await searchRequest(source + '?q=' + encodeURIComponent(query.trim()), request.signal);
+      const response = await searchRequest(source + '?q=' + encodeURIComponent(query.trim()) + '&offset=' + offset, request.signal);
       if (!response.ok) throw new Error();
       const data = await response.json();
       if (request.signal.aborted) return;
-      if (source === 'hdhub4u') {
+      if (source === 'hdplay4u') {
+        if (!data.movies?.length && data.updating) setSearchError('The catalog is updating. Try again in a few seconds.');
+        setSearchResults({ movies: data.movies || [], youtube: [], offset, total: data.total });
+      } else if (source === 'hdhub4u') {
         setHdhubResults(data.movies || []);
         setHdhubLiveHost(data.liveHost || '');
       } else if (source === 'watchanimeworld') setAnimeResults(data.anime || []);
@@ -497,6 +501,10 @@ export default function SourcePicker({
   };
 
   const handleSelectSearchResult = async (item) => {
+    if (hdplayUrl(item.url)) {
+      await openHdplay(item.url, item.title + (item.year ? ' (' + item.year + ')' : ''));
+      return;
+    }
     if (item.source === 'hdhub4u') return handleSelectHdhubMovie(item);
     if (item.source === 'watchanimeworld') return handleSelectAnimeMovie(item);
     saveToWatchHistory(item);
@@ -652,7 +660,23 @@ export default function SourcePicker({
     handleDirectLinkPlay(customUrl, customTitle.trim() || 'Custom stream');
   };
 
+  const openHdplay = async (value, title) => {
+    const url = hdplayUrl(value);
+    if (!url || resolvingMovieId) return;
+    setResolvingMovieId(url.split('/').pop());
+    const media = { sourceType: 'hdplay4u', title, url };
+    try {
+      if (await onSelectMedia(media) !== false) {
+        saveToWatchHistory(media);
+        if (!inline) onClose();
+      }
+    } finally {
+      setResolvingMovieId(null);
+    }
+  };
+
   const handleDirectLinkPlay = (value, title = 'Shared video') => {
+    if (hdplayUrl(value)) return openHdplay(value, title);
     const videoId = extractYouTubeId(value);
     const url = videoId ? 'https://www.youtube.com/watch?v=' + videoId : value.trim();
     if (!url) return;
@@ -752,7 +776,7 @@ export default function SourcePicker({
     >
       {/* Floating Top Overlay Controls (✦ Featured Movies & ▷ Back to player / ✕ Back to Featured) */}
       <div className="seamless-hero-overlay-top">
-        <button
+        {!currentlyPlaying?.url && <button
           type="button"
           className="seamless-overlay-pill"
           onClick={() => {
@@ -764,11 +788,17 @@ export default function SourcePicker({
           }}
         >
           <Sparkles size={14} strokeWidth={1.5} />
-          <span>Featured Movies</span>
-        </button>
+          <span>Featured</span>
+        </button>}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          {(aiChatMode || activeTab !== 'search' || (searchQuery.trim() && !isLinkQuery(searchQuery)) || searchError) && (
+          {activeTab === 'search' && !aiChatMode && !searchQuery && (
+            <button type="button" className="seamless-overlay-pill" aria-label="Browse HDPlay4u movies"
+              onClick={() => setSearchQuery('HDPlay4u')}>
+              HDPlay4u
+            </button>
+          )}
+          {currentlyPlaying?.url && (aiChatMode || activeTab !== 'search' || (searchQuery.trim() && !isLinkQuery(searchQuery)) || searchError) && (
             <button
               type="button"
               className="seamless-overlay-pill"
@@ -781,7 +811,7 @@ export default function SourcePicker({
               }}
             >
               <X size={14} strokeWidth={1.5} />
-              <span>Back to Featured</span>
+              <span>Back</span>
             </button>
           )}
           {inline && currentlyPlaying?.url && (
@@ -1167,7 +1197,7 @@ export default function SourcePicker({
                 <div style={{ padding: '74px 28px 24px' }}>
                   <div className="viam-stage-subhead" style={{ marginBottom: '18px' }}>
                     <div className="viam-stage-subhead-left">
-                      <h2>Results for &ldquo;{searchQuery.trim()}&rdquo;</h2>
+                      <h2>{/^hdplay4u$/i.test(searchQuery.trim()) ? 'HDPlay4u movies' : 'Results for “' + searchQuery.trim() + '”'}</h2>
                       <button
                         type="button"
                         className="viam-stage-pill"
@@ -1182,9 +1212,12 @@ export default function SourcePicker({
                       </button>
                     </div>
                     <div className="viam-stage-subhead-right">
+                      {searchResults.offset > 0 && <button className="viam-stage-pill" onClick={() => performSearch(searchQuery, searchResults.offset - 24)}>Previous</button>}
                       <span className="viam-stage-pill is-active" style={{ cursor: 'default' }}>
-                        {searchResults.movies.length + searchResults.youtube.length} results found
+                        {searchResults.total ? (searchResults.offset + 1) + '–' + (searchResults.offset + searchResults.movies.length) + ' of ' + searchResults.total :
+                          (searchResults.movies.length + searchResults.youtube.length) + ' results'}
                       </span>
+                      {searchResults.offset + 24 < searchResults.total && <button className="viam-stage-pill" onClick={() => performSearch(searchQuery, searchResults.offset + 24)}>Next</button>}
                     </div>
                   </div>
                   <div className="finder-shelf">
@@ -1195,6 +1228,7 @@ export default function SourcePicker({
                       const isResolving = resolvingMovieId === (item.id || item.url || idx);
                       const sourceBadge = item._kind === 'youtube'
                         ? 'YouTube'
+                        : item.type === 'hdplay4u' ? (item.hindi ? 'HDPlay4u · Hindi' : 'HDPlay4u')
                         : ({ hdhub4u: 'HDHub4u', watchanimeworld: 'WatchAnimeWorld' }[item.source] ||
                           item.source || (item.type === 'hls' ? 'HLS stream' : 'Cinema'));
                       return (
@@ -1214,7 +1248,7 @@ export default function SourcePicker({
                             )}
                           </div>
                           <div className="finder-caption">
-                            <strong>{cleanTitleText ? cleanTitleText(item.title) : item.title}</strong>
+                            <strong>{cleanTitleText ? cleanTitleText(item.title) : item.title}{item.type === 'hdplay4u' && item.year && ' (' + item.year + ')'}</strong>
                             <span className="finder-badge">{isResolving ? 'Opening...' : sourceBadge}</span>
                           </div>
                         </button>

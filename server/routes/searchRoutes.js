@@ -11,7 +11,10 @@ router.use((req,res,next) => {
     return res.status(400).json({ error: 'Use a search under 300 characters.' });
   }
   res.once('finish', () => {
-    if (res.statusCode === 200 && req.path !== '/open') require('../services/dbService').recordSystemEvent({ category:'search', action:'movie_search_completed', actorId:req.user.id });
+    const supplemental = req.path === '/open' || (req.path === '/hdplay4u' && req.query.combined === '1');
+    if (res.statusCode === 200 && !supplemental) {
+      require('../services/dbService').recordSystemEvent({ category:'search', action:'movie_search_completed', actorId:req.user.id });
+    }
   });
   next();
 });
@@ -23,6 +26,15 @@ router.get('/hdhub4u/host', searchController.getHdhubHost);
 router.get('/hdhub4u/resolve', searchController.resolveHdhub4u);
 router.get('/series/servers', searchController.getSeriesServers);
 router.get('/all', searchController.searchAll);
+router.get('/hdplay4u', async (req, res, next) => {
+  try {
+    const catalog = require('../services/hdplay4u');
+    const results = await catalog.search(req.query.q || 'HDPlay4u');
+    if (catalog.unavailable()) return res.status(503).json({ error: 'HDPlay4u listings are unavailable.' });
+    const offset = typeof req.query.offset === 'string' && /^\d{1,4}$/.test(req.query.offset) ? Number(req.query.offset) : 0;
+    res.json({ movies: results.slice(offset, offset + 24), total: results.length, updating: catalog.updating() });
+  } catch (error) { next(error); }
+});
 router.get('/open', async (req, res, next) => {
   try {
     const query = (req.query.q || '').trim();

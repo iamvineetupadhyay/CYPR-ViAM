@@ -26,7 +26,8 @@ import {
   PictureInPicture2
 } from 'lucide-react';
 import Hls from 'hls.js';
-import { extractYouTubeId, normalizeVideoUrl, detectSourceType } from '../utils/movieSources';
+import { extractYouTubeId, normalizeVideoUrl, detectSourceType, hdplayUrl } from '../utils/movieSources';
+import { connectHdplay } from '../utils/hdplayBridge';
 import { getActiveStream } from '../utils/localStreamer';
 import { SERVER_URL } from '../utils/apiUrl';
 import { encryptPayload, decryptPayload } from '../utils/cryptoUtils';
@@ -135,6 +136,10 @@ export default function CinemaPlayer({
   const scrubberTrackRef = useRef(null);
   const ytPlayerRef = useRef(null);
   const ytContainerRef = useRef(null);
+  const hdFrame = useRef(null);
+  const hdBridge = useRef(null);
+  const [hdAttempt, setHdAttempt] = useState(0);
+  const [hdAudio, setHdAudio] = useState(null);
   const hlsRef = useRef(null);
   const audioCtxRef = useRef(null);
   const gainNodeRef = useRef(null);
@@ -151,8 +156,9 @@ export default function CinemaPlayer({
   const isLocalStream = Boolean(mediaState.isLocalSharedStream || mediaState.sourceType === 'local');
   const isYouTube = !isLocalStream && (mediaState.sourceType === 'youtube' || Boolean(extractYouTubeId(mediaState.url)));
   const ytVideoId = isYouTube ? extractYouTubeId(mediaState.url) : null;
+  const hdUrl = !isLocalStream && !isYouTube && hdplayUrl(mediaState.url);
   const isHls = !isLocalStream && !isYouTube && (mediaState.sourceType === 'hls' || mediaState.url?.includes('.m3u8'));
-  const isEmbed = !isYouTube && !isHls && !isLocalStream &&
+  const isEmbed = !hdUrl && !isYouTube && !isHls && !isLocalStream &&
     (mediaState.sourceType === 'embed' || detectSourceType(mediaState.url) === 'embed');
 
   // Determine Master Clock Authority (Strictly only emitter if this is genuinely a local stream!)
@@ -238,6 +244,38 @@ export default function CinemaPlayer({
     setCurrentTime(mediaState.currentTime || 0);
     setIsPlaying(false);
   }, [mediaState.url]);
+
+  useEffect(() => {
+    if (!hdUrl || !hdFrame.current) return;
+    setIsMuted(true);
+    setHdAudio(null);
+    setVolume(0.85);
+    setDuration(0);
+    setStreamError(null);
+    setShowControls(true);
+    const bridge = connectHdplay({
+      frame: hdFrame.current, socket, media: { ...mediaState, url: hdUrl },
+      display: state => {
+        if (state.audio) setHdAudio(state);
+        if (state.duration) {
+          setDuration(state.duration);
+          setStreamError(null);
+        }
+        if (state.currentTime !== undefined) setCurrentTime(state.currentTime);
+        if (state.playing !== undefined) setIsPlaying(state.playing);
+      },
+      onError: message => {
+        setIsPlaying(false);
+        setStreamError({ message });
+      }
+    });
+    hdBridge.current = bridge;
+    return () => {
+      bridge.destroy();
+      hdBridge.current = null;
+      setIsMuted(false);
+    };
+  }, [hdUrl, socket, hdAttempt, mediaState.updatedAt]);
 
   // Codec inspection: check if media title or url indicates unsupported MKV/HEVC
   useEffect(() => {
@@ -737,7 +775,7 @@ export default function CinemaPlayer({
   // 4. ENGINE: ROOM-WIDE SYNCHRONIZATION VIA SOCKET
   // =========================================================================
   useEffect(() => {
-    if (!socket) return;
+    if (!socket || hdUrl) return;
 
     const rememberWhileLoading = changes => {
       if (!isLocalStream || videoRef.current?.readyState >= 1) return false;
@@ -865,7 +903,7 @@ export default function CinemaPlayer({
 
   // Periodic heartbeat emitted ONLY by the designated Master Clock
   useEffect(() => {
-    if (!isPlaying || !socket || !isSyncMaster) return;
+    if (hdUrl || !isPlaying || !socket || !isSyncMaster) return;
 
     const interval = setInterval(() => {
       let t = 0;
@@ -881,13 +919,14 @@ export default function CinemaPlayer({
     }, 2000);
 
     return () => clearInterval(interval);
-  }, [isPlaying, isSyncMaster, isYouTube, socket]);
+  }, [isPlaying, isSyncMaster, isYouTube, socket, hdUrl]);
 
   // =========================================================================
   // 5. USER CONTROLS & GESTURES
   // =========================================================================
   const togglePlay = () => {
     if (!canControl) return;
+    if (hdUrl) return hdBridge.current?.toggle();
     if (isYouTube) {
       const engine = ytPlayerRef.current;
       if (!engine?.getPlayerState) return;
@@ -918,6 +957,7 @@ export default function CinemaPlayer({
     let target = currentTime + deltaSecs;
     if (target < 0) target = 0;
     if (duration > 0 && target > duration) target = duration;
+    if (hdUrl) return hdBridge.current?.seek(target);
 
     setCurrentTime(target);
 
@@ -969,6 +1009,7 @@ export default function CinemaPlayer({
     setVolume(level);
     setIsMuted(false);
     setAutoplayBlocked(false);
+    if (hdUrl) return hdBridge.current?.audio(level, false);
     if (isYouTube) {
       ytPlayerRef.current?.setVolume?.(Math.min(100, Math.round(level * 100 * audioBoost)));
       ytPlayerRef.current?.unMute?.();
@@ -983,6 +1024,7 @@ export default function CinemaPlayer({
   const toggleMute = () => {
     if (soundOff || videoRef.current?.muted) return enableSound();
     setIsMuted(true);
+    if (hdUrl) return hdBridge.current?.audio(volume, true);
     if (isYouTube) ytPlayerRef.current?.mute?.();
     else if (videoRef.current) videoRef.current.muted = true;
   };
@@ -992,6 +1034,7 @@ export default function CinemaPlayer({
     setAutoplayBlocked(false);
     setVolume(v);
     setIsMuted(v === 0);
+    if (hdUrl) return hdBridge.current?.audio(v, v === 0);
     if (isYouTube && ytPlayerRef.current) {
       if (v > 0) ytPlayerRef.current.unMute?.();
       ytPlayerRef.current.setVolume?.(Math.min(100, Math.round(v * 100 * audioBoost)));
@@ -1080,6 +1123,7 @@ export default function CinemaPlayer({
 
   const seekToTime = (targetTime) => {
     if (!canControl || !duration) return;
+    if (hdUrl) return hdBridge.current?.seek(targetTime);
     setCurrentTime(targetTime);
     if (isYouTube && ytPlayerRef.current?.seekTo) {
       ytPlayerRef.current.seekTo(targetTime, true);
@@ -1155,7 +1199,18 @@ export default function CinemaPlayer({
           cursor: isPlaying && !showControls ? 'none' : 'pointer'
         }}
       >
-        {isYouTube ? (
+        {hdUrl ? (
+          <iframe
+            ref={hdFrame}
+            key={hdUrl + ':' + hdAttempt + ':' + mediaState.updatedAt}
+            src={hdUrl}
+            title="HDPlay4u movie"
+            tabIndex={-1}
+            referrerPolicy="strict-origin"
+            allow="autoplay; fullscreen; camera 'none'; microphone 'none'; geolocation 'none'"
+            style={{ width: '100%', height: '100%', border: 0, pointerEvents: 'none' }}
+          />
+        ) : isYouTube ? (
           /* Headless YouTube API Player */
           <div
             ref={ytContainerRef}
@@ -1405,6 +1460,10 @@ export default function CinemaPlayer({
             <div>
               {canControl && streamError.nextServer && <button onClick={() => handleSwitchServer(streamError.nextServer, streamError.nextIndex)}>Try next server</button>}
               {ytVideoId && <a href={'https://www.youtube.com/watch?v=' + ytVideoId} target="_blank" rel="noopener noreferrer">Open on YouTube</a>}
+              {hdUrl && <button onClick={() => {
+                setHdAttempt(n => n + 1);
+                socket?.emit('media-sync-request');
+              }}>Retry</button>}
               {onOpenSourcePicker && <button onClick={onOpenSourcePicker}>Open library</button>}
               <button aria-label="Dismiss playback error" onClick={() => { setAutoSwitchCountdown(null); setStreamError(null); }}><X size={16}/></button>
             </div>
@@ -1539,7 +1598,7 @@ export default function CinemaPlayer({
         <strong title={mediaState.title}>{mediaState.title || 'Cinema'}</strong>
         <small>{streamId && streamProgress?.streamId === streamId && !streamProgress.isComplete
           ? streamProgress.error || 'Uploading ' + streamProgress.percent + '%'
-          : isSyncMaster ? 'Host' : syncStatus === 'gliding' ? 'Syncing' : ''}</small>
+          : hdUrl ? (duration ? 'HDPlay4u' : 'Connecting') : isSyncMaster ? 'Host' : syncStatus === 'gliding' ? 'Syncing' : ''}</small>
         {mediaState.servers?.length > 1 && <select aria-label="Playback server" disabled={!canControl} title={canControl ? 'Change source' : 'Only the host can change playback'} value={mediaState.servers.findIndex(s => s.url === mediaState.url)}
           onChange={e => { const i = Number(e.target.value); handleSwitchServer(mediaState.servers[i], i); }}>
           {mediaState.servers.every(s => s.url !== mediaState.url) && <option value="-1">Current source</option>}
@@ -1548,17 +1607,28 @@ export default function CinemaPlayer({
         <button onClick={toggleFullscreen} aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}>{isFullscreen ? <Minimize/> : <Maximize/>}</button>
       </div>
       {!isEmbed && <div className="lounge-player-bar lounge-transport" data-visible={showControls || !isPlaying || isSpeedMenuOpen}>
-        <button disabled={!canControl} onClick={togglePlay} aria-label={isPlaying ? 'Pause' : 'Play'}>{isPlaying ? <Pause/> : <Play/>}</button>
+        <button disabled={!canControl || Boolean(hdUrl && !duration)} onClick={togglePlay} aria-label={isPlaying ? 'Pause' : 'Play'}>{isPlaying ? <Pause/> : <Play/>}</button>
         <button onClick={toggleMute} aria-label={soundOff ? 'Unmute' : 'Mute'}>{soundOff ? <VolumeX/> : <Volume2/>}</button>
         <input type="range" aria-label="Seek" min="0" max={duration || 0} step=".1" value={Math.min(currentTime, duration || 0)} disabled={!canControl || !duration} onChange={e => seekToTime(Number(e.target.value))}/>
         <button onClick={() => setShowRemainingTime(!showRemainingTime)} aria-label="Toggle remaining time">{formatTime(currentTime)} / {showRemainingTime ? '-' + formatTime(Math.max(0,duration-currentTime)) : formatTime(duration)}</button>
         <button aria-label="Playback options" aria-expanded={isSpeedMenuOpen} onClick={() => setIsSpeedMenuOpen(!isSpeedMenuOpen)}><Sliders/></button>
         {isSpeedMenuOpen && <div className="lounge-options">
-          <label>Speed <select value={playbackSpeed} onChange={e => handleSpeedChange(Number(e.target.value))}>{[0.5,0.75,1,1.25,1.5,2].map(n => <option key={n} value={n}>{n}×</option>)}</select></label>
+          {hdUrl && hdAudio && <label>Audio
+            <select value={hdAudio.index} style={{ maxWidth: '12rem' }} onChange={e => {
+              const index = Number(e.target.value);
+              hdBridge.current?.selectAudio(index);
+              setHdAudio({ ...hdAudio, index });
+            }}>
+              {hdAudio.audio.map(track => <option key={track.index} value={track.index}>{track.name}</option>)}
+            </select>
+          </label>}
+          {!hdUrl && <label>Speed <select value={playbackSpeed} onChange={e => handleSpeedChange(Number(e.target.value))}>{[0.5,0.75,1,1.25,1.5,2].map(n => <option key={n} value={n}>{n}×</option>)}</select></label>}
           <label>Volume <input type="range" aria-label="Volume" min="0" max="1" step=".05" value={soundOff ? 0 : volume} onChange={handleVolumeChange}/></label>
-          <button onClick={handleAudioBoostCycle}>Audio boost {audioBoost}×</button>
-          <button onClick={() => { setIsSpeedMenuOpen(false); setIsSubtitleDrawerOpen(true); }}>Subtitles</button>
-          <button onClick={togglePiP}>Picture in picture</button>
+          {!hdUrl && <>
+            <button onClick={handleAudioBoostCycle}>Audio boost {audioBoost}×</button>
+            <button onClick={() => { setIsSpeedMenuOpen(false); setIsSubtitleDrawerOpen(true); }}>Subtitles</button>
+            <button onClick={togglePiP}>Picture in picture</button>
+          </>}
           <div><button disabled={!canControl} onClick={() => triggerSkipDelta(-10)}>Back 10s</button><button disabled={!canControl} onClick={() => triggerSkipDelta(10)}>Forward 10s</button></div>
         </div>}
       </div>}

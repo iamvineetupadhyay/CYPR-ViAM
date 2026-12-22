@@ -61,11 +61,18 @@ export function normalizeVideoUrl(url) {
   return str;
 }
 
+export function hdplayUrl(input) {
+  const match = typeof input === 'string' &&
+    input.trim().match(/^https:\/\/hdplay4u\.tv\/(?:watch\/)?(tt\d{7,10})\/?(?:[?#].*)?$/);
+  return match ? 'https://hdplay4u.tv/' + match[1] : null;
+}
+
 export function detectSourceType(url) {
   if (!url) return 'direct';
   const clean = normalizeVideoUrl(url);
 
   if (extractYouTubeId(clean)) return 'youtube';
+  if (hdplayUrl(clean)) return 'hdplay4u';
   if (/\.m3u8(\?.*)?$/i.test(clean) || clean.includes('/hls/') || clean.includes('format=m3u8')) return 'hls';
   if (
     /\.(mp4|webm|ogg|m4v|mov|mkv)(\?.*)?$/i.test(clean) ||

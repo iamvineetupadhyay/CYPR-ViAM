@@ -1,6 +1,7 @@
 const { RoomStore } = require('../services/roomStore');
 const { createSocketRateLimiter } = require('../middleware/rateLimiter');
 const StreamManager = require('../services/streamManager');
+const { embedUrl } = require('../services/hdplay4u');
 
 // Rate limiter to prevent media flood attacks (e.g. seek / play / pause spamming)
 const mediaControlLimiter = createSocketRateLimiter(6, 1000); // max 6 actions per second
@@ -11,6 +12,19 @@ function sanitizeTime(time) {
 }
 
 const DBService = require('../services/dbService');
+
+function mediaSnapshot(room) {
+  const media = room.mediaState;
+  const elapsed = media.isPlaying && media.updatedAt ? (Date.now() - media.updatedAt) / 1000 : 0;
+  return {
+    ...media,
+    currentTime: Math.max(0, (media.currentTime || 0) + elapsed),
+    hostSocketId: room.hostSocketId,
+    hostOnlyControl: Boolean(room.hostOnlyControl),
+    syncMasterId: media.sourceType === 'hdplay4u' && (room.hostOnlyControl || !room.users.has(media.syncMasterId))
+      ? room.hostSocketId : media.syncMasterId
+  };
+}
 
 function registerMediaHandlers(io, socket, state) {
   socket.on('media-change', (newMedia, ack) => {
@@ -24,6 +38,16 @@ function registerMediaHandlers(io, socket, state) {
       return respond({ error: 'Select a valid movie.' });
     }
     const isLocal = Boolean(newMedia?.isLocalSharedStream || newMedia?.sourceType === 'local' || newMedia?.localBlobUrl);
+    const embed = embedUrl(newMedia.url);
+    if (newMedia.sourceType === 'hdplay4u' || embed) {
+      if (!embed || isLocal) return respond({ error: 'Choose a valid HDPlay4u movie.' });
+      newMedia = {
+        sourceType: 'hdplay4u', url: embed, previousSource: newMedia.previousSource,
+        currentTime: newMedia.currentTime,
+        title: typeof newMedia.title === 'string' ? newMedia.title.slice(0, 220) : 'HDPlay4u',
+        servers: [{ name: 'HDPlay4u', sourceType: 'hdplay4u', url: embed }]
+      };
+    }
     const stream = isLocal && StreamManager.getStream(newMedia.streamId);
     if (isLocal && (!stream || !(stream.ready || stream.expiresAt) || stream.roomId !== state.currentRoom)) {
       return respond({ error: 'This upload is not available in this room.' });
@@ -153,7 +177,9 @@ function registerMediaHandlers(io, socket, state) {
 
     // Deduplicate: If another active member is the designated Sync Master, ignore heartbeats from non-masters
     const currentMaster = room.mediaState.syncMasterId || room.mediaState.senderSocketId;
-    if (currentMaster && currentMaster !== socket.id) {
+    if (room.hostOnlyControl && room.mediaState.sourceType === 'hdplay4u') {
+      room.mediaState.syncMasterId = room.hostSocketId;
+    } else if (currentMaster && currentMaster !== socket.id) {
       if (room.users.has(currentMaster)) {
         // Master is still connected and active; ignore non-master heartbeat to prevent ping-pong fight
         return;
@@ -192,6 +218,9 @@ function registerMediaHandlers(io, socket, state) {
 
     if (room.hostSocketId !== socket.id) return;
     room.hostOnlyControl = Boolean(payload?.hostOnly);
+    if (room.hostOnlyControl && room.mediaState?.sourceType === 'hdplay4u') {
+      room.mediaState.syncMasterId = socket.id;
+    }
     io.to(state.currentRoom).emit('host-control-updated', {
       hostOnly: room.hostOnlyControl,
       senderId: socket.id
@@ -202,20 +231,10 @@ function registerMediaHandlers(io, socket, state) {
     if (!state.currentRoom) return;
     const room = RoomStore.getRoom(state.currentRoom);
     if (room?.users.has(socket.id) && room.mediaState) {
-      // Calculate real-time elapsed position if stream was playing
-      let currentPosition = room.mediaState.currentTime || 0;
-      if (room.mediaState.isPlaying && room.mediaState.updatedAt) {
-        const elapsed = (Date.now() - room.mediaState.updatedAt) / 1000;
-        currentPosition = Math.max(0, currentPosition + elapsed);
-      }
-      socket.emit('initial-media-state', {
-        ...room.mediaState,
-        currentTime: currentPosition,
-        hostSocketId: room.hostSocketId,
-        hostOnlyControl: Boolean(room.hostOnlyControl)
-      });
+      socket.emit('initial-media-state', mediaSnapshot(room));
     }
   });
 }
 
 module.exports = registerMediaHandlers;
+module.exports.mediaSnapshot = mediaSnapshot;
